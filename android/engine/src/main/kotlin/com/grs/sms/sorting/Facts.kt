@@ -83,7 +83,7 @@ internal class Facts(val text: String, address: String, country: String) {
         }
     }
 
-    private companion object {
+    internal companion object {
         private const val CURRENCY = "(?<![a-z])(?:rs\\.?:?|inr|aed|dhs?\\.?|sgd|usd|gbp|eur|aud|sar|qar|kwd|omr|bhd|chf|cad|hkd|nzd|myr|rm|cny|rmb|jpy)|[₹£€$¥]|रु\\.?"
         private val AMOUNT = words(
             "(?:$CURRENCY) ?:?\\d|\\d ?(?:(?:eur|euros?|aed|dirhams?|dollars?|pounds?|sgd|usd|gbp|rs|inr|rupees?|rupaye?|rupay|lakhs?|ringgit)\\b|/-|[€£₹元]|块|درهم|ريال|دينار|रुपय|रुपए|रु)|" +
@@ -91,14 +91,14 @@ internal class Facts(val text: String, address: String, country: String) {
         )
         private val BARE_AMOUNT = Regex("(?<![\\d.,/:-])\\d{1,3}(?:,\\d{2,3}){0,4}\\.\\d{2}(?![\\d.:/-])|(?<![\\d.,/:-])\\d{4,7}\\.\\d{2}(?![\\d.:/-])")
 
-        private val MASKED = words("(?:(?<![a-z])(?:x{1,12}|n{2,6})|[*•·#…]{1,12}|\\.{2,6}) ?-?\\d{3,6}(?!\\d)|(?<![a-z\\d])x{2,12}\\d{2}(?!\\w)")
-        private val ENDING = words(
+        val MASKED = words("(?:(?<![a-z])(?:x{1,12}|n{2,6})|[*•·#…]{1,12}|\\.{2,6}) ?-?\\d{3,6}(?!\\d)|(?<![a-z\\d])x{2,12}\\d{2}(?!\\w)")
+        val ENDING = words(
             "(?:\\bending(?: in| with| on)?|\\bends(?: in| with)|\\bendet auf|\\bendend auf|\\bendung|eindigend op|\\bberakhir|尾号为?|尾號|المنتهي\\p{L}{0,2}(?: ب\\p{L}{0,4})?|" +
                 "(?:(?<![a-z])(?:a/?c|acct?|account|card|konto|karte|checking|savings|khat[ae]|khaat[ae]|kad|akaun|rekening)|खात[ाे]|कार्ड)(?: ?(?:no|number|नंबर)\\b\\.?)?)" +
                 " ?[(:#ـ-]? ?(?:x|\\*){0,12} ?\\d{3,6}(?![\\d/-])",
         )
         /** Labels of numbers that are not an account. */
-        private val OTHER_NUMBER = words("(?:policy|consumer|customer|ca|bp|rr|meter|vehicle|mobile|phone|subscriber|connection|pnr|order|ref|flat|folio)\\b[^\\d]{0,12}$")
+        val OTHER_NUMBER = words("(?:policy|consumer|customer|ca|bp|rr|meter|vehicle|mobile|phone|subscriber|connection|pnr|order|ref|flat|folio)\\b[^\\d]{0,12}$")
         private val BANK_NAME = Regex("(?<!\\w)(?!Your|The|Our|Any|Dear|My)[A-Z][A-Za-z]{1,15} (?:Bank|BANK)\\b|बैंक|银行")
         private val OWN = words("\\b(?:your|ur|aapke?|aapka|apke) (?:[a-z&]{1,20} ){0,3}?(?:account|acct?|a/c|card|wallet|khat[ae]|khaate)\\b|\\bwallet\\b|\\bpay balance\\b|आपके (?:\\S{1,20} ){0,3}?(?:खाते|कार्ड)|حسابك|بطاقتك|您.{0,6}(?:账户|卡)")
 
