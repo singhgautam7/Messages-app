@@ -4,6 +4,7 @@ Newest first. This file wins over every other spec. "User" means decided in chat
 
 | # | Decision | By | Notes |
 |---|---|---|---|
+| D32 | Sorting stays ordered rules, without a trained model, as the study chose. After two passes that scored 100% on known messages and about 52% to 75% recall for Delivery, Transactions, OTP and Promotional on new ones, the rules are redesigned to weigh facts (amount, account, code shape, sender kind) instead of matching phrases. Each new batch is scored once before anybody reads it | Claude | Phrase lists memorise |
 | D31 | The first held-back sorting set is spent: it showed 69% recall for Transactions and 54% for Delivery, so it joined the design set. A new author writes the next one, and only that one decides the gate | Claude | A set used for tuning measures nothing |
 | D30 | Pure logic is a separate JVM Gradle module, `android/engine`, not packages inside the app | Claude | Same package names. The compiler enforces "no Android imports" and its tests take seconds |
 | D29 | Channel code is made by `tool/pigeon.sh`, which blanks every generated `toString` | Claude | Pigeon prints all fields, and those hold message text |

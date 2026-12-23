@@ -9,6 +9,8 @@ Real bank and agency names appear only as sender context for invented text.
 |---|---|---|
 | `messages.json` | Building sorting and money | Yes |
 | `sorting_design2.json` | Building sorting. The first held-back set, spent on 23 Dec 2026: recall was 69% for Transactions and 54% for Delivery | Yes |
+| `sorting_design3.json` | Building sorting. Half of the second held-back set, opened on 23 Dec 2026 | Yes |
+| `sorting_batch_a.json`, `sorting_batch_b.json` | Building sorting. Each is scored once before anybody reads it, so it shows whether the rules generalise | After its first score |
 | `heldout_sorting.json` | Measuring sorting and money | **No.** Totals only, from `HeldoutSortingTest`. A message somebody has looked at moves to `messages.json` |
 | `delivery_design.json` | Building the parcel matcher | Yes |
 | `delivery_heldout.json` | Measuring the parcel matcher | **No** |

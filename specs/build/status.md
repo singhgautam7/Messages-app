@@ -7,16 +7,17 @@ Phase 1 and the engine half of phase 2, side by side.
 
 | Piece | State |
 |---|---|
-| Git, project, Gradle, manifest, icon, splash, permission check | Done. The check was proven to fail on a changed list |
+| Git, Gradle, manifest, icon, splash, permission check | Done. The check was proven to fail on a changed list |
 | Early tests on Android 10, 11, 16 | Done, results in `engine.md`. Android 14 and 17 wait for disk space |
-| Specs: decisions, requirements, engine, channel, Kuber patterns | Done. `delivery.md` and `notifications.md` come with their phases |
-| Channel contract for phase 2, Room tables | Done |
-| Theme, tokens, widgets, goldens | An agent is on it |
-| Settings table, pages, search, router | An agent is on it |
-| Sorting rules, held-back set | Two agents that don't see each other's work |
-| Index, import, sync, chat and thread pages | An agent is on it |
-| Receive, send, MMS receiving | Next, when the index exists |
-| Chat list, chat, composer | After the widgets and the index |
+| Specs | All but `kuber-link.md` and the release papers |
+| Theme, tokens, widgets, goldens | Done |
+| Settings table, pages, search | Done. Placeholder pages wait for their phases |
+| Index, import, sync, chat and thread pages | Done, 52 app unit tests pass. Not yet run on an emulator |
+| Role, SIMs, settings, events, wiring (`Graph`, `system/Engine`) | Done, same |
+| **Sorting** | **Below target on new messages** (D31, D32). Being redesigned |
+| Home and first run; chat and composer | Two agents |
+| Receiving, MMS receiving, basic notifications; sending | Two agents |
+| Parcel matcher (phase 4, started early because it is pure logic) | An agent. My scorer waits in the scratchpad until it compiles |
 
 ## Waiting for the owner
 - **Release key**, before the speed gate (D5).
