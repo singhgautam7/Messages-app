@@ -112,5 +112,5 @@ private fun state(card: Card, s: Settings, status: ParcelStatus, statusMs: Long,
     val due = if (expected != null) today >= expected + 2 else quiet >= 7 * DAY
     val notYet = s.overrides.filterIsInstance<Override.NotYet>().filter { it.text in ids }.maxOfOrNull { it.atMs }
     val waiting = notYet != null && s.nowMs < notYet + 3 * DAY
-    return if (due && !waiting && !card.returnCard) CardState.ASKING else CardState.OPEN
+    return if (due && !waiting && (!card.returnCard || status == PICKUP_SCHEDULED)) CardState.ASKING else CardState.OPEN
 }

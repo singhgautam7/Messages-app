@@ -15,9 +15,9 @@ object ParcelMatcher {
     ): List<Parcel> {
         val used = texts.filter { it.category in READ && qualifies(it) }
         val headers = used.mapTo(HashSet(), ::senderKey)
-        val facts = used.map { extract(it, headers) }.sortedWith(ORDER)
+        val facts = used.map { extract(it, headers) }.sortedWith(BY_TIME)
         val sorted = overrides.sortedWith(compareBy({ it.javaClass.name }, { memberOf(it) }))
-        val cards = Matcher(sorted).group(facts).sortedWith { a, b -> ORDER.compare(a.facts.first(), b.facts.first()) }
+        val cards = Matcher(sorted).group(facts).sortedWith { a, b -> BY_TIME.compare(a.facts.first(), b.facts.first()) }
         val index = cards.withIndex().associate { (i, c) -> c to i }
         val settings = Settings(nowMs, closeAtOnce, foodHours, sorted)
         return cards.map { parcel(it, settings, index) }

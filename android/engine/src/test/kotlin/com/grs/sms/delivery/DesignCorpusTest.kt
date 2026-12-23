@@ -2,6 +2,7 @@ package com.grs.sms.delivery
 
 import com.grs.sms.Category
 import com.grs.sms.TestJson
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
@@ -9,6 +10,8 @@ import java.time.OffsetDateTime
 
 @Suppress("UNCHECKED_CAST")
 class DesignCorpusTest {
+    private val FILES = System.getenv("CORPUS")?.split(',') ?: listOf("delivery_design.json", "delivery_design2.json", "delivery_batch_c.json")
+
     private class Msg(val key: String, val parcel: String?, val status: String?, val expected: String?, val text: ParcelText)
 
     private fun ms(iso: String) = OffsetDateTime.parse(iso).toInstant().toEpochMilli()
@@ -46,7 +49,7 @@ class DesignCorpusTest {
         val state = Score("state at now")
         val date = Score("expected date")
         val maybe = Score("maybe_same")
-        for (s in TestJson.corpus("delivery_design.json")) {
+        for (s in FILES.flatMap { TestJson.corpus(it) }) {
             val msgs = messages(s, 1)
             val now = ms(s["now"] as String)
             val got = ParcelMatcher.match(msgs.map { it.text }, emptyList(), now)
@@ -61,10 +64,11 @@ class DesignCorpusTest {
             for ((i, a) in msgs.withIndex()) for (b in msgs.drop(i + 1)) if (a.parcel != null && a.parcel == b.parcel) {
                 linking.check(card[a.text.id] != null && card[a.text.id] == card[b.text.id]) { "${a.key}+${b.key.substringAfter('-')}" }
             }
-            for (m in msgs.filter { it.parcel != null }) {
-                val upTo = msgs.filter { it.text.sentMs <= m.text.sentMs }.map { it.text }
-                val p = ParcelMatcher.match(upTo, emptyList(), m.text.sentMs).firstOrNull { m.text.id in it.texts }
-                if (m.status != null) status.check(p?.status?.name?.lowercase() == m.status) { "${m.key} want ${m.status} got ${p?.status}" }
+            for ((i, m) in msgs.withIndex()) if (m.parcel != null) {
+                // By arrival, so a late text is judged by what had arrived.
+                val upTo = msgs.take(i + 1).map { it.text }
+                val p = ParcelMatcher.match(upTo, emptyList(), upTo.maxOf { it.sentMs }).firstOrNull { m.text.id in it.texts }
+                if (m.status != null) status.check(p?.status?.name?.lowercase() == m.status) { "${m.key} want ${m.status} got ${p?.status} read ${extract(m.text, emptySet()).status} | ${m.text.body}" }
                 if (m.expected != null) {
                     val day = p?.expectedDay?.let { LocalDate.ofEpochDay(it).toString() }
                     date.check(day == m.expected) { "${m.key} want ${m.expected} got $day" }
@@ -87,10 +91,19 @@ class DesignCorpusTest {
         }
         val all = listOf(merges, junk, linking, status, final, state, date, maybe)
         for (x in all) println("%-32s %4d/%-4d %5.1f%%".format(x.name, x.right, x.all, x.percent))
-        for (x in all) if (x.misses.isNotEmpty()) println("MISS ${x.name}: ${x.misses.joinToString("; ")}")
+        for (x in all) if (x.misses.isNotEmpty()) if (System.getenv("TOTALS") == null) println("MISS ${x.name}:\n  ${x.misses.joinToString("\n  ")}")
         assertTrue("wrong merges", merges.misses.isEmpty())
         assertTrue("cards from mobiles or offers", junk.misses.isEmpty())
         assertTrue("status", status.percent >= 95)
         assertTrue("linking", linking.percent >= 95)
+    }
+
+    /** Every scenario on one phone: shops and couriers now have many parcels at once. */
+    @Test fun allScenariosTogetherMergeNothing() {
+        val scenarios = FILES.flatMap { TestJson.corpus(it) }
+        val msgs = scenarios.flatMapIndexed { n, s -> messages(s, n * 1000L).map { it to "$n/${it.parcel}" } }
+        val parcelOf = msgs.associate { (m, parcel) -> m.text.id to parcel }
+        val got = ParcelMatcher.match(msgs.map { it.first.text }, emptyList(), msgs.maxOf { it.first.text.sentMs })
+        assertEquals(emptyList<List<Long>>(), got.map { it.texts }.filter { t -> t.map(parcelOf::get).toSet().size > 1 })
     }
 }
