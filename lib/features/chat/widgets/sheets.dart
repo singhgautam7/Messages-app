@@ -1,0 +1,319 @@
+import 'package:flutter/material.dart' hide Chip;
+
+import '../../../core/channel/api.g.dart';
+import '../../../core/format/format.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/locale_font.dart';
+import '../../../shared/widgets/app_button.dart';
+import '../../../shared/widgets/msg_bottom_sheet.dart';
+import 'chat_tokens.dart';
+
+/// The card around a sheet's rows.
+class SheetCard extends StatelessWidget {
+  const SheetCard({required this.children, super.key});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Material(
+      color: cs.surfaceContainer,
+      shape: RoundedRectangleBorder(borderRadius: MsgShape.cardR, side: BorderSide(color: cs.outlineVariant)),
+      clipBehavior: Clip.antiAlias,
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+    );
+  }
+}
+
+/// Board SimSheet. Picking a SIM closes it with that SIM's subId; the switch is saved at once.
+class SimSheet extends StatefulWidget {
+  const SimSheet({required this.sims, required this.selected, required this.lastReceivedSlot, required this.locked, required this.onLock, super.key});
+  final List<Sim> sims;
+  final int? selected;
+  final int? lastReceivedSlot;
+  final bool locked;
+
+  /// Null unlocks.
+  final Future<void> Function(int? subId) onLock;
+
+  @override
+  State<SimSheet> createState() => _SimSheetState();
+}
+
+class _SimSheetState extends State<SimSheet> {
+  late bool _always = widget.locked;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final muted = theme.textTheme.bodyMedium!.copyWith(color: cs.onSurfaceVariant);
+    return MsgBottomSheet(
+      title: 'Send from',
+      showClose: false,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: ChatSize.padH,
+        children: [
+          SheetCard(
+            children: [
+              for (final (i, s) in widget.sims.indexed) ...[
+                if (i > 0) Divider(height: 1, color: cs.outlineVariant),
+                Semantics(
+                  inMutuallyExclusiveGroup: true,
+                  checked: s.subId == widget.selected,
+                  child: ListTile(
+                    minTileHeight: ChatSize.composer,
+                    leading: Icon(
+                      s.subId == widget.selected ? Icons.radio_button_checked_rounded : Icons.radio_button_unchecked_rounded,
+                      color: s.subId == widget.selected ? cs.primary : cs.outline,
+                    ),
+                    title: Text(s.label, style: theme.textTheme.titleMedium),
+                    subtitle: Text(
+                      [?s.number, if (s.slot == widget.lastReceivedSlot) 'The last message came here'].join('. '),
+                      style: muted,
+                    ),
+                    trailing: SimBadge(s.slot, large: true),
+                    onTap: () async {
+                      if (_always) await widget.onLock(s.subId);
+                      if (context.mounted) Navigator.of(context).pop(s.subId);
+                    },
+                  ),
+                ),
+              ],
+            ],
+          ),
+          SheetCard(
+            children: [
+              SwitchListTile(
+                value: _always,
+                onChanged: widget.selected == null
+                    ? null
+                    : (v) {
+                        setState(() => _always = v);
+                        widget.onLock(v ? widget.selected : null);
+                      },
+                title: Text('Always use this SIM here', style: theme.textTheme.titleMedium),
+                subtitle: Text('Only for this chat', style: muted),
+              ),
+            ],
+          ),
+          Row(
+            spacing: ChatSize.padV,
+            children: [
+              Icon(Icons.info_outline_rounded, size: 20, color: cs.onSurfaceVariant),
+              Expanded(child: Text('Texts are charged by the SIM you send from.', style: muted)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+enum MessageChoice { copy, copyCode, selectText, star, info, retry, delete }
+
+/// Board MessageMenu, with the options that work today.
+class MessageSheet extends StatelessWidget {
+  const MessageSheet({required this.row, required this.who, required this.time, super.key});
+  final MessageRow row;
+  final String who;
+  final String time;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final failed = row.state == MessageState.failed || row.state == MessageState.notConfirmed;
+    void pick(MessageChoice c) => Navigator.of(context).pop(c);
+    final tiles = [
+      if (row.text.isNotEmpty) ...[
+        (Icons.content_copy_rounded, 'Copy all', MessageChoice.copy),
+        (Icons.text_fields_rounded, 'Copy a part', MessageChoice.selectText),
+      ],
+      if (row.otpCode != null) (Icons.password_rounded, 'Copy code', MessageChoice.copyCode),
+    ];
+    Widget line(IconData icon, String label, MessageChoice c, {Color? color}) => ListTile(
+      minTileHeight: MsgSpace.tapTarget,
+      leading: Icon(icon, color: color ?? cs.onSurfaceVariant),
+      title: Text(label, style: theme.textTheme.titleMedium!.copyWith(color: color)),
+      onTap: () => pick(c),
+    );
+    return MsgBottomSheet(
+      showClose: false,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: MsgSpace.md,
+        children: [
+          if (row.text.isNotEmpty)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: MsgSpace.lg, vertical: ChatSize.padV),
+                decoration: BoxDecoration(
+                  color: cs.surfaceContainerHigh,
+                  borderRadius: const BorderRadius.all(Radius.circular(ChatSize.radius)).copyWith(bottomLeft: const Radius.circular(ChatSize.tail)),
+                ),
+                child: Text(row.text, maxLines: 4, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodyLarge),
+              ),
+            ),
+          Text(
+            [who, time, if (row.simSlot != null) 'SIM ${row.simSlot}'].join(', '),
+            style: theme.textTheme.bodySmall!.copyWith(color: cs.onSurfaceVariant),
+          ),
+          if (tiles.isNotEmpty)
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: MsgSpace.sm,
+                children: [
+                  for (final (icon, label, c) in tiles)
+                    Expanded(
+                      child: SheetCard(
+                        children: [
+                          InkWell(
+                            onTap: () => pick(c),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: MsgSpace.xs, vertical: MsgSpace.md),
+                              child: Column(
+                                spacing: ChatSize.tail,
+                                children: [
+                                  Icon(icon, size: 22),
+                                  Text(label, textAlign: TextAlign.center, style: theme.textTheme.labelMedium!.copyWith(fontWeight: FontWeight.w600)),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          SheetCard(
+            children: [
+              if (failed) line(Icons.refresh_rounded, 'Retry', MessageChoice.retry),
+              line(
+                row.starred ? Icons.star_rounded : Icons.star_border_rounded,
+                row.starred ? 'Remove star' : 'Star',
+                MessageChoice.star,
+              ),
+              line(Icons.info_outline_rounded, 'Message info', MessageChoice.info),
+            ],
+          ),
+          if (failed) SheetCard(children: [line(Icons.delete_outline_rounded, 'Delete message', MessageChoice.delete, color: cs.error)]),
+        ],
+      ),
+    );
+  }
+}
+
+const _chipNames = {
+  Chip.personal: 'Personal',
+  Chip.transactions: 'Transactions',
+  Chip.delivery: 'Delivery',
+  Chip.otp: 'OTP',
+  Chip.promotional: 'Promotional',
+  Chip.government: 'Government',
+  Chip.others: 'Others',
+};
+
+/// Board MessageInfo.
+class MessageInfoSheet extends StatelessWidget {
+  const MessageInfoSheet({required this.row, required this.from, required this.parts, required this.h24, super.key});
+  final MessageRow row;
+  final String from;
+  final int? parts;
+  final bool h24;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final style = theme.textTheme.bodyMedium!;
+    String when(int ms) => ms == 0 ? 'not known' : '${longDay(ms)}, ${formatClock(ms, h24: h24)}';
+    final lines = [
+      (row.incoming ? 'From' : 'To', from),
+      ('Category', _chipNames[row.chip] ?? 'Others'),
+      if (row.incoming) ...[('Sent', when(row.sentMs)), ('Received', when(row.timeMs))] else ('Sent', when(row.timeMs)),
+      if (row.simSlot != null) ('SIM', 'SIM ${row.simSlot}'),
+      ('Type', row.mms ? 'MMS' : (parts == null ? 'SMS' : 'SMS, ${countWord(parts!, 'part')}')),
+    ];
+    return MsgBottomSheet(
+      title: 'Message info',
+      showClose: false,
+      child: Column(
+        children: [
+          for (final (k, v) in lines)
+            MergeSemantics(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 7),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  spacing: MsgSpace.lg,
+                  children: [
+                    Text(k, style: style.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+                    Flexible(child: Text(v, textAlign: TextAlign.right, style: style.copyWith(fontWeight: FontWeight.w500))),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Board LinkConfirm. True to open.
+class LinkSheet extends StatelessWidget {
+  const LinkSheet({required this.url, super.key});
+  final String url;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return MsgBottomSheet(
+      title: 'This link may be unsafe',
+      showClose: false,
+      actions: Column(
+        spacing: MsgSpace.lg,
+        children: [
+          AppButton(label: 'Open anyway', type: AppButtonType.text, height: 48, fullWidth: true, onPressed: () => Navigator.of(context).pop(true)),
+          AppButton(label: "Don't open", type: AppButtonType.primary, fullWidth: true, onPressed: () => Navigator.of(context).pop(false)),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: MsgSpace.lg,
+        children: [
+          Text(url, style: monoFont(fontSize: theme.textTheme.bodyLarge!.fontSize, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface)),
+          Text(
+            'The sender is not a business we know. Opening it can cost you money.',
+            style: theme.textTheme.bodyMedium!.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Before sending again what may already have gone. True to send.
+class ResendSheet extends StatelessWidget {
+  const ResendSheet({required this.message, required this.warning, super.key});
+  final String message;
+  final String warning;
+
+  @override
+  Widget build(BuildContext context) => MsgBottomSheet(
+    title: message,
+    showClose: false,
+    actions: Column(
+      spacing: MsgSpace.sm,
+      children: [
+        AppButton(label: 'Send again', type: AppButtonType.text, height: 48, fullWidth: true, onPressed: () => Navigator.of(context).pop(true)),
+        AppButton(label: 'Cancel', type: AppButtonType.primary, fullWidth: true, onPressed: () => Navigator.of(context).pop(false)),
+      ],
+    ),
+    child: Text(warning, style: Theme.of(context).textTheme.bodyMedium),
+  );
+}
