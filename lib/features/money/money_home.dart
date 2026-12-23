@@ -1,3 +1,4 @@
+import '../../shared/widgets/msg_ink_well.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -282,7 +283,8 @@ class _BankRow extends StatelessWidget {
     );
     return Material(
       type: MaterialType.transparency,
-      child: InkWell(
+      child: MsgInkWell(
+press: PressKind.row,
         onTap: () => context.push(Uri(path: '/money/bank', queryParameters: {'name': bank.name}).toString()),
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 72),
@@ -348,7 +350,8 @@ class DueRow extends StatelessWidget {
     final past = due.state != 1;
     return Material(
       type: MaterialType.transparency,
-      child: InkWell(
+      child: MsgInkWell(
+press: PressKind.row,
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: MsgSpace.lg, vertical: 10),

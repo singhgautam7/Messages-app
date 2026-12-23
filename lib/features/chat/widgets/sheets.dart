@@ -6,6 +6,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/locale_font.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/msg_bottom_sheet.dart';
+import '../../../shared/widgets/sim_badge.dart';
 import 'chat_tokens.dart';
 
 /// The card around a sheet's rows.

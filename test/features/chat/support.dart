@@ -87,7 +87,7 @@ ChatInfo chat({
   address: address,
   kind: kind,
   colorSeed: 0,
-  isContact: true,
+  isContact: kind == SenderKind.number,
   members: members,
   canReply: canReply,
   pinned: false,
@@ -152,6 +152,7 @@ Future<void> pumpChat(
   MotionLevel level = MotionLevel.off,
   Map<String, Object> prefs = const {},
   bool settle = true,
+  List<Override> overrides = const [],
 }) async {
   SharedPreferences.setMockInitialValues(prefs);
   final store = await SharedPreferences.getInstance();
@@ -164,6 +165,7 @@ Future<void> pumpChat(
         catalogProvider.overrideWithValue(_catalog),
         prefsProvider.overrideWithValue(store),
         chatNowProvider.overrideWithValue(() => boardNow),
+        ...overrides,
       ],
       child: MaterialApp(
         debugShowCheckedModeBanner: false,

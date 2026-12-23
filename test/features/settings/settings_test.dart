@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:messages/app/app.dart';
+import 'package:messages/app/feature_ui.dart';
+import 'package:messages/core/settings/setting_def.dart';
 import 'package:messages/app/router.dart';
 import 'package:messages/app/routes.dart';
 import 'package:messages/core/settings/settings_store.dart';
@@ -194,7 +196,7 @@ void main() {
     expect(find.text('No matches'), findsOneWidget);
   });
 
-  testWidgets('turning the bin off asks; an unbuilt screen says its words', (t) async {
+  testWidgets('turning the bin off asks', (t) async {
     final c = await app(t, at: Routes.settingsPage('Blocked and clean-up'));
     await t.tap(find.text('Recycle bin'));
     await t.pumpAndSettle();
@@ -203,8 +205,14 @@ void main() {
     await t.tap(find.text('Keep it on'));
     await t.pumpAndSettle();
     expect(c.read(settingProvider('cleanup.binDays')), 30);
-    await t.tap(find.text('Blocked senders'));
-    await t.pumpAndSettle();
-    expect(find.textContaining('Nothing is reported to anyone.'), findsOneWidget);
+  });
+
+  test('every screen and action row leads somewhere', () {
+    expect([
+      for (final d in catalog.defs)
+        if ((d.type == SettingType.screen && settingScreen(d.key) == null && builtScreens[d.key] == null) ||
+            (d.type == SettingType.action && settingAction(d.key) == null))
+          d.key,
+    ], isEmpty);
   });
 }

@@ -12,6 +12,7 @@ import '../../../core/format/format.dart';
 import '../../../core/motion/motion.dart';
 import '../../../core/theme/app_theme.dart';
 import 'attachments.dart';
+import '../../../shared/widgets/sim_badge.dart';
 import 'chat_tokens.dart';
 import 'links.dart';
 import 'smart_header.dart';
@@ -89,16 +90,17 @@ class MessageBubble extends StatelessWidget {
           AttachmentTile(row: row, part: a, actions: actions, color: fg),
     ];
 
-    // Under the words of what was received (a transaction's details and the like).
+    // Over the words of what was received: a transaction or parcel line, as wide
+    // as the headed bubble (boards ChatBank and ChatDelivery).
     final extra = row.incoming ? messageExtra(row) : null;
 
-    final maxWidth = header != null ? ChatSize.headed : ChatSize.bubble;
+    final maxWidth = header != null || extra != null ? ChatSize.headed : ChatSize.bubble;
     Widget? body;
     if (header != null || text != null || attachments.isNotEmpty || extra != null) {
       body = Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: header != null ? CrossAxisAlignment.stretch : CrossAxisAlignment.start,
-        children: [?header, ...attachments, ?text, ?extra],
+        children: [?header, ?extra, ...attachments, ?text],
       );
       body = Material(
         color: fill,

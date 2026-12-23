@@ -33,11 +33,10 @@ class ParcelMessageStatus extends ConsumerWidget {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(14, MsgSpace.sm, MsgSpace.md, MsgSpace.sm),
             child: Row(
-              mainAxisSize: MainAxisSize.min,
               spacing: 10,
               children: [
                 Icon(Icons.local_shipping_rounded, size: 20, color: t.onDeliveryContainer),
-                Flexible(
+                Expanded(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,

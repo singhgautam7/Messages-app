@@ -37,10 +37,10 @@ class FeatureUi {
 class ChipUi {
   const ChipUi({this.above, this.instead});
 
-  /// Slivers between the count line and the chats.
+  /// Slivers between the chips and the count line.
   final List<Widget> Function(BuildContext, WidgetRef)? above;
 
-  /// Slivers that take the place of the chats, or null to keep them.
+  /// Slivers that take the place of the count line and the chats, or null to keep them.
   final List<Widget>? Function(BuildContext, WidgetRef)? instead;
 }
 

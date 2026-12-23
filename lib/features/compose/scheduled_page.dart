@@ -171,7 +171,7 @@ class _ScheduledPageState extends ConsumerState<ScheduledPage> {
                       : (s.missed ? errorFor('E-58').message : null);
                   return ListTile(
                     contentPadding: const EdgeInsets.symmetric(horizontal: MsgSpace.screenMargin, vertical: MsgSpace.xs),
-                    leading: PersonAvatar(senderKey: s.title, name: s.title, size: 40),
+                    leading: PersonAvatar(senderKey: s.title, colorIndex: s.colorSeed, name: s.title, size: 40),
                     title: Text(s.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.titleMedium),
                     subtitle: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,

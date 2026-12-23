@@ -1,3 +1,5 @@
+import '../../core/motion/motion.dart';
+import '../../shared/widgets/msg_ink_well.dart';
 import 'package:flutter/material.dart' hide Chip;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -26,17 +28,8 @@ import 'page.dart';
 const blockedSendersPath = '/spam/senders';
 
 /// The avatar of a sender in a list.
-Widget senderAvatar(WidgetRef ref, SenderEntry s, {double size = 40}) {
-  final business = s.kind == SenderKind.letters || s.kind == SenderKind.shortCode;
-  return PersonAvatar(
-    senderKey: '${s.colorSeed}',
-    colorIndex: s.colorSeed,
-    name: s.title,
-    size: size,
-    square: business && !s.isContact && s.title != s.title.toUpperCase(),
-    icon: s.kind == SenderKind.group ? Icons.group_rounded : null,
-  );
-}
+Widget senderAvatar(WidgetRef ref, SenderEntry s, {double size = 40}) =>
+    PersonAvatar.sender(title: s.title, kind: s.kind, colorSeed: s.colorSeed, isContact: s.isContact, size: size);
 
 SliverToBoxAdapter _note(BuildContext context, String text) => SliverToBoxAdapter(
   child: Padding(
@@ -59,7 +52,8 @@ class FoundTile extends ConsumerWidget {
     final cs = theme.colorScheme;
     final m = found.message;
     final date = formatDate(m.timeMs, now: ref.watch(clockProvider)());
-    return InkWell(
+    return MsgInkWell(
+press: PressKind.row,
       onTap: () => context.push(Routes.chat(found.from.chatId, messageId: m.id)),
       onLongPress: onLongPress,
       child: Padding(

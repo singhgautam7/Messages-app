@@ -14,6 +14,7 @@ List<MessageRow> _rows() => [
 ];
 
 ComposeScheduled _later({String? error}) => ComposeScheduled(
+  colorSeed: 0,
   id: 1,
   chatId: 1,
   title: 'Meera',

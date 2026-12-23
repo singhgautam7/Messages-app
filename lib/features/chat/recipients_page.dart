@@ -184,7 +184,7 @@ class _RecipientsPageState extends ConsumerState<RecipientsPage> {
                             for (final r in _recent)
                               ListTile(
                                 minTileHeight: 64,
-                                leading: PersonAvatar(senderKey: r.title, name: r.title, size: ChatSize.avatar, icon: r.kind == SenderKind.group ? Icons.group_outlined : null),
+                                leading: PersonAvatar.sender(title: r.title, kind: r.kind, colorSeed: r.colorSeed, isContact: r.isContact, size: ChatSize.avatar),
                                 title: Text(r.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.titleMedium),
                                 onTap: () => context.pushReplacement(Routes.chat(r.chatId), extra: widget.text),
                               ),

@@ -1,3 +1,5 @@
+import '../../core/motion/motion.dart';
+import '../../shared/widgets/msg_ink_well.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/channel/money.g.dart';
@@ -117,7 +119,8 @@ class MoneyRowTile extends StatelessWidget {
     final labels = rowLabels(row);
     return Material(
       type: MaterialType.transparency,
-      child: InkWell(
+      child: MsgInkWell(
+press: PressKind.row,
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: MsgSpace.lg, vertical: 10),
@@ -168,7 +171,7 @@ class MoneyPill extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: MsgSpace.sm, vertical: 1),
-      decoration: BoxDecoration(color: cs.surfaceContainerHighest, borderRadius: BorderRadius.circular(6)),
+      decoration: BoxDecoration(color: cs.surfaceContainerHighest, borderRadius: BorderRadius.circular(MsgShape.small)),
       child: Text(label, style: Theme.of(context).textTheme.labelMedium!.copyWith(color: cs.onSurface)),
     );
   }

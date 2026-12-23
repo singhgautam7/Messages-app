@@ -10,7 +10,6 @@ import 'report_page.dart';
 final safetyUi = FeatureUi(
   routes: [
     featurePage(Routes.permissions, (_) => const PermissionsPage()),
-    featurePage(fullScreenPath, (_) => const FullScreenPage()),
     featurePage(Routes.faq, (_) => const FaqPage()),
     featurePage(Routes.about, (_) => const AboutPage()),
     featurePage(whatsNewPath, (_) => const WhatsNewPage()),

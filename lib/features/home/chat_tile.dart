@@ -8,6 +8,7 @@ import '../../core/format/format.dart';
 import '../../core/motion/motion.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/person_avatar.dart';
+import '../../shared/widgets/sim_badge.dart';
 
 /// Text this large stacks the row (board LargeHome).
 bool largeText(BuildContext context) => MediaQuery.textScalerOf(context).scale(100) >= 150;
@@ -86,7 +87,7 @@ class ChatTile extends StatelessWidget {
       ),
     );
     final preview = _preview(context, strong, quiet, large ? 1 : previewLines);
-    final sims = [for (final s in row.simSlots) _Sim(s)];
+    final sims = [for (final s in row.simSlots) SimBadge(s)];
     final badge = _unread ? _Badge(row.unread) : null;
     final scheduled = row.scheduledMs == null
         ? null
@@ -226,24 +227,18 @@ class ChatTile extends StatelessWidget {
   }
 
   Widget _avatar(double size) {
-    final business = row.kind == SenderKind.letters || row.kind == SenderKind.shortCode;
-    // Only banks get a name in place of their sender id.
-    final bank = business && !row.isContact && row.title != row.title.toUpperCase();
     final uri = row.photoUri;
     final file = photos && uri != null && (uri.startsWith('/') || uri.startsWith('file:'))
         ? File(uri.startsWith('/') ? uri : Uri.parse(uri).toFilePath())
         : null;
-    return PersonAvatar(
-      senderKey: '${row.colorSeed}',
-      colorIndex: row.colorSeed,
-      // A bank shows one letter.
-      name: bank ? row.title.split(' ').first : row.title,
+    return PersonAvatar.sender(
+      title: row.title,
+      kind: row.kind,
+      colorSeed: row.colorSeed,
+      isContact: row.isContact,
       size: size,
-      square: bank,
+      businessIcon: icon,
       photo: file == null ? null : ResizeImage(FileImage(file), width: (size * 3).round()),
-      icon: row.kind == SenderKind.group
-          ? Icons.group_rounded
-          : (business && !bank && !row.isContact ? icon ?? Icons.storefront_rounded : null),
     );
   }
 
@@ -319,51 +314,6 @@ class _Badge extends StatelessWidget {
               color: cs.onPrimary,
               fontWeight: FontWeight.w600,
               fontVariations: const [FontVariation('wght', 600)],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The SIM card shape with its slot number (board RowStates).
-class _Sim extends StatelessWidget {
-  const _Sim(this.slot);
-  final int slot;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.msg;
-    final (bg, fg) = slot == 2
-        ? (t.sim2Container, t.onSim2Container)
-        : (t.sim1Container, t.onSim1Container);
-    return Semantics(
-      label: 'SIM $slot',
-      excludeSemantics: true,
-      child: Container(
-        constraints: const BoxConstraints(minWidth: 14, minHeight: 16),
-        alignment: null,
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: const BorderRadius.only(
-            topLeft: Radius.circular(3),
-            topRight: Radius.circular(5),
-            bottomLeft: Radius.circular(3),
-            bottomRight: Radius.circular(3),
-          ),
-        ),
-        child: Center(
-          widthFactor: 1,
-          heightFactor: 1,
-          child: Text(
-            '$slot',
-            style: Theme.of(context).textTheme.labelSmall!.copyWith(
-              fontSize: 11,
-              height: 14 / 11,
-              color: fg,
-              fontWeight: FontWeight.w700,
-              fontVariations: const [FontVariation('wght', 700)],
             ),
           ),
         ),

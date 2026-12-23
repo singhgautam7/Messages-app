@@ -1,3 +1,4 @@
+import '../library/actions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -98,7 +99,7 @@ Future<void> chooseSetting(BuildContext context, WidgetRef ref, SettingDef d, vo
   );
   if (picked == null || !context.mounted) return;
   if (d.key == 'cleanup.binDays' && picked == 0 && container.read(settingProvider(d.key)) != 0) {
-    if (!await _ask(context, 'Turn the recycle bin off?', 'Keep it on', 'Turn off')) return;
+    if (!await confirmBinOff(context)) return;
   } else if (_autoDeletes.contains(d.key) && picked != 0 && !await confirmForGood(context, container)) {
     return;
   }

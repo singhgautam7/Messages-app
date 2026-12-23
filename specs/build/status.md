@@ -27,29 +27,29 @@ Every feature is built and on main. The parcel matcher and money reader rewrites
 
 ## To fix when the features are in (24 Dec 2026)
 - [x] **Deleting a chat must delete its `scheduled` rows**, or a deleted chat's text still sends. Undo brings them back.
-- [ ] Parcel card at the largest font: "Out for delivery" breaks inside a word. Status and time go under each other.
-- [ ] `ChatRow.scheduledMs` from `scheduled`. Take `send.late` and `mms.pictureSize` off `pending` in `every_setting_test.dart`.
+- [x] Parcel card at the largest font: "Out for delivery" breaks inside a word. Status and time go under each other.
+- [x] `ChatRow.scheduledMs` from `scheduled`. Take `send.late` and `mms.pictureSize` off `pending` in `every_setting_test.dart`.
 - [x] `ReceiverTest.rowThrows` failed once in a full run and passed alone: find the race.
 - [x] `Sender`: post `Notifier.failed` on a failed send and `Notifier.late` on a late one.
-- [ ] Profile sheet must reach Backup, Permissions, FAQ and About.
-- [ ] Settings, Backup: show the real last export time. App lock without a screen lock switches back off: say why.
-- [ ] Full screen "not allowed" page: "Rules using it" and "Test it" are missing.
-- [ ] Role lost: number of scheduled messages is missing.
+- [x] Profile sheet must reach Backup, Permissions, FAQ and About.
+- [x] Settings, Backup: show the real last export time. App lock without a screen lock switches back off: say why.
+- [x] Full screen "not allowed" page: "Rules using it" and "Test it" are missing.
+- [x] Role lost: number of scheduled messages is missing.
 - [ ] Fonts: Inter's licence file is missing; the Instrument Serif file names the Instrument Sans authors.
 - [ ] Parcels: one wrong merge and status 86.4% on the sealed set (D36).
 - [x] Money: score `money_sealed.json` once after the redesign.
 - [ ] Emulator only: notification heights, buttons with the app killed, full screen alert, app lock, backup restore with pictures.
 - [ ] Reviewer that wrote none of the code. List every screen without a board in `decisions.md`.
 - [ ] Parcels: a muted parcel still posts its plain notification. No time of day ("before 8 PM"). Goldens for the remaining card states. "Show all" is a slide and fade: compare with the motion board.
-- [ ] Chat: the parcel line belongs above the text (board ChatDelivery).
-- [ ] The same person has different avatar colours in the chat and on the Scheduled page: one colour seed everywhere.
+- [x] Chat: the parcel line belongs above the text (board ChatDelivery).
+- [x] The same person has different avatar colours in the chat and on the Scheduled page: one colour seed everywhere.
 
 Checked by the main session on 24 Dec 2026: receive path, rules, safety crypto, scheduled claim, and the screens of rules, setup, safety, parcels, compose. Still being built: library, money screens, money reader redesign (branch `money`, worktree in the scratchpad).
-- [ ] Home: `above` comes before the count line, and the count line hides when a chip shows its own list (boards T1, T2).
+- [x] Home: `above` comes before the count line, and the count line hides when a chip shows its own list (boards T1, T2).
 - [x] `SettingsApiImpl`: plan the alarm again after a `money.*` reminder, `delivery.*`, `send.late` or `cleanup.*` change.
 - [ ] Money: "Fix wrong items" for several rows, "Link again" on both sides. Label at the top of the bubble (board ChatBank).
-- [ ] `setting_rows.dart`: setting `cleanup.binDays` to 0 asks first (`confirmBinOff` in `lib/features/library/actions.dart`).
-- [ ] `LibraryKeep` overlaps `safety/CoreKeep`: keep one. `Db` version before release: real migrations from 1.0 on.
+- [x] `setting_rows.dart`: setting `cleanup.binDays` to 0 asks first (`confirmBinOff` in `lib/features/library/actions.dart`).
+- [x] `LibraryKeep` overlaps `safety/CoreKeep`: keep one. `Db` version before release: real migrations from 1.0 on.
 - [x] Search by amount alone took 378 ms on 20,000 rows (target 150): use the parsed amounts in `txn` or a column.
 - [ ] Search filters Bank and Tracking ID; Analytics "parcel late".
 
@@ -57,3 +57,5 @@ Checked by the main session on 24 Dec 2026: receive path, rules, safety crypto, 
 Install, role, import, Home, Transactions chip, category sheet, one live text of each kind notified on its own channel with no crash. **Not yet:** the app killed (the kill did not take, the process was alive), screens beyond Home, sending a picture, scheduling, the alert, app lock, backup.
 - [ ] A failed send also notifies while its chat is open: nothing tracks the open chat yet.
 - [ ] Emulator: the rowThrows fix is a likely cause, not a reproduced one. Watch for it in full runs.
+- [ ] Four settings do nothing yet: `sorting.scamWarnings`, `otp.autoCopy`, `otp.codeSize`, `privacy.shareTargets`.
+- [ ] Scheduled, bin and starred lists don't animate insert and remove. App lock's refusal has no test.

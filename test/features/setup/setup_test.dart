@@ -1,9 +1,13 @@
+import 'package:messages/core/channel/compose.g.dart';
+import 'package:messages/features/compose/compose_api.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:messages/core/channel/api.g.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../home/support.dart';
+
+class _MockCompose extends Mock implements ComposeApi {}
 
 FakeEngine _noRole({bool was = false}) {
   final e = sampleEngine();
@@ -66,7 +70,12 @@ void main() {
 
     testWidgets('role lost and storage full $mode', (t) async {
       final e = _noRole(was: true);
-      await pumpApp(t, e, prefs: {'ui.theme': mode});
+      final compose = _MockCompose();
+      when(() => compose.scheduled(any())).thenAnswer(
+        (_) async => [ComposeScheduled(id: 1, chatId: 1, title: 'Meera', text: 'See you', atMs: 0, missed: false)],
+      );
+      await pumpApp(t, e, prefs: {'ui.theme': mode}, overrides: [composeApiProvider.overrideWithValue(compose)]);
+      await settle(t);
       await golden('role_lost');
       e.status
         ..isDefault = true

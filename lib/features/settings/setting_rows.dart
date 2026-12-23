@@ -12,6 +12,7 @@ import '../../core/theme/theme_settings.dart';
 import '../../shared/widgets/msg_ink_well.dart';
 import '../../shared/widgets/msg_list.dart';
 import '../../shared/widgets/timed_snackbar.dart';
+import '../safety/safety_providers.dart';
 import 'setting_sheets.dart';
 import 'settings_model.dart';
 
@@ -78,6 +79,11 @@ class SettingRow extends ConsumerWidget {
         : toggle
         ? () async {
             MsgHaptics.tick();
+            if (value != true && key == 'privacy.appLock') {
+              final refused = (await ref.read(safetyApiProvider).lockState()).reason;
+              if (!context.mounted) return;
+              if (refused != null) return showMsgSnackBar(context, refused, isError: true);
+            }
             if (value != true && key == 'otp.autoDelete') {
               if (!await confirmForGood(context, ProviderScope.containerOf(context))) return;
             }
@@ -128,9 +134,7 @@ class SettingRow extends ConsumerWidget {
         if (act != null) return act(context, ref);
         final path = settingScreen(def.key);
         if (path != null) return context.push<void>(path);
-        context.push(
-          builtScreens[def.key] != null ? Routes.settingsPage(builtScreens[def.key]!) : Routes.settingsSoon(def.key),
-        );
+        context.push(Routes.settingsPage(builtScreens[def.key]!));
       case SettingType.toggle:
         break;
     }

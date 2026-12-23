@@ -100,6 +100,22 @@ ParcelsCard closed(int id, String title, String status, int day, {ParcelsState s
   steps: 6,
 );
 
+ParcelsCard state(int id, String title, int status, String text, {required int done, String? code, bool food = false}) => ParcelsCard(
+  id: id,
+  title: title,
+  subtitle: 'BlueKart',
+  shop: 'BlueKart',
+  state: ParcelsState.open,
+  status: status,
+  statusText: text,
+  statusMs: at(10, 0, 0),
+  lastMs: at(10, 0, 0),
+  done: done,
+  steps: 6,
+  code: code,
+  food: food,
+);
+
 MockParcelsApi api(List<ParcelsCard> cards) {
   registerFallbackValue(ParcelsAction.delivered);
   final a = MockParcelsApi();
@@ -171,6 +187,17 @@ void main() {
     await t.pump();
   });
   board('delivery_states', () => [maybe()]);
+  board('delivery_statuses', () => [
+    state(20, 'Kettle', 6, 'Ready for pickup', done: 5, code: '4821'),
+    state(21, 'Notebook', 8, 'Delayed', done: 3),
+    state(22, 'Headphones', 9, 'Delivery failed', done: 5),
+    state(23, 'Return: Shoes', 12, 'Returning', done: 3),
+    state(24, 'Dinner from Curry Corner', 4, 'On the way', done: 2, food: true),
+    state(25, 'Charger', 7, 'Delivered', done: 6),
+  ], height: 1900, open: (t) async {
+    await t.tap(find.text('Show all'));
+    await settle(t);
+  });
   board('delivery_asking', () => [quiet()]);
   board('delivery_menu', all, open: (t) async {
     await t.tap(find.bySemanticsLabel('Card actions').first);
@@ -185,6 +212,22 @@ void main() {
   board('delivery_details', all, path: '/deliveries/parcel/1', height: 864);
   board('delivery_closed', all, path: Routes.closedDeliveries);
   board('delivery_large', () => [lamp()], scale: 2);
+
+  testWidgets('Show all spreads from the stack and Stack gathers again', (t) async {
+    await openApp(t, api(all()), motion: 'expressive');
+    final stacked = t.getTopLeft(find.byType(DeliveryCard).last).dy;
+    await t.tap(find.text('Show all'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 16));
+    final leaving = t.getTopLeft(find.byType(DeliveryCard).at(1)).dy;
+    await settle(t);
+    final placed = t.getTopLeft(find.byType(DeliveryCard).at(1)).dy;
+    expect(placed, greaterThan(leaving));
+    expect(leaving, lessThan(stacked + 100));
+    await t.tap(find.text('Stack'));
+    await settle(t);
+    expect(find.text('Show all'), findsOneWidget);
+  });
 
   testWidgets('a swipe past 40% moves to the next card', (t) async {
     await openApp(t, api(all()));

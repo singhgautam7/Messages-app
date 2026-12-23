@@ -45,7 +45,7 @@ class ChatDetailsPage extends StatelessWidget {
           padding: EdgeInsets.only(bottom: MsgSpace.xl + MediaQuery.paddingOf(context).bottom),
           children: [
             MsgHeaderPage.gap(),
-            Center(child: PersonAvatar(senderKey: info.address, name: info.title, size: 72, icon: group ? Icons.group_outlined : null)),
+            Center(child: PersonAvatar.sender(title: info.title, kind: info.kind, colorSeed: info.colorSeed, isContact: info.isContact, size: 72)),
             const SizedBox(height: MsgSpace.md),
             Text(info.title, textAlign: TextAlign.center, style: theme.textTheme.titleLarge),
             if (!group && info.title != info.address) Text(info.address, textAlign: TextAlign.center, style: theme.textTheme.bodyMedium!.copyWith(color: cs.onSurfaceVariant)),

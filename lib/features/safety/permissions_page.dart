@@ -8,11 +8,10 @@ import '../../core/data/apis.dart';
 import '../../core/data/events.dart';
 import '../../shared/widgets/app_button.dart';
 import '../../shared/widgets/msg_list.dart';
+import '../rules/rules_ui.dart' show fullScreenPath;
 import '../settings/setting_rows.dart';
 import 'page_frame.dart';
 import 'safety_providers.dart';
-
-const fullScreenPath = '/permissions/fullscreen';
 
 /// Board `Permissions`. Read again whenever the user comes back from Android's settings.
 class PermissionsPage extends ConsumerStatefulWidget {
@@ -104,52 +103,6 @@ class _PermissionsPageState extends ConsumerState<PermissionsPage> with WidgetsB
               if (_lock case final lock?) row(Icons.lock_outline_rounded, 'Screen lock', 'Needed for app lock', lock.deviceSecure),
             ],
           ),
-      ],
-    );
-  }
-}
-
-/// Boards `FullExplain` (before Android asks) and `FullDenied` (when it said no). Both lead to Android's page.
-class FullScreenPage extends ConsumerWidget {
-  const FullScreenPage({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final allowed = ref.watch(statusProvider).valueOrNull?.fullScreen ?? false;
-    final tt = Theme.of(context).textTheme;
-    final muted = tt.bodyLarge!.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant);
-    return SafetyFrame(
-      title: 'Full screen alerts',
-      bottom: [
-        AppButton(label: 'Not now', type: AppButtonType.text, height: 48, fullWidth: true, onPressed: () => context.pop()),
-        AppButton(
-          label: 'Open Android settings',
-          type: AppButtonType.primary,
-          fullWidth: true,
-          onPressed: () => ref.read(systemApiProvider).openPage(SystemPage.fullScreen, null),
-        ),
-      ],
-      children: [
-        Semantics(
-          header: true,
-          child: Text(
-            allowed ? 'See the messages you can not miss' : 'Android has not allowed this yet',
-            style: tt.headlineSmall,
-          ),
-        ),
-        Text(
-          allowed
-              ? 'Rules set to Full screen fill the screen with your note, even when the phone is locked.'
-              : 'Your full screen rules arrive as a pop-up at the top instead.',
-          style: muted,
-        ),
-        const MsgGroup(
-          children: [
-            RowShell(icon: Icons.touch_app_outlined, label: 'Android asks once', line: 'Turn on Messages on the next page'),
-            RowShell(icon: Icons.lock_outline_rounded, label: 'Follows your lock screen setting', line: 'Hidden text stays hidden'),
-            RowShell(icon: Icons.rule_rounded, label: 'Only your rules use it', line: 'Nothing else in the app does'),
-          ],
-        ),
       ],
     );
   }

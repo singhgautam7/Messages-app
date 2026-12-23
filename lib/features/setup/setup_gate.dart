@@ -1,3 +1,5 @@
+import '../../core/format/format.dart';
+import '../compose/compose_api.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -512,21 +514,32 @@ class _Refused extends StatelessWidget {
   );
 }
 
+/// Said on the role lost page.
+final _scheduledCountProvider = FutureProvider.autoDispose<int>(
+  (ref) async => (await ref.read(composeApiProvider).scheduled(0)).length,
+);
+
 /// E-02.
-class _RoleLost extends StatelessWidget {
+class _RoleLost extends ConsumerWidget {
   const _RoleLost({required this.status, required this.onAsk});
   final Status status;
   final VoidCallback onAsk;
 
   @override
-  Widget build(BuildContext context) => _SetupFrame(
+  Widget build(BuildContext context, WidgetRef ref) {
+    final n = ref.watch(_scheduledCountProvider).valueOrNull ?? 0;
+    return _SetupFrame(
     label: 'Set as default',
     onMain: onAsk,
     secondary: ('Settings and backup', () => context.push(Routes.settings)),
-    body: const MsgEmptyState(
+    body: MsgEmptyState(
       icon: Icons.sms_failed_rounded,
       title: 'Messages is no longer your SMS app. Nothing is sent or received here.',
-      description: 'Your stars, rules and settings are kept.',
+      description: [
+        if (n > 0) '${countWord(n, 'scheduled message')} will not be sent.',
+        'Your stars, rules and settings are kept.',
+      ].join(' '),
     ),
-  );
+    );
+  }
 }

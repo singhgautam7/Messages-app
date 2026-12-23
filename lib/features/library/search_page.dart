@@ -1,3 +1,5 @@
+import '../../core/motion/motion.dart';
+import '../../shared/widgets/msg_ink_well.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart' hide Chip;
@@ -568,7 +570,8 @@ class _ResultRow extends ConsumerWidget {
       overflow: TextOverflow.ellipsis,
       style: style,
     );
-    return InkWell(
+    return MsgInkWell(
+press: PressKind.row,
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: MsgSpace.screenMargin, vertical: 10),

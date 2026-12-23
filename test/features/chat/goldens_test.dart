@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart' hide Chip;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:messages/core/channel/api.g.dart';
+import 'package:messages/core/channel/money.g.dart';
+import 'package:messages/core/channel/parcels.g.dart';
+import 'package:messages/features/money/money_data.dart';
+import 'package:messages/features/parcels/parcels_data.dart';
 import 'package:messages/features/chat/recipients_page.dart';
 
 import 'support.dart';
@@ -97,6 +102,24 @@ final _boards = <String, FakeEngine Function()>{
 Future<void> _golden(WidgetTester t, String name) =>
     expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/$name.png'));
 
+/// What the money and parcel features say over their texts.
+final _lines = <String, List<Override>>{
+  'chat_bank': [
+    for (final (id, amount, incoming, merchant, status) in [
+      (1, 124000, false, 'City Power', MoneyStatus.paid),
+      (2, 79900, true, 'BlueKart', MoneyStatus.refund),
+      (3, 245000, false, 'Blue Lotus Cafe', MoneyStatus.paid),
+    ])
+      moneyLabelProvider(id).overrideWith(
+        (ref) => MoneyLabel(id: id, amount: amount, currency: 'INR', incoming: incoming, merchant: merchant, ending: '4821', status: status),
+      ),
+  ],
+  'chat_delivery': [
+    for (final (id, status) in [(1, 'In transit'), (2, 'Out for delivery')])
+      parcelLineProvider(id).overrideWith((ref) => ParcelsLine(parcelId: 1, statusText: status, title: 'Desk lamp', atMs: at(8, 6, 20))),
+  ],
+};
+
 void main() {
   setUpAll(loadChatFonts);
 
@@ -104,7 +127,7 @@ void main() {
     for (final board in _boards.entries) {
       testWidgets('${board.key} ${b.name}', (t) async {
         usePhone(t);
-        await pumpChat(t, board.value(), brightness: b);
+        await pumpChat(t, board.value(), brightness: b, overrides: _lines[board.key] ?? const []);
         await _golden(t, '${board.key}.${b.name}');
       });
     }

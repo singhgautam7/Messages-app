@@ -1,3 +1,4 @@
+import '../../shared/widgets/msg_ink_well.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -9,16 +10,20 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/locale_font.dart';
 import '../../shared/widgets/app_button.dart';
 import '../../shared/widgets/app_icon_button.dart';
+import '../home/chat_tile.dart' show largeText;
 import '../home/home_providers.dart' show clockProvider;
 import 'parcel_actions.dart';
 import 'parcels_data.dart';
 
 /// Steps done, the one it is at (a truck), and those to come. All lit and ticked once delivered.
 class StepLine extends StatelessWidget {
-  const StepLine({required this.done, required this.steps, this.delivered = false, super.key});
+  const StepLine({required this.done, required this.steps, this.delivered = false, this.landing = false, super.key});
   final int done;
   final int steps;
   final bool delivered;
+
+  /// Delivered just now: the check lands (HANDOFF 9).
+  final bool landing;
 
   @override
   Widget build(BuildContext context) {
@@ -26,7 +31,20 @@ class StepLine extends StatelessWidget {
     final t = context.msg;
     final color = delivered ? t.moneyIn : t.delivery;
     final last = delivered ? steps : done;
-    final off = MsgMotion.levelOf(context) == MotionLevel.off;
+    final level = MsgMotion.levelOf(context);
+    final off = level == MotionLevel.off;
+    Widget land(Widget check) {
+      if (!landing || off) return check;
+      final subtle = level == MotionLevel.subtle;
+      return TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: subtle ? MsgMotion.fast : MsgMotion.fastCurve.settle,
+        curve: subtle ? MsgMotion.curveEffects : MsgMotion.fastCurve,
+        child: check,
+        builder: (_, t, child) => subtle ? Opacity(opacity: t, child: child) : Transform.scale(scale: t, child: child),
+      );
+    }
+
     Widget dot(int i) {
       final current = i == last;
       final size = current ? 32.0 : 12.0;
@@ -39,7 +57,11 @@ class StepLine extends StatelessWidget {
           color: i <= last ? color : color.withValues(alpha: 0),
           border: Border.all(color: i <= last ? color : cs.outline, width: 2),
         ),
-        child: current ? Icon(delivered ? Icons.check_rounded : Icons.local_shipping_rounded, size: 18, color: cs.surface) : null,
+        child: !current
+            ? null
+            : delivered
+            ? land(Icon(Icons.check_rounded, size: 18, color: cs.surface))
+            : Icon(Icons.local_shipping_rounded, size: 18, color: cs.surface),
       );
     }
 
@@ -57,7 +79,7 @@ class StepLine extends StatelessWidget {
                   child: AnimatedContainer(
                     duration: off ? Duration.zero : MsgMotion.fxDefault,
                     height: 4,
-                    decoration: BoxDecoration(color: i <= last ? color : cs.outlineVariant, borderRadius: BorderRadius.circular(2)),
+                    decoration: BoxDecoration(color: i <= last ? color : cs.outlineVariant, borderRadius: BorderRadius.circular(MsgShape.full)),
                   ),
                 ),
               dot(i),
@@ -106,44 +128,47 @@ class DeliveryCard extends ConsumerWidget {
     final closing = ref.watch(closingParcelProvider.select((id) => id == card.id));
     final asking = card.state == ParcelsState.asking && !closing;
     final delivered = closing || card.status == ParcelStatusId.delivered;
+    final leaving = ref.watch(leavingParcelProvider.select((id) => id == card.id));
     final trouble = card.status == ParcelStatusId.failed || card.status == ParcelStatusId.returning;
     final small = tt.bodySmall!.copyWith(color: cs.onSurfaceVariant);
     final days = at.difference(DateTime.fromMillisecondsSinceEpoch(card.lastMs)).inDays;
     final expected = closing ? null : expectedLine(card, now: at, h24: h24);
     final subtitle = asking ? 'No update for $days days' : card.subtitle;
 
-    Widget status(String text, Color color, String side) => Row(
-      crossAxisAlignment: CrossAxisAlignment.baseline,
-      textBaseline: TextBaseline.alphabetic,
+    // The time drops under the status when the two don't fit (board LargeDelivery).
+    Widget status(String text, Color color, String side) => Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.end,
       spacing: MsgSpace.sm,
       children: [
-        Expanded(child: Text(text, style: tt.titleMedium!.copyWith(color: color, fontWeight: FontWeight.w700))),
+        Text(text, style: tt.titleMedium!.copyWith(color: color, fontWeight: FontWeight.w700)),
         Text(side, style: small),
       ],
     );
+    // Side by side, or under each other at the large font sizes.
+    final large = largeText(context);
+    Widget beside(List<Widget> parts, {Widget? end}) => large
+        ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: MsgSpace.sm, children: [...parts, if (end != null) Align(alignment: Alignment.centerRight, child: end)])
+        : Row(spacing: MsgSpace.sm, children: [for (final p in parts) Expanded(child: p), ?end]);
 
-    Widget tile(String label, String value) => Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(color: cs.surfaceContainerLowest, borderRadius: BorderRadius.circular(MsgShape.large)),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(label, style: small),
-            Text(value, style: tt.titleLarge!.copyWith(fontWeight: FontWeight.w700, fontFeatures: const [FontFeature.tabularFigures()])),
-          ],
-        ),
-      ),
-    );
-
-    Widget key(String label, String value) => Expanded(
+    Widget tile(String label, String value) => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(color: cs.surfaceContainerLowest, borderRadius: BorderRadius.circular(MsgShape.large)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(label, style: small),
-          Text(value, style: monoFont(fontSize: tt.bodyMedium!.fontSize, fontWeight: FontWeight.w500, color: cs.onSurface)),
+          Text(value, style: tt.titleLarge!.copyWith(fontWeight: FontWeight.w700, fontFeatures: const [FontFeature.tabularFigures()])),
         ],
       ),
+    );
+
+    Widget key(String label, String value) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: small),
+        Text(value, style: monoFont(fontSize: tt.bodyMedium!.fontSize, fontWeight: FontWeight.w500, color: cs.onSurface)),
+      ],
     );
 
     Widget answers(List<(String, AppButtonType, VoidCallback)> buttons) => Row(
@@ -161,8 +186,9 @@ class DeliveryCard extends ConsumerWidget {
     final order = card.order;
     final code = card.code;
     final cash = card.cashMinor;
-    return ParcelSurface(
-      child: InkWell(
+    final surface = ParcelSurface(
+      child: MsgInkWell(
+press: PressKind.card,
         onTap: actions ? () => context.push(parcelPath(card.id)) : null,
         onLongPress: actions ? () => showParcelMenu(context, ref, card) : null,
         child: Padding(
@@ -196,7 +222,7 @@ class DeliveryCard extends ConsumerWidget {
                     ),
                 ],
               ),
-              if (!card.food && !asking) StepLine(done: card.done, steps: card.steps, delivered: delivered),
+              if (!card.food && !asking) StepLine(done: card.done, steps: card.steps, delivered: delivered, landing: closing),
               if (asking)
                 status('Did this arrive?', t.problem, 'Last text ${weekDate(card.lastMs)}')
               else
@@ -212,13 +238,10 @@ class DeliveryCard extends ConsumerWidget {
                   ],
                 ),
               if (code != null || cash != null)
-                Row(
-                  spacing: MsgSpace.sm,
-                  children: [
-                    if (code != null) tile(card.status == ParcelStatusId.readyForPickup ? 'Pickup code' : 'Delivery code', code),
-                    if (cash != null) tile('Cash to pay', cashText(cash, card.currency)),
-                  ],
-                ),
+                beside([
+                  if (code != null) tile(card.status == ParcelStatusId.readyForPickup ? 'Pickup code' : 'Delivery code', code),
+                  if (cash != null) tile('Cash to pay', cashText(cash, card.currency)),
+                ]),
               if (card.linked && card.senders != null) ...[
                 Row(
                   spacing: 10,
@@ -255,18 +278,16 @@ class DeliveryCard extends ConsumerWidget {
                   ('Close', AppButtonType.text, () => closeParcel(context, ref, card)),
                 ]),
               if (!asking && !card.food && card.maybeId == null && (tracking != null || order != null))
-                Row(
-                  children: [
-                    if (tracking != null) key('Tracking ID', tracking),
-                    if (order != null) key('Order', order),
-                    if (tracking != null)
-                      AppIconButton(
-                        icon: Icons.content_copy_rounded,
-                        semanticLabel: 'Copy Tracking ID',
-                        size: 36,
-                        onPressed: () => copyTracking(context, ref, tracking),
-                      ),
-                  ],
+                beside(
+                  [if (tracking != null) key('Tracking ID', tracking), if (order != null) key('Order', order)],
+                  end: tracking == null
+                      ? null
+                      : AppIconButton(
+                          icon: Icons.content_copy_rounded,
+                          semanticLabel: 'Copy Tracking ID',
+                          size: 36,
+                          onPressed: () => copyTracking(context, ref, tracking),
+                        ),
                 ),
               if (actions && !card.food && card.maybeId == null && !(card.linked && card.senders != null) && !asking)
                 outline('See messages', () => context.push(Routes.chat(card.chatId, messageId: card.messageId))),
@@ -274,6 +295,12 @@ class DeliveryCard extends ConsumerWidget {
           ),
         ),
       ),
+    );
+    return AnimatedOpacity(
+      opacity: leaving ? 0 : 1,
+      duration: MsgMotion.reflow,
+      curve: MsgMotion.curveEffects,
+      child: surface,
     );
   }
 }

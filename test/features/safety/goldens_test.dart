@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:messages/app/routes.dart';
 import 'package:messages/core/channel/safety.g.dart';
 import 'package:messages/features/safety/about_page.dart';
-import 'package:messages/features/safety/permissions_page.dart';
 
 import '../home/support.dart';
 import 'support.dart';
@@ -42,7 +41,6 @@ void main() {
     ..exactAlarms = false
     ..microphone = false
     ..backgroundRestricted = true);
-  board('full_explain', fullScreenPath);
   board('faq', Routes.faq, open: (t) async {
     await t.tap(find.text('Why no chat features (RCS)?'));
     await settle(t);

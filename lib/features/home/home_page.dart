@@ -225,6 +225,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     }
 
     final extra = chipUi(chip);
+    final instead = extra?.instead?.call(context, ref);
     return PopScope(
       canPop: !selecting,
       onPopInvokedWithResult: (popped, _) {
@@ -258,13 +259,13 @@ class _HomePageState extends ConsumerState<HomePage> {
                     onSelected: _home.select,
                   ),
                 ),
+                ...?extra?.above?.call(context, ref),
                 // The card takes the count line's place until it is closed (board HomeFirstCard).
                 if (!busy && !selecting && rows.isNotEmpty && firstCard)
                   const SliverToBoxAdapter(child: FirstCard())
-                else if (line != null)
+                else if (line != null && (busy || instead == null))
                   SliverToBoxAdapter(child: line),
-                ...?extra?.above?.call(context, ref),
-                ...extra?.instead?.call(context, ref) ?? [content],
+                ...instead ?? [content],
                 const SliverToBoxAdapter(child: SizedBox(height: MsgExtendedFab.clearance)),
               ],
             ),

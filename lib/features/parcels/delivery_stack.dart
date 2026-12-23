@@ -22,9 +22,12 @@ class DeliveryStack extends ConsumerStatefulWidget {
   ConsumerState<DeliveryStack> createState() => _DeliveryStackState();
 }
 
-class _DeliveryStackState extends ConsumerState<DeliveryStack> with SingleTickerProviderStateMixin {
+class _DeliveryStackState extends ConsumerState<DeliveryStack> with TickerProviderStateMixin {
   /// How far the top card has been dragged.
   late final AnimationController _x = AnimationController.unbounded(vsync: this);
+  /// 0 where the stack is, 1 with every card in its place in the list.
+  late final AnimationController _spread = AnimationController(vsync: this);
+  final _first = GlobalKey();
   int _index = 0;
   bool _all = false;
   bool _leaving = false;
@@ -34,8 +37,63 @@ class _DeliveryStackState extends ConsumerState<DeliveryStack> with SingleTicker
   @override
   void dispose() {
     _x.dispose();
+    _spread.dispose();
     super.dispose();
   }
+
+  /// Cards leave 30 ms apart; Subtle only fades. At most 8 are staggered.
+  Duration _travel(int count, SpringCurve curve) => MsgMotion.levelOf(context) == MotionLevel.subtle
+      ? MsgMotion.fast
+      : curve.settle + MsgMotion.staggerStep * math.min(count - 1, 8);
+
+  void _showAll(int count) {
+    setState(() => _all = true);
+    if (MsgMotion.levelOf(context) == MotionLevel.off) return;
+    _spread
+      ..duration = _travel(count, MsgMotion.defaultCurve)
+      ..forward(from: 0);
+  }
+
+  Future<void> _gather(int count) async {
+    if (MsgMotion.levelOf(context) != MotionLevel.off) {
+      _spread.reverseDuration = _travel(count, MsgMotion.standardCurve);
+      await _spread.reverse().orCancel.catchError((_) {});
+    }
+    if (!mounted) return;
+    setState(() {
+      _all = false;
+      _x.value = 0;
+    });
+  }
+
+  /// One card of the list, on its way from or to the stack.
+  Widget _travelling(int i, int count, Widget child) => AnimatedBuilder(
+    animation: _spread,
+    child: child,
+    builder: (context, child) {
+      final level = MsgMotion.levelOf(context);
+      if (level == MotionLevel.off || _spread.isCompleted) return child!;
+      if (level == MotionLevel.subtle) return Opacity(opacity: _spread.value, child: child);
+      final gathering = _spread.status == AnimationStatus.reverse;
+      final curve = gathering ? MsgMotion.standardCurve : MsgMotion.defaultCurve;
+      final total = _travel(count, curve).inMicroseconds;
+      final gone = (gathering ? 1 - _spread.value : _spread.value) * total;
+      final p = curve.transform(
+        ((gone - MsgMotion.staggerStep.inMicroseconds * math.min(i, 8)) / curve.settle.inMicroseconds).clamp(0.0, 1.0),
+      );
+      final shown = gathering ? 1 - p : p;
+      // Every card sits where the first one is while stacked. Before the first layout it is not drawn.
+      final me = context.findRenderObject() as RenderBox?;
+      final top = _first.currentContext?.findRenderObject() as RenderBox?;
+      final back = me != null && top != null && me.hasSize && top.hasSize
+          ? top.localToGlobal(Offset.zero).dy - me.localToGlobal(Offset.zero).dy
+          : 0.0;
+      return Opacity(
+        opacity: i == 0 ? 1 : (shown * 4).clamp(0.0, 1.0),
+        child: Transform.translate(offset: Offset(0, back * (1 - shown)), child: child),
+      );
+    },
+  );
 
   /// 1 to the next card, -1 back.
   void _go(int step) => setState(() {
@@ -71,7 +129,7 @@ class _DeliveryStackState extends ConsumerState<DeliveryStack> with SingleTicker
     final all = _all && cards.length > 1;
     final content = all ? _list(context, cards) : _stack(context, cards);
     return Padding(
-      padding: const EdgeInsets.only(bottom: MsgSpace.sm),
+      padding: const EdgeInsets.only(top: MsgSpace.md, bottom: MsgSpace.sm),
       // AnimatedSize cannot take no time at all.
       child: level == MotionLevel.off
           ? content
@@ -197,7 +255,7 @@ class _DeliveryStackState extends ConsumerState<DeliveryStack> with SingleTicker
                               duration: MsgMotion.levelOf(context) == MotionLevel.off ? Duration.zero : MsgMotion.fast,
                               width: i == _index ? 18 : 6,
                               height: 6,
-                              decoration: BoxDecoration(color: i == _index ? cs.primary : cs.outline, borderRadius: BorderRadius.circular(3)),
+                              decoration: BoxDecoration(color: i == _index ? cs.primary : cs.outline, borderRadius: BorderRadius.circular(MsgShape.full)),
                             ),
                         ],
                       ),
@@ -206,7 +264,7 @@ class _DeliveryStackState extends ConsumerState<DeliveryStack> with SingleTicker
                 ),
                 ConstrainedBox(
                   constraints: const BoxConstraints(minWidth: 88),
-                  child: AppButton(label: 'Show all', type: AppButtonType.text, height: MsgSpace.tapTarget, onPressed: () => setState(() => _all = true)),
+                  child: AppButton(label: 'Show all', type: AppButtonType.text, height: MsgSpace.tapTarget, onPressed: () => _showAll(n)),
                 ),
               ],
             ),
@@ -234,14 +292,15 @@ class _DeliveryStackState extends ConsumerState<DeliveryStack> with SingleTicker
                 label: 'Stack',
                 type: AppButtonType.text,
                 height: MsgSpace.tapTarget,
-                onPressed: () => setState(() {
-                  _all = false;
-                  _x.value = 0;
-                }),
+                onPressed: () => _gather(cards.length),
               ),
             ],
           ),
-          for (final (i, c) in cards.indexed) _Arrive(index: i, key: ValueKey(c.id), child: _card(c)),
+          for (final (i, c) in cards.indexed)
+            KeyedSubtree(
+              key: ValueKey(c.id),
+              child: _travelling(i, cards.length, i == 0 ? KeyedSubtree(key: _first, child: _card(c)) : _card(c)),
+            ),
           AppButton(
             label: 'Closed deliveries',
             type: AppButtonType.text,
@@ -249,32 +308,6 @@ class _DeliveryStackState extends ConsumerState<DeliveryStack> with SingleTicker
             onPressed: () => context.push(Routes.closedDeliveries),
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// A card travelling to its place in the list, 30 ms after the one above it.
-class _Arrive extends StatelessWidget {
-  const _Arrive({required this.index, required this.child, super.key});
-  final int index;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final level = MsgMotion.levelOf(context);
-    if (level == MotionLevel.off) return child;
-    final delay = level == MotionLevel.subtle ? Duration.zero : MsgMotion.staggerStep * math.min(index, 8);
-    final total = delay + (level == MotionLevel.subtle ? MsgMotion.fast : MsgMotion.defaultCurve.settle);
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: 1),
-      duration: total,
-      curve: Interval(delay.inMicroseconds / total.inMicroseconds, 1, curve: level == MotionLevel.subtle ? MsgMotion.curveEffects : MsgMotion.defaultCurve),
-      child: child,
-      builder: (context, t, child) => Opacity(
-        opacity: t.clamp(0, 1),
-        // From where the stack was, above.
-        child: level == MotionLevel.subtle ? child : Transform.translate(offset: Offset(0, (1 - t) * -24.0 * index), child: child),
       ),
     );
   }

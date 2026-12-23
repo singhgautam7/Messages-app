@@ -1,3 +1,5 @@
+import '../../core/motion/motion.dart';
+import '../../shared/widgets/msg_ink_well.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -79,7 +81,7 @@ class RuleCard extends StatelessWidget {
         side: BorderSide(color: cs.outlineVariant),
       ),
       clipBehavior: Clip.antiAlias,
-      child: InkWell(onTap: onTap, child: Padding(padding: padding, child: child)),
+      child: MsgInkWell(press: PressKind.card, onTap: onTap, child: Padding(padding: padding, child: child)),
     );
   }
 }

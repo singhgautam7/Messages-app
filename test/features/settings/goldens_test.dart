@@ -27,7 +27,6 @@ final pages = <(String, String, double)>[
   ('privacy', Routes.settingsPage('Privacy and security'), 780),
   ('blocked', Routes.settingsPage('Blocked and clean-up'), 780),
   ('backup', Routes.settingsPage('Backup'), 780),
-  ('soon', Routes.settingsSoon('sorting.senderRules'), 780),
 ];
 
 /// Name, page, the row to tap: boards SetHeader, MotionSet, SetSim, SetSwipe, BinOffAsk.

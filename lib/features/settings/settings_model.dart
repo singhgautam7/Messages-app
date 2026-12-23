@@ -39,23 +39,12 @@ const themePage = 'Appearance › Theme';
 const chipsPage = 'Home and chats › Chips';
 const swipePage = 'Home and chats › Swipe actions';
 
-/// Rows that open a page built by hand. Every other `screen` or `action` row
-/// opens its "not built yet" page.
+/// Rows that open a settings page built by hand.
 const builtScreens = {'appearance.theme': themePage, 'home.swipeActions': swipePage};
-
-/// The words on the page of a row whose screen is not built, from its board
-/// where one has them.
-const emptyLines = <String, String>{
-  'sorting.senderRules': 'Hold a chat and choose Move to, to add one.',
-  'delivery.closed': 'Hold one to open it again.',
-  'notify.rules': 'Rules only change notifications. Every message still appears in the app.',
-  'cleanup.blocked': 'Messages from blocked senders arrive here without a notification. Nothing is reported to anyone.',
-};
 
 /// The note under a page's last card, from its board.
 const pageNotes = <String, String>{
   'Privacy and security': 'Notifications still follow the lock screen setting when app lock is on.',
-  'Backup': 'Last export: never',
 };
 
 const rowIcons = <String, IconData>{

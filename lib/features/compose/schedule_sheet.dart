@@ -1,3 +1,5 @@
+import '../../core/motion/motion.dart';
+import '../../shared/widgets/msg_ink_well.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/format/format.dart';
@@ -116,7 +118,8 @@ class _ScheduleSheetState extends State<ScheduleSheet> {
         color: cs.surfaceContainerHigh,
         borderRadius: MsgShape.cardR,
         clipBehavior: Clip.antiAlias,
-        child: InkWell(
+        child: MsgInkWell(
+press: PressKind.card,
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.all(MsgSpace.lg),

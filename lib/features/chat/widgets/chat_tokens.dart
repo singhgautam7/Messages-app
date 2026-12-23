@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_theme.dart';
@@ -51,35 +50,4 @@ String shortDay(int ms) {
 String longDay(int ms) {
   final d = DateTime.fromMillisecondsSinceEpoch(ms);
   return '${d.day} ${_months[d.month - 1]} ${d.year}';
-}
-
-/// The small SIM mark beside a time.
-class SimBadge extends StatelessWidget {
-  const SimBadge(this.slot, {this.large = false, super.key});
-  final int slot;
-  final bool large;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.msg;
-    final (bg, fg) = slot == 2 ? (t.sim2Container, t.onSim2Container) : (t.sim1Container, t.onSim1Container);
-    return Semantics(
-      label: 'SIM $slot',
-      excludeSemantics: true,
-      child: Container(
-        width: large ? 18 : 14,
-        height: large ? 20 : 16,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: const BorderRadius.all(Radius.circular(3)).copyWith(topRight: const Radius.circular(5)),
-        ),
-        child: Text(
-          '$slot',
-          textScaler: TextScaler.noScaling,
-          style: Theme.of(context).textTheme.labelSmall!.copyWith(color: fg, fontWeight: FontWeight.w700, height: 1),
-        ),
-      ),
-    );
-  }
 }

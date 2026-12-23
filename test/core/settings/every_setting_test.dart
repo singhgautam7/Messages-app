@@ -6,38 +6,13 @@ import 'settings_test.dart' show catalog;
 
 /// Keys nothing acts on yet. Take a key out in the change that starts reading it.
 const pending = <String>{
-  'home.searchHistory',
-  'notify.personal',
-  'notify.transactions',
-  'notify.otp',
-  'notify.delivery',
-  'notify.promotional',
-  'notify.government',
-  'notify.others',
   'sorting.scamWarnings',
   'otp.autoCopy',
-  'otp.autoDelete',
   'otp.codeSize',
-  'delivery.cards',
-  'delivery.askArrived',
-  'delivery.closeAfter',
-  'delivery.hideFood',
-  'money.balances',
-  'money.upcomingReminder',
-  'money.reminderTime',
-  'money.travelReminders',
-  'money.addToKuber',
-  'send.late',
-  'mms.pictureSize',
-  'privacy.lockAfter',
   'privacy.shareTargets',
-  'cleanup.binDays',
-  'cleanup.oldPromo',
-  'cleanup.oldBlocked',
-  'backup.otp',
-  'backup.media',
-  'backup.settings',
 };
+
+const _notByCategory = {'notify.rules', 'notify.sound', 'notify.check'};
 
 /// A setting that is shown and read nowhere changes nothing.
 void main() {
@@ -53,7 +28,9 @@ void main() {
               !f.path.startsWith('lib/core/settings'))
             f.readAsStringSync(),
     ].join('\n');
-    bool read(String k) => source.contains("'$k'") || source.contains('"$k"');
+    // The category switches are read with a key built from the category's name.
+    bool built(String k) => k.startsWith('notify.') && source.contains(r'"notify.${') && !_notByCategory.contains(k);
+    bool read(String k) => source.contains("'$k'") || source.contains('"$k"') || built(k);
     final keys = [for (final d in catalog.defs) if (d.hasValue) d.key];
 
     expect([for (final k in keys) if (!read(k) && !pending.contains(k)) k], isEmpty, reason: 'not read, not pending');

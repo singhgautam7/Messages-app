@@ -117,30 +117,11 @@ class _Avatar extends StatelessWidget {
   final ChatInfo info;
 
   @override
-  Widget build(BuildContext context) {
-    final business = info.kind == SenderKind.letters || info.kind == SenderKind.shortCode;
-    if (business && info.title != info.address) {
-      // A bank: its initial in a square.
-      final (bg, fg) = context.msg.avatar(info.colorSeed % 5);
-      return ExcludeSemantics(
-        child: Container(
-          width: ChatSize.avatar,
-          height: ChatSize.avatar,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(color: bg, borderRadius: MsgShape.mediumR),
-          child: Text(
-            info.title.characters.firstOrNull ?? '',
-            textScaler: TextScaler.noScaling,
-            style: Theme.of(context).textTheme.labelLarge!.copyWith(color: fg, fontWeight: FontWeight.w600),
-          ),
-        ),
-      );
-    }
-    return PersonAvatar(
-      senderKey: info.address,
-      name: info.title,
-      size: ChatSize.avatar,
-      icon: business ? Icons.storefront_outlined : (info.kind == SenderKind.group ? Icons.group_outlined : null),
-    );
-  }
+  Widget build(BuildContext context) => PersonAvatar.sender(
+    title: info.title,
+    kind: info.kind,
+    colorSeed: info.colorSeed,
+    isContact: info.isContact,
+    size: ChatSize.avatar,
+  );
 }

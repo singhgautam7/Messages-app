@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/channel/api.g.dart' show SenderKind;
 import '../../core/theme/app_theme.dart';
 
 /// Which of the five av pairs a sender gets. Stable across runs and devices
@@ -36,6 +37,35 @@ class PersonAvatar extends StatelessWidget {
     this.colorIndex,
     this.square = false,
   });
+
+  /// A chat's sender, drawn the same everywhere: the engine's colour seed; a
+  /// bank is a square with one letter, another business an icon.
+  factory PersonAvatar.sender({
+    Key? key,
+    required String title,
+    required SenderKind kind,
+    required int colorSeed,
+    required bool isContact,
+    double size = 48,
+    IconData? businessIcon,
+    ImageProvider? photo,
+  }) {
+    final business = kind == SenderKind.letters || kind == SenderKind.shortCode;
+    // Only banks get a name in place of their sender id.
+    final bank = business && !isContact && title != title.toUpperCase();
+    return PersonAvatar(
+      key: key,
+      senderKey: '$colorSeed',
+      colorIndex: colorSeed,
+      name: bank ? title.split(' ').first : title,
+      size: size,
+      square: bank,
+      photo: photo,
+      icon: kind == SenderKind.group
+          ? Icons.group_rounded
+          : (business && !bank && !isContact ? businessIcon ?? Icons.storefront_rounded : null),
+    );
+  }
 
   /// The engine's colour seed, used instead of [senderKey].
   final int? colorIndex;

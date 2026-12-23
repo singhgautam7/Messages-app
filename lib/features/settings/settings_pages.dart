@@ -1,3 +1,5 @@
+import '../../core/format/format.dart';
+import '../safety/safety_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -171,31 +173,20 @@ class SettingsGenericPage extends ConsumerWidget {
             children: [for (final d in rows) SettingsAnchor(d.key, child: SettingRow(d))],
           ),
         if (pageNotes[page] case final note?) MsgInfoLine(text: note),
+        if (page == 'Backup') const _LastExport(),
       ],
     );
   }
 }
 
-/// A row whose screen is not built yet: its title and, where its board has
-/// them, the words of that screen.
-class SettingsSoonPage extends ConsumerWidget {
-  const SettingsSoonPage(this.settingKey, {super.key});
-  final String settingKey;
+/// Board Backup.
+class _LastExport extends ConsumerWidget {
+  const _LastExport();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final def = ref.watch(catalogProvider).byKey[settingKey];
-    return SettingsFrame(
-      title: def?.label ?? 'Settings',
-      children: [
-        if (def != null)
-          MsgEmptyState(
-            icon: rowIcons[settingKey] ?? Icons.settings_outlined,
-            title: def.label,
-            description: emptyLines[settingKey] ?? '',
-          ),
-      ],
-    );
+    final ms = ref.watch(backupProvider.select((s) => s.valueOrNull?.lastExportMs ?? 0));
+    return MsgInfoLine(text: 'Last export: ${ms == 0 ? 'never' : formatDate(ms)}');
   }
 }
 

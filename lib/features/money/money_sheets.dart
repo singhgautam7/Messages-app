@@ -318,7 +318,7 @@ class _GetKuber extends StatelessWidget {
         ),
         MsgGroup(
           children: [
-            point(Icons.pie_chart_outline_rounded, 'Accounts, budgets and loans', 'In one place, with charts'),
+            point(Icons.pie_chart_outline_rounded, 'Accounts and loans', 'In one place, with charts'),
             point(Icons.phone_android_rounded, 'Stays on your phone', 'No cloud sync and no tracking'),
             point(Icons.check_circle_outline_rounded, 'You decide what goes in', 'Nothing is added until you save it'),
           ],

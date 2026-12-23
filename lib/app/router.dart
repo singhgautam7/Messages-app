@@ -46,7 +46,6 @@ final routerProvider = Provider<GoRouter>((ref) {
         };
       }),
       for (final f in allFeatures) ...f.routes,
-      page(Routes.settingsSoonPattern, (s) => SettingsSoonPage(s.pathParameters['key']!)),
     ],
   );
 });

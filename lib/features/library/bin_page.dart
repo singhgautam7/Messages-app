@@ -134,13 +134,7 @@ class _BinPageState extends ConsumerState<BinPageView> {
                               backgroundColor: cs.primary,
                               child: Icon(Icons.check_rounded, color: cs.onPrimary, size: 20),
                             )
-                          : PersonAvatar(
-                              senderKey: '${r.colorSeed}',
-                              colorIndex: r.colorSeed,
-                              name: r.title,
-                              size: 40,
-                              icon: r.kind == SenderKind.group ? Icons.group_rounded : null,
-                            ),
+                          : PersonAvatar.sender(title: r.title, kind: r.kind, colorSeed: r.colorSeed, isContact: r.isContact, size: 40),
                       title: r.title,
                       subtitle: r.text,
                       selected: on,

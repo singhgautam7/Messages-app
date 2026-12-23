@@ -18,6 +18,9 @@ import 'parcels_data.dart';
 /// The card that is filling its last step before it leaves.
 final closingParcelProvider = StateProvider<int?>((ref) => null);
 
+/// The delivered card on its way out.
+final leavingParcelProvider = StateProvider<int?>((ref) => null);
+
 /// Does it, then offers Undo. Everything is taken from [context] first: the card that asked may be gone by the end.
 Future<void> _undoable(BuildContext context, Future<int> Function(ParcelsApi api) work, String message) async {
   final api = ProviderScope.containerOf(context, listen: false).read(parcelsApiProvider);
@@ -36,6 +39,8 @@ Future<void> markDelivered(BuildContext context, WidgetRef ref, ParcelsCard card
       closing.state = card.id;
       MsgHaptics.confirm();
       await Future<void>.delayed(MsgMotion.fxDefault + MsgMotion.finishHold);
+      container.read(leavingParcelProvider.notifier).state = card.id;
+      await Future<void>.delayed(MsgMotion.reflow);
     }
     try {
       final token = await api.act(card.id, ParcelsAction.delivered);
@@ -45,6 +50,7 @@ Future<void> markDelivered(BuildContext context, WidgetRef ref, ParcelsCard card
       return token;
     } finally {
       closing.state = null;
+      container.read(leavingParcelProvider.notifier).state = null;
     }
   }, '${card.title} marked as delivered');
 }
