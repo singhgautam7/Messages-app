@@ -1,0 +1,43 @@
+package com.grs.sms
+
+import com.grs.sms.money.MoneyReader
+import com.grs.sms.money.MoneyText
+import com.grs.sms.sorting.SortInput
+import com.grs.sms.sorting.Sorter
+import org.junit.Test
+import java.time.LocalDate
+
+/** Bank messages by somebody who had not seen the parser, sorted by the real sorter first. Prints totals, never a miss. */
+class HeldoutMoneyTest {
+    @Test
+    fun score() {
+        val hit = LinkedHashMap<String, IntArray>()
+        fun mark(field: String, ok: Boolean) { hit.getOrPut(field) { IntArray(2) }.let { it[1]++; if (ok) it[0]++ } }
+        val counts = setOf("posted", "reversed", "refund")
+        for (m in TestJson.corpus(System.getProperty("money", "money_sealed.json"))) {
+            val address = m["address"] as String; val body = m["body"] as String
+            val at = (m["sent_ms"] as Number).toLong(); val country = m["country"] as String
+            val sorted = Sorter.sort(SortInput(address, body, true, at, country))
+            val got = MoneyReader.read(MoneyText(address, body, at, country, sorted.category, sorted.isOtp, sorted.scam, "Asia/Kolkata"))
+            val status = m["status"] as String
+            val counted = got != null && got.reason.id == 0
+            mark("counted or not", counted == (status in counts) || (m["currency"] == null && status in counts))
+            if (status == "none") { mark("no false entry", got == null || !counted); continue }
+            mark("read at all", got != null)
+            mark("status", got?.status?.name.equals(status, true) || (status == "own_transfer" && got?.status?.name == "POSTED"))
+            fun num(k: String) = (m[k] as? Number)?.toLong()
+            fun day(k: String) = (m[k] as? String)?.let { LocalDate.parse(it).toEpochDay() }
+            num("amount_minor")?.let { mark("amount", got?.amount == it) }
+            m["currency"]?.let { mark("currency", got?.currency == it) }
+            if (status in counts || status == "own_transfer") m["direction"]?.let { mark("direction", got?.direction?.name.equals(it as String, true)) }
+            m["ending"]?.let { mark("ending", got?.ending == it) }
+            (m["merchant"] as? String)?.let { w -> val g = got?.merchant; mark("merchant", g != null && (w.equals(g, true) || w.contains(g, true) || g.contains(w, true))) }
+            day("day")?.let { mark("day", got?.day == it) }
+            day("due_day")?.let { mark("due day", got?.dueDay == it) }
+            m["reference"]?.let { mark("reference", got?.reference.equals(it as String, true)) }
+            num("balance_minor")?.let { mark("balance", got?.balance == it) }
+            num("limit_minor")?.let { mark("limit", got?.limit == it) }
+        }
+        for ((k, v) in hit) println("SCORE %-16s %3d/%-3d %5.1f%%".format(k, v[0], v[1], 100.0 * v[0] / v[1]))
+    }
+}
