@@ -1,0 +1,161 @@
+package com.grs.sms.notify
+
+import android.app.Activity
+import android.app.KeyguardManager
+import android.content.BroadcastReceiver
+import android.content.ClipData
+import android.content.ClipDescription
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.os.PersistableBundle
+import androidx.core.app.RemoteInput
+import com.grs.sms.Category
+import com.grs.sms.Graph
+import com.grs.sms.MainActivity
+import com.grs.sms.R
+import com.grs.sms.data.Db
+import com.grs.sms.data.Index
+import com.grs.sms.store.SmsStore
+import com.grs.sms.system.LaunchParser
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+
+/** What the buttons of a notification do. None of them needs Flutter. */
+class Actions(
+    private val context: Context,
+    private val store: SmsStore,
+    private val db: Db,
+    private val index: Index,
+    private val notifier: Notifier,
+    private val send: suspend (chatId: Long, text: String) -> Boolean,
+) {
+    suspend fun markRead(tag: String) {
+        val refs = notifier.refs(tag)
+        read(refs)
+        notifier.cancelRead(refs)
+        // Also a message that isn't in the index yet.
+        notifier.withdraw(tag)
+    }
+
+    private suspend fun read(refs: List<Long>) {
+        for ((kind, group) in refs.groupBy { (it and 1).toInt() }) {
+            val ids = group.map { it shr 1 }
+            store.setRead(kind, ids, true)
+            index.setRead(ids.mapNotNull { db.messages().byProvider(kind, it)?.id }, true)
+        }
+    }
+
+    suspend fun reply(tag: String, chatId: Long, text: String) {
+        if (text.isBlank()) return
+        val refs = notifier.refs(tag)
+        val sent = try {
+            send(chatId, text)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // It may have gone, so the text isn't offered for sending again.
+            return failed(chatId, text, R.string.notify_not_confirmed)
+        }
+        if (sent) {
+            read(refs)
+            notifier.cancelRead(refs)
+            notifier.withdraw(tag)
+        } else {
+            // The sender has kept the text, as the chat's draft or as a failed message.
+            // Allowed from a button before Android 12. Later, the notification below is the way in.
+            runCatching {
+                context.startActivity(
+                    Intent(context, MainActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                        .setData(Uri.fromParts("open", "$chatId", null))
+                        .putExtra(LaunchParser.EXTRA_CHAT_ID, chatId),
+                )
+            }
+            failed(chatId, text, R.string.notify_not_sent)
+        }
+    }
+
+    /** Also ends the spinner Android shows after a reply. */
+    private fun failed(chatId: Long, text: String, why: Int) {
+        val chat = db.chats().byId(chatId) ?: return
+        val line = "${context.getString(why)} $text"
+        notifier.post(
+            Post(Category.PERSONAL, chat.contactName ?: chat.address, chat.address, line, System.currentTimeMillis(), chatId = chatId, mine = true),
+            silent = true,
+        )
+    }
+}
+
+fun copyCode(context: Context, code: String) {
+    val clip = ClipData.newPlainText("", code)
+    // ClipDescription.EXTRA_IS_SENSITIVE, which older versions ignore.
+    clip.description.extras = PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
+    context.getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
+}
+
+class ActionReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val tag = intent.getStringExtra(TAG) ?: return
+        if (intent.action == COPY) {
+            intent.getStringExtra(CODE)?.let { copyCode(context, it) }
+            return
+        }
+        val pending = goAsync()
+        val work = Graph.scope.launch {
+            runCatching {
+                val actions = Actions(context.applicationContext, Graph.store, Graph.db, Graph.index, Graph.notifier) { chatId, text ->
+                    Graph.sender.reply(chatId, text)
+                }
+                when (intent.action) {
+                    READ -> actions.markRead(tag)
+                    REPLY -> actions.reply(
+                        tag,
+                        intent.getLongExtra(LaunchParser.EXTRA_CHAT_ID, 0),
+                        RemoteInput.getResultsFromIntent(intent)?.getCharSequence(TEXT)?.toString().orEmpty(),
+                    )
+                }
+            }
+        }
+        // Android gives a receiver 10 s. The work is never cancelled: a send must not be cut in half.
+        Graph.scope.launch {
+            withTimeoutOrNull(9_000) { work.join() }
+            pending.finish()
+        }
+    }
+
+    companion object {
+        const val READ = "com.grs.sms.READ"
+        const val REPLY = "com.grs.sms.REPLY"
+        const val COPY = "com.grs.sms.COPY"
+        const val TAG = "tag"
+        const val CODE = "code"
+        const val TEXT = "text"
+    }
+}
+
+/** Android 10 and 11: the code is copied only once the phone is unlocked. */
+class CopyActivity : Activity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val code = intent.getStringExtra(ActionReceiver.CODE) ?: return finish()
+        val keyguard = getSystemService(KeyguardManager::class.java)
+        if (!keyguard.isKeyguardLocked) return done(code)
+        keyguard.requestDismissKeyguard(
+            this,
+            object : KeyguardManager.KeyguardDismissCallback() {
+                override fun onDismissSucceeded() = done(code)
+                override fun onDismissCancelled() = finish()
+                override fun onDismissError() = finish()
+            },
+        )
+    }
+
+    private fun done(code: String) {
+        copyCode(this, code)
+        finish()
+    }
+}

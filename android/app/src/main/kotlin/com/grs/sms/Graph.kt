@@ -50,10 +50,13 @@ object Graph {
     val store by lazy { SmsStore(app) }
     val db by lazy { Db.open(app) }
     val contacts by lazy { Contacts(app) }
-    val index by lazy { Index(db, changes, contacts, { settings.bool("home.keepArchived") }, sims::countryIso) }
+    val index by lazy {
+        Index(db, changes, contacts, { settings.bool("home.keepArchived") }, sims::countryIso)
+            .also { it.onGone = notifier::cancelRead }
+    }
     val importer by lazy { Importer(db, store, index, changes) }
     val sync by lazy { Sync(db, store, index) }
-    val notifier by lazy { Notifier(app) }
+    val notifier by lazy { Notifier(app, settings) }
     val sender by lazy { Sender(app) }
     val downloader by lazy { Downloader(app) }
     val receiver by lazy { Receiver(app) }

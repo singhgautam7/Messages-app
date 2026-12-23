@@ -1,0 +1,107 @@
+package com.grs.sms.notify
+
+import android.app.Notification
+import android.content.ClipboardManager
+import com.grs.sms.Category
+import com.grs.sms.data.Kind
+import com.grs.sms.receive.Harness
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class NotifierTest {
+    private val h = Harness()
+    private val body = "482913 is your OTP for Rs.1,299.00 at BlueKart, a/c XX4821. ID AB12CD34"
+
+    private fun words(n: Notification) = listOf(Notification.EXTRA_TITLE, Notification.EXTRA_TEXT, Notification.EXTRA_BIG_TEXT)
+        .joinToString(" ") { n.extras.getCharSequence(it)?.toString().orEmpty() }
+
+    private fun posted(plain: Boolean): Notification {
+        if (plain) {
+            h.notifier.plain(h.sms("VM-HDFCBK", body), Category.OTP)
+        } else {
+            h.notifier.post(Post(Category.OTP, "VM-HDFCBK", "VM-HDFCBK", body, 1, ref = 2, isOtp = true))
+        }
+        return h.only.also { h.notifier.withdraw(h.shown.single().tag) }
+    }
+
+    @Test fun theLockScreenHoldsNoCodeOrAmount() {
+        for (mode in listOf("full", "sender", "nothing")) {
+            for (plain in listOf(true, false)) {
+                h.settings.set("notify.lockScreen", mode)
+                h.settings.set("notify.lockCode", false)
+                val n = posted(plain)
+                assertEquals(Notification.VISIBILITY_PRIVATE, n.visibility)
+                val shown = words(n.publicVersion)
+                for (secret in listOf("482913", "1,299", "4821", "AB12CD34")) assertFalse("$mode $secret", secret in shown)
+                h.settings.set("notify.lockCode", true)
+                val withCode = words(posted(plain).publicVersion)
+                assertEquals(mode != "nothing", "482913" in withCode)
+                assertFalse("1,299" in withCode || "4821" in withCode)
+            }
+        }
+    }
+
+    @Test fun aCodeThatCameFromAContactIsHiddenToo() {
+        h.settings.set("notify.lockScreen", "full")
+        h.notifier.post(Post(Category.PERSONAL, "Asha", "+919800000001", "your OTP 482913", 1, ref = 2, chatId = 3, isOtp = true))
+        assertFalse("482913" in words(h.only.publicVersion))
+    }
+
+    @Test fun buttonsAndChannels() {
+        h.notifier.post(Post(Category.OTP, "VM-HDFCBK", "VM-HDFCBK", body, 1, ref = 2, chatId = 3, isOtp = true))
+        assertEquals(listOf("Copy code", "Mark as read"), h.only.actions.map { it.title.toString() })
+        assertTrue(h.only.actions[0].isAuthenticationRequired)
+        h.notifier.withdraw(h.shown.single().tag)
+        h.notifier.post(Post(Category.PERSONAL, "Asha", "+919800000001", "hi", 1, ref = 4, chatId = 3))
+        assertEquals(listOf("Reply", "Mark as read"), h.only.actions.map { it.title.toString() })
+        h.notifier.withdraw(h.shown.single().tag)
+        h.notifier.post(Post(Category.PROMOTIONAL, "VM-SHOPPY", "VM-SHOPPY", "sale", 1, ref = 6, chatId = 4))
+        h.notifier.post(Post(Category.PROMOTIONAL, "VM-SHOPPY", "VM-SHOPPY", "more", 2, ref = 8, chatId = 4))
+        assertEquals("promotional", h.only.channelId)
+        assertEquals("2 from VM-SHOPPY", h.text(h.only))
+    }
+
+    @Test fun readingWorksAfterTheProcessDied() {
+        h.notifier.post(Post(Category.PERSONAL, "Asha", "+919800000001", "one", 1, ref = 2, chatId = 3))
+        Thread.sleep(2100) // past what the notifier remembers
+        h.notifier.post(Post(Category.PERSONAL, "Asha", "+919800000001", "two", 2, ref = 4, chatId = 3))
+        assertEquals(listOf("one", "two"), h.lines)
+        val fresh = Notifier(h.context, h.settings)
+        fresh.cancelRead(listOf(2))
+        assertEquals(listOf("two"), h.lines)
+        fresh.cancelRead(listOf(4))
+        assertEquals(0, h.shown.size)
+    }
+
+    private fun actions(sent: Boolean) = Actions(h.context, h.f.store, h.f.db, h.f.index, h.notifier) { _, _ -> sent }
+
+    @Test fun markAsReadAndReply() = runBlocking {
+        h.f.clock = 1_700_000_000_000
+        with(h) { receiver().receive(sms("+919800000001", "hi")) }
+        actions(true).markRead(h.shown.single().tag)
+        assertEquals(0, h.shown.size)
+        assertTrue(h.f.db.messages().lights(Kind.SMS).single().read)
+
+        with(h) { receiver().receive(sms("+919800000001", "again", f.clock + 1)) }
+        val chat = h.f.db.chats().all().single().id
+        actions(false).reply(h.shown.single().tag, chat, "ok")
+        assertEquals(listOf("again", "Not sent. ok"), h.lines)
+        actions(true).reply(h.shown.single().tag, chat, "ok")
+        assertEquals(0, h.shown.size)
+    }
+
+    @Test fun copiedCodesAreMarkedSensitive() {
+        copyCode(h.context, "482913")
+        val clip = h.context.getSystemService(ClipboardManager::class.java).primaryClip!!
+        assertEquals("482913", clip.getItemAt(0).text.toString())
+        assertTrue(clip.description.extras.getBoolean("android.content.extra.IS_SENSITIVE"))
+    }
+}

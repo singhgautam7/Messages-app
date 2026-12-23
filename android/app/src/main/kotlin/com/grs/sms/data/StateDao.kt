@@ -30,4 +30,22 @@ interface StateDao {
 
     @Upsert
     fun put(value: SyncStateEntity)
+
+    // ── sending ──
+
+    @Query("DELETE FROM sync_state WHERE name = :name")
+    fun forget(name: String)
+
+    @Query("SELECT * FROM send_part WHERE message_id = :messageId ORDER BY part")
+    fun parts(messageId: Long): List<SendPartEntity>
+
+    @Upsert
+    fun put(part: SendPartEntity)
+
+    @Query("SELECT COUNT(*) FROM message WHERE state = 1 AND substr(client_id, 1, length(:prefix)) = :prefix")
+    fun queued(prefix: String): Int
+
+    /** QUEUED and SENDING, see [SendState]. */
+    @Query("SELECT * FROM message WHERE state IN (1, 2) ORDER BY date_ms, id")
+    fun unsettled(): List<MessageEntity>
 }

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notify_app">Messages</string>
+    <string name="channel_personal">Personal</string>
+    <string name="channel_otp">OTP</string>
+    <string name="channel_transactions">Transactions</string>
+    <string name="channel_delivery">Delivery</string>
+    <string name="channel_government">Government</string>
+    <string name="channel_others">Others</string>
+    <string name="channel_promotional">Promotional</string>
+    <string name="channel_reminders">Reminders</string>
+    <string name="channel_sending">Sending problems</string>
+    <string name="notify_new_message">New message</string>
+    <string name="notify_unknown_sender">Unknown sender</string>
+    <string name="notify_you">You</string>
+    <string name="notify_scam">Looks like a scam</string>
+    <string name="notify_code">Code %1$s</string>
+    <string name="notify_promo">Promotional</string>
+    <!-- "3 from Shop" -->
+    <string name="notify_promo_count">%1$d from %2$s</string>
+    <string name="notify_copy_code">Copy code</string>
+    <string name="notify_reply">Reply</string>
+    <string name="notify_mark_read">Mark as read</string>
+    <string name="notify_mark_all_read">Mark all as read</string>
+    <string name="notify_picture">Picture message</string>
+    <!-- Study 07 words -->
+    <string name="notify_not_saved">Couldn\'t save a message. Free up space.</string>
+    <string name="notify_not_sent">Not sent.</string>
+    <string name="notify_not_confirmed">We couldn\'t confirm this was sent.</string>
+    <string name="mms_e37">Turn on mobile data to get this.</string>
+    <string name="mms_e38">No mobile internet.</string>
+    <string name="mms_e39">Couldn\'t download.</string>
+    <string name="mms_e40">Your network doesn\'t allow picture messages.</string>
+    <string name="mms_e41">Phone isn\'t ready for picture messages.</string>
+    <string name="mms_e42">The SIM for this message isn\'t in the phone.</string>
+    <string name="mms_e44">Your network didn\'t accept this message.</string>
+    <string name="mms_e45">This picture message has expired. Ask them to send it again.</string>
+    <string name="mms_e46">This message couldn\'t be opened.</string>
+    <string name="mms_e47">Free up space to download.</string>
+</resources>

@@ -76,6 +76,37 @@
                 <data android:mimeType="application/vnd.wap.mms-message" />
             </intent-filter>
         </receiver>
+        <!-- Results of our own sends, reached only through our PendingIntents. -->
+        <receiver
+            android:name=".send.SentReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".send.DeliveredReceiver"
+            android:exported="false" />
+        <!-- Our own buttons and results. Nothing outside the app can reach them. -->
+        <receiver
+            android:name=".notify.ActionReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".mms.MmsResultReceiver"
+            android:exported="false" />
+        <!-- Copy code on Android 10 and 11: asks for an unlock first. -->
+        <activity
+            android:name=".notify.CopyActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <!-- The phone's MMS service writes the download into our cache through this. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.mms"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/mms_paths" />
+        </provider>
         <service
             android:name=".send.RespondService"
             android:exported="true"

@@ -5,6 +5,7 @@ import android.provider.Telephony.Sms
 import android.telephony.SubscriptionManager
 import androidx.room.withTransaction
 import com.grs.sms.Category
+import com.grs.sms.notify.Notifier
 import com.grs.sms.sorting.Senders
 import com.grs.sms.sorting.SortInput
 import com.grs.sms.sorting.Sorted
@@ -19,6 +20,19 @@ fun simCountry(context: Context, subId: Int): String = runCatching {
 
 /** A message Android's store now says something else about. */
 class StoreUpdate(val id: Long, val read: Boolean, val box: Int)
+
+/** What the receiver needs to announce a message that has just arrived, before it is indexed. */
+class Arrival(
+    val chatId: Long,
+    val category: Category,
+    val isOtp: Boolean,
+    val scam: Boolean,
+    val blocked: Boolean,
+    val mutedUntil: Long,
+    val contactName: String?,
+) {
+    override fun toString() = "Arrival"
+}
 
 /**
  * The only writer of `message`, `message_fts`, `chat_summary` and `chat`.
@@ -41,6 +55,8 @@ class Index(
 
     private class Tx {
         val summaries = LinkedHashSet<Pair<Long, Int>>()
+        /** Read or deleted, see [onGone]. */
+        val gone = ArrayList<Long>()
         val threads = LinkedHashMap<Long, LinkedHashSet<Long>>()
 
         fun touch(chatId: Long, category: Int, messageId: Long) {
@@ -59,6 +75,7 @@ class Index(
             changes.chats(tx.summaries.map { it.first }.toSet(), tx.summaries.map { it.second }.toSet())
             tx.threads.forEach { (chat, ids) -> changes.thread(chat, ids.toList()) }
         }
+        if (tx.gone.isNotEmpty()) onGone(tx.gone)
         return result
     }
 
@@ -250,6 +267,7 @@ class Index(
             val read = u.read || !m.incoming
             if (next == m.state && read == m.read) continue
             messages.update(m.copy(state = next, read = read))
+            if (read && !m.read) tx.gone += ref(m)
             tx.touch(m.chatId, m.category, m.id)
         }
     }
@@ -266,7 +284,10 @@ class Index(
     }
 
     suspend fun remove(ids: List<Long>) = write { tx ->
-        for (id in ids) messages.byId(id)?.let { delete(tx, it) }
+        for (id in ids) messages.byId(id)?.let {
+            delete(tx, it)
+            tx.gone += ref(it)
+        }
     }
 
     private fun delete(tx: Tx, m: MessageEntity) {
@@ -300,6 +321,7 @@ class Index(
     private fun update(tx: Tx, old: MessageEntity, new: MessageEntity) {
         if (old == new) return
         messages.update(new)
+        if (new.read && !old.read) tx.gone += ref(old)
         tx.touch(old.chatId, old.category, old.id)
         tx.touch(new.chatId, new.category, new.id)
     }
@@ -353,6 +375,94 @@ class Index(
             }
         }
         if (changed.isNotEmpty()) changes.chats(changed, Category.entries.map { it.id } + Category.ALL)
+    }
+
+    /** A new attempt the user asked for: FAILED or NOT_CONFIRMED to SENDING. False: not one of those. */
+    suspend fun claimRetry(id: Long, subId: Int): Boolean = write { tx ->
+        val m = messages.byId(id)
+        if (m == null || (m.state != SendState.FAILED && m.state != SendState.NOT_CONFIRMED)) return@write false
+        messages.update(m.copy(state = SendState.SENDING, error = 0, subId = subId))
+        tx.touch(m.chatId, m.category, id)
+        true
+    }
+
+    // ── receiving ──
+
+    /** Told about messages that were read or deleted, named by `Notifier.ref`, so their notifications can go. */
+    var onGone: (List<Long>) -> Unit = {}
+
+    private fun ref(m: MessageEntity) = Notifier.ref(m.kind, m.providerId)
+
+    /** Sorts [row] as [add] will, and makes its chat so a notification can open it. */
+    suspend fun arrival(row: StoreRow): Arrival = db.withTransaction {
+        val key = if (row.members.isEmpty()) keyOf(row.address) else row.members.map(keyOf).sorted().joinToString(",")
+        val found = contacts.find(row.members.ifEmpty { listOf(row.address) })
+        val flag = state.flags().firstOrNull { it.senderKey == key }
+        val chat = chats.byKey(key) ?: newChat(row, key, found, flag?.blocked == true)
+        val sorted = sort(
+            SortInput(
+                address = row.address,
+                body = row.body,
+                incoming = true,
+                dateMs = row.dateMs,
+                country = country(row.subId),
+                isContact = row.members.isEmpty() && key in found,
+                isGroup = row.members.isNotEmpty(),
+                blocked = flag?.blocked == true,
+                notScam = flag?.notScam == true,
+                correction = state.userStates(listOf(fingerprint(row, key))).firstOrNull()?.category?.let(Category::of),
+                senderRule = state.rules().firstOrNull { it.senderKey == key }?.category?.let(Category::of),
+            ),
+        )
+        Arrival(chat.id, sorted.category, sorted.isOtp, sorted.scam, flag?.blocked == true, chat.mutedUntil, chat.contactName)
+    }
+
+    /** Where a download stands. [error] is a row of the error catalogue. */
+    suspend fun mmsState(id: Long, newState: Int, error: Int = 0) = write { tx ->
+        messages.byId(id)?.let { update(tx, it, it.copy(mmsState = newState, error = error)) }
+    }
+
+    /**
+     * A downloaded picture message takes the place of its notice and keeps its id. A group is only known now,
+     * so it may move to another chat.
+     */
+    suspend fun mmsArrived(id: Long, row: StoreRow) = write { tx ->
+        val old = messages.byId(id) ?: return@write
+        val key = if (row.members.isEmpty()) keyOf(row.address) else row.members.map(keyOf).sorted().joinToString(",")
+        val found = contacts.find(row.members.ifEmpty { listOf(row.address) })
+        val flag = state.flags().firstOrNull { it.senderKey == key }
+        val before = chats.byId(old.chatId)
+        // Without a sender in the message, it stays where the notice was.
+        val chat = if (key.isEmpty() && before != null) before
+        else chats.byKey(key) ?: newChat(row, key, found, flag?.blocked == true)
+        val print = fingerprint(row, key)
+        // What the user decided about the notice goes with the message.
+        state.userStates(listOf(old.fingerprint)).firstOrNull()?.let { state.put(it.copy(fingerprint = print)) }
+        val user = state.userStates(listOf(print)).firstOrNull()
+        val sorted = sort(
+            SortInput(
+                address = row.address,
+                body = row.body,
+                incoming = true,
+                dateMs = old.dateMs,
+                country = country(row.subId),
+                isContact = row.members.isEmpty() && key in found,
+                isGroup = row.members.isNotEmpty(),
+                blocked = flag?.blocked == true,
+                notScam = flag?.notScam == true,
+                correction = user?.category?.let(Category::of),
+                senderRule = state.rules().firstOrNull { it.senderKey == key }?.category?.let(Category::of),
+            ),
+        )
+        val new = old.copy(
+            chatId = chat.id, sentMs = row.sentMs, category = sorted.category.id, rule = sorted.rule, isOtp = sorted.isOtp,
+            scam = sorted.scam, fingerprint = print, author = row.author, error = 0,
+            mmsState = row.mmsState, mmsBytes = row.mmsBytes, mmsExpires = row.mmsExpires,
+        )
+        messages.putText(MessageText(id, row.body, extraTerms(row.body, row.members.ifEmpty { listOf(row.address) })))
+        messages.update(new)
+        tx.touch(old.chatId, old.category, id)
+        tx.touch(new.chatId, new.category, id)
     }
 
     companion object {

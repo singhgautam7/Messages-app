@@ -5,10 +5,13 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.Cursor
 import android.net.Uri
+import android.provider.Telephony
 import android.provider.Telephony.Sms
 import android.telephony.SubscriptionManager
 import com.grs.sms.data.Kind
 import com.grs.sms.data.MmsState
+import com.grs.sms.mms.Pdu
+import com.grs.sms.mms.pdu.PduHeaders
 
 /** One received text, all its parts joined. Never put this in a log: it has no toString on purpose. */
 class IncomingSms(val address: String, val body: String, val sentAt: Long, val receivedAt: Long, val subId: Int) {
@@ -59,6 +62,11 @@ data class StoreRow(
 class LightRow(val id: Long, val dateMs: Long, val box: Int, val read: Boolean, val threadId: Long)
 
 class StoreStats(val count: Int, val maxId: Long, val newestMs: Long, val unread: Int)
+
+/** A picture message as announced by the carrier, and whether it has been fetched. */
+class MmsNotice(val contentLocation: String, val transactionId: String, val expiryMs: Long, val downloaded: Boolean) {
+    override fun toString() = "MmsNotice"
+}
 
 class StorePart(val partId: Long, val mime: String, val name: String?, val bytes: Long) {
     override fun toString() = "StorePart"
@@ -309,7 +317,131 @@ class SmsStore(
         return if (i < 0) null else getString(i)
     }
 
+    // ── picture messages coming in ──
+
+    fun hasRole() = held()
+
+    /** The row for a notice already kept. A failed read is null: a second row is better than none. */
+    fun mmsByLocation(location: String, transactionId: String): Long? = read {
+        query(uri(Kind.MMS), arrayOf("_id"), "ct_l = ? AND tr_id = ?", arrayOf(location, transactionId), null) {
+            if (it.moveToFirst()) it.long("_id") else null
+        } ?: -1L
+    }.orNull()?.takeIf { it >= 0 }
+
+    /** The notice of a picture message, before it is fetched. Null when the store refused it. */
+    fun insertMmsNotice(n: Pdu.Notification, from: String, subId: Int, receivedAt: Long): Long? = write {
+        val values = ContentValues().apply {
+            put("msg_box", Sms.MESSAGE_TYPE_INBOX)
+            put("m_type", NOTIFICATION)
+            put("read", 0)
+            put("seen", 0)
+            put("date", receivedAt / 1000)
+            put("ct_l", n.contentLocation)
+            put("tr_id", n.transactionId)
+            put("exp", n.expiryMs / 1000)
+            put("m_size", n.size)
+            put("m_cls", "personal")
+            put("v", PduHeaders.CURRENT_MMS_VERSION)
+            put("ct_t", "application/vnd.wap.multipart.related")
+            n.subject?.let { putSubject(it) }
+            thread(listOf(from))?.let { put("thread_id", it) }
+            if (subId >= 0) put(Sms.SUBSCRIPTION_ID, subId)
+        }
+        val id = insert(Uri.parse("content://mms/inbox"), values)?.lastPathSegment?.toLongOrNull() ?: return@write null
+        // Without its sender the notice is still the message.
+        if (from.isNotEmpty()) runCatching { insertAddress(id, from, FROM) }
+        id
+    }.orNull()
+
+    fun mmsNotice(id: Long): MmsNotice? = read {
+        query(Uri.parse("content://mms/$id"), null, null, null, null) { c ->
+            if (!c.moveToFirst()) null else c.string("ct_l")?.let {
+                MmsNotice(it, c.string("tr_id").orEmpty(), c.long("exp") * 1000, c.long("m_type").toInt() != NOTIFICATION)
+            }
+        }
+    }.orNull()
+
+    /**
+     * The fetched message into the notice's row. Parts and addresses go first and the type is changed last, so a
+     * write that stops half way leaves a notice that can be fetched again.
+     */
+    fun saveMms(id: Long, message: Pdu.Retrieved): Stored<Unit> = write {
+        val row = Uri.parse("content://mms/$id")
+        // Deleted while it was on its way: nothing to do.
+        val exists = query(row, arrayOf("_id"), null, null, null) { it.count } > 0
+        if (!exists) return@write
+        val parts = Uri.parse("content://mms/$id/part")
+        val addresses = Uri.parse("content://mms/$id/addr")
+        val sender = message.from ?: query(addresses, arrayOf("address", "type"), null, null, null) { a ->
+            var found: String? = null
+            while (a.moveToNext()) if (a.long("type").toInt() == FROM) found = a.string("address")
+            found
+        }
+        resolver.delete(parts, null, null)
+        resolver.delete(addresses, null, null)
+        sender?.let { insertAddress(id, it, FROM) }
+        message.to.forEach { insertAddress(id, it, PduHeaders.TO) }
+        message.cc.forEach { insertAddress(id, it, PduHeaders.CC) }
+        message.parts.forEachIndexed { i, part -> insertPart(parts, i, part) }
+
+        val values = ContentValues().apply {
+            put("m_type", RETRIEVED)
+            put("m_size", message.parts.sumOf { it.bytes.size.toLong() })
+            if (message.dateMs > 0) put("date_sent", message.dateMs / 1000)
+            message.messageId?.let { put("m_id", it) }
+            message.subject?.let { putSubject(it) }
+            val everybody = listOfNotNull(sender) + message.to + message.cc
+            val mine = own().map(::tail).toSet()
+            val others = if (message.to.size + message.cc.size > 1) everybody.filter { tail(it) !in mine } else listOfNotNull(sender)
+            thread(others)?.let { put("thread_id", it) }
+        }
+        check(resolver.update(row, values, null, null) > 0)
+    }
+
+    private fun insertAddress(id: Long, address: String, type: Int) {
+        checkNotNull(
+            resolver.insert(
+                Uri.parse("content://mms/$id/addr"),
+                ContentValues().apply { put("address", address); put("type", type); put("charset", UTF_8) },
+            ),
+        )
+    }
+
+    private fun insertPart(parts: Uri, i: Int, part: Pdu.Part) {
+        val mime = part.mime.ifEmpty { "application/octet-stream" }
+        val text = mime == "text/plain" || mime == "application/smil"
+        // A name from the network, later used as a file name.
+        val name = part.name?.substringAfterLast('/')?.substringAfterLast('\\')?.take(100)?.ifEmpty { null } ?: "part$i"
+        val values = ContentValues().apply {
+            put("ct", mime)
+            put("seq", if (mime == "application/smil") -1 else i)
+            put("cl", name)
+            put("name", name)
+            put("cid", "<$name>")
+            if (text) {
+                val charset = runCatching { charset(part.charset!!) }.getOrDefault(Charsets.UTF_8)
+                put("chset", UTF_8)
+                put("text", String(part.bytes, charset))
+            }
+        }
+        val uri = checkNotNull(resolver.insert(parts, values))
+        if (!text) checkNotNull(resolver.openOutputStream(uri)).use { it.write(part.bytes) }
+    }
+
+    /** The provider keeps a subject's bytes as Latin-1. */
+    private fun ContentValues.putSubject(subject: String) {
+        put("sub", String(subject.toByteArray(Charsets.UTF_8), Charsets.ISO_8859_1))
+        put("sub_cs", UTF_8)
+    }
+
+    /** The thread other apps will show it in. */
+    private fun thread(addresses: List<String>): Long? = runCatching {
+        Telephony.Threads.getOrCreateThreadId(context, addresses.filter { it.isNotEmpty() }.toSet())
+    }.getOrNull()
+
     private companion object {
+        const val RETRIEVED = 132
+        const val UTF_8 = 106
         const val CHUNK = 500
         const val FROM = 137
         const val NOTIFICATION = 130
