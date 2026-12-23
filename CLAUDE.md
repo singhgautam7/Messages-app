@@ -35,12 +35,14 @@ Android-only SMS and MMS app that sorts messages on the phone. Flutter UI, Kotli
 - Pump widget tests with a status bar and a gesture bar. Look at every changed golden.
 - Bug fix means root cause. Non-trivial logic gets a test that fails without it.
 
-## Kotlin packages (`android/app/src/main/kotlin/com/grs/sms`)
+## Kotlin
+Pure logic (`sorting`, `money`, `delivery`, `rules`, `sim`) is the plain JVM module `android/engine`, where an Android import cannot compile.
+Everything else is in `android/app/src/main/kotlin/com/grs/sms`:
+
 | Package | Owns |
 |---|---|
 | `store` | Android's SMS and MMS store |
 | `receive`, `send`, `mms` | Broadcasts, parts, results, PDUs, transfers |
-| `sorting`, `money`, `delivery`, `rules` | Pure logic, **no Android imports** |
 | `data` | Room, import, sync, search |
 | `notify` | Channels, layouts, buttons, full screen alert |
 | `system` | Role, SIMs, alarm, boot, settings, backup, app lock |
@@ -50,8 +52,12 @@ Android-only SMS and MMS app that sorts messages on the phone. Flutter UI, Kotli
 ```bash
 flutter analyze
 flutter test
+cd android && ./gradlew :engine:test
 cd android && ./gradlew :app:testDebugUnitTest
+tool/pigeon.sh   # the only way to regenerate the channel: it removes toString from the output
 cd android && ./gradlew :app:checkReleasePermissions
 flutter build apk --release --target-platform android-arm64
 ```
 Test tools for emulators are in `tool/sms` (seeder, live sending) with the corpus in `tool/corpus`.
+
+**Held-back files** (`tool/corpus/heldout_sorting.json`, `delivery_heldout.json`): whoever writes the rules never opens them. Scorers print totals only.
