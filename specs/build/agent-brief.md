@@ -1,0 +1,21 @@
+# Common brief (read fully, then your own task)
+Project root: /Users/gautam/Desktop/Projects/Personal/Messages (call it P). Always use absolute paths or `cd P &&` in every command.
+Read first: P/CLAUDE.md (hard rules and conventions, all binding), then only the sections of these you need: P/specs/decisions.md (wins), P/specs/engine.md, P/specs/channel-api.md, P/specs/kickoff-prompt.md, P/specs/design/Messages-design/HANDOFF.md (sections 2, 6 to 11). Behaviour: P/../messages-study/specs (01..10). Boards: P/specs/design/Messages-design/boards/<Name>.dc.html (HTML, exact sizes, words, icons and colours; the Dark twin only sets the mode).
+`android/app/.../com/grs/sms/Feature.kt`, `Graph.kt`, `data/Deriver.kt`, `system/Alarms.kt` and `lib/app/feature_ui.dart`, `lib/app/routes.dart` are the seams your feature plugs into. Read them.
+
+## How to build
+- Your feature owns: `pigeons/<feature>.dart` (dartOut lib/core/channel/<feature>.g.dart, kotlinOut .../channel/<feature>/<Feature>Channel.g.kt with package com.grs.sms.channel.<feature>, set errorClassName so names can't clash; prefix class names with the feature so Dart imports can't clash), `android/app/src/main/kotlin/com/grs/sms/<feature>/`, `lib/features/<feature>/`, their tests. Room: put your tables and DAO in `<feature>/<Feature>Db.kt`; in data/Db.kt add only one entities line and one DAO line. Files with text, numbers or amounts override toString with the class name.
+- Emit `DataEvent("<feature>")` on Graph.events after changes; the UI re-reads on it (see lib/core/data/events.dart). Don't put Room or store calls on the main thread.
+- UI only from lib/shared/widgets and lib/core (look before you write; Kuber's motion is already ported there: container transform, cross-fade, expand/collapse, spring press, animated list, header page, FAB). Every screen: MsgHeaderPage or the same frame the settings pages use, screen entrance, sheets via showMsgSheet, snackbars via showMsgSnackBar with Undo, main button lowest and full width. Follow the board exactly. All the board's states: loading, empty, error.
+- Performance: lazy slivers, keyset pages, rows rebuild only when their data changes, no work in build(), nothing heavy on either main thread.
+- Only touch files you own or that your task names. Other agents are editing the same tree right now. If a build fails in a file that isn't yours, wait 60 to 90 s and try again (up to 10 times); never fix, revert, stash or checkout someone else's file. NO git commands that write (no commit, add, stash, checkout, reset, clean).
+- Never open P/tool/corpus/heldout_sorting.json or delivery_heldout.json. Read-only folders: P/specs/design, ../messages-study, ../Kuber - Expense Manager, ../Trawl, ../Mull.
+- No emulator, no adb, unless your task says so. No new packages. No INTERNET permission. Manifest: only the lines your task allows.
+- Flutter: /Users/gautam/Documents/SDK/flutter/bin/flutter. Channel code: tool/pigeon.sh only (it regenerates every file; fine).
+- Kotlin tests: `cd P/android && ./gradlew -q :app:testDebugUnitTest -Ptarget-platform=android-arm64 --tests 'com.grs.sms.<feature>.*'` (Robolectric, @Config(sdk=[34])); pure logic: `./gradlew -q :engine:test --tests '...'`. Pipe output through `| grep -vE '^w:|WARNING' | tail -40`. Another agent's build may hold the lock; that is normal.
+- Dart tests: only your own files while working. Goldens light and dark for each main screen in test/features/<feature>/goldens_test.dart (copy the pattern of test/features/home/goldens_test.dart), and LOOK at each golden (Read the png) against its board. Fix what differs.
+- Tests where logic can break, not one per function. Keep code minimal: no speculative options, no interface with one implementation. Mark deliberate limits with a `ponytail:` comment.
+- Save tokens: grep before reading, read ranges, never re-read a file you just edited, quiet command output, batch independent tool calls.
+
+## Report (at most 25 lines)
+Files made, what works and how it was tested (pass counts), anything in your task NOT done and why, screens built without a board (name + one line), wording you had to invent, edits needed in files you don't own (exact change). Never claim something you did not run.

@@ -6,16 +6,19 @@ Updated 24 Dec 2026. Pick the work up from here.
 Phases 1 and 2: foundation, theme, widgets, settings, index, import, sync, sorting (targets met on the sealed set), receiving, sending, MMS receiving, Home, chat. Seen working on Android 10, 11 and 16 emulators. Seams for the rest (D34).
 
 ## State, 24 Dec 2026
-Every feature is built and on main. The parcel matcher and money reader rewrites are merged (D36, D38: gates not all met). The Kotlin fix list is done and pushed (4f2afb0, 188 app and 121 engine tests pass). One agent still works through the Flutter half of "To fix" in `lib/` and `test/`.
+Every feature is built, reviewed once and on main (600 Flutter, 206 app, 122 engine tests pass). The main flows work on the Android 16 emulator: see the last sections. Everything finished is pushed; unfinished accuracy work is on the branches `money2` and `parcels2`, committed step by step.
 
-## Next
-1. Take in the Flutter fix agent: look at its goldens, run analyze and both suites side by side, commit, push.
-2. Emulator checks still to do on Android 16: picture message, a scheduled text going out, full screen alert, notification buttons and heights, backup with pictures, share sheet, rules, largest font. Then the main ones on 11 and 10. Done on 16: see the last section.
-3. Read-only reviewer that wrote none of the code. Fix what it finds.
-4. Second round for parcels (one wrong merge, status 86%) and money (direction, amount, names), Opus, each with a new sealed set.
-5. `playstore.md`, `play-console-steps.md`, `phone-test.md` (40 steps at most), list of screens without a board in `decisions.md`.
-6. Owner: release key, phone speed gate, phone test.
-7. Permission video, last, from the final build.
+## Next, in this order
+1. Money, second round (branch `money2`): direction, amount, names (D38). Then a new sealed set by a writer who has not seen the rules, scored once.
+2. Emulator, Android 16: send delay on + reply from the shade + app killed; a scheduled text going out; full screen alert locked and unlocked; amount search; code size; largest font. Tools: `tool/emulator/lib.sh`, `sheet.py`.
+3. Parcels, second round (branch `parcels2`): one wrong merge, status 86% (D36), items in brackets and "Pay Rs.349" (see "To fix").
+4. Android 10 and 11 emulators (`msg_29`, `msg_low`): role, receive, picture message, scheduled send with the clock moved, notifications. The Play image of `msg_play` has no root and its network has MMS off.
+5. Polish: TalkBack labels, contrast, largest font on 360 dp, start-up time, real sizes and timings into `performance.md`.
+6. `playstore.md`, `play-console-steps.md`, `phone-test.md` (40 steps at most), list of screens without a board in `decisions.md`, wording review.
+7. Owner: release key, phone speed gate, phone test, D37.
+8. Permission video, last, from the final build.
+
+Subagent brief to give every agent: `specs/build/agent-brief.md`.
 
 ## Waiting for the owner
 - Release key (D5), before the app is first installed on the phone.
