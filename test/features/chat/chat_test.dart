@@ -198,6 +198,13 @@ void main() {
   });
 
   group('draft', () {
+    testWidgets('text from a link goes below the draft', (t) async {
+      final e = engineWith([], info: chat(draft: 'Half a thought'));
+      await pumpChat(t, e, page: const ChatPage(chatId: 1, text: 'On my way'));
+      expect(t.widget<EditableText>(find.byType(EditableText)).controller.text, 'Half a thought\nOn my way');
+      verifyNever(() => e.send.send(any(), any(), any(), any()));
+    });
+
     testWidgets('is restored, saved 500 ms after typing stops, on pause and on leaving', (t) async {
       usePhone(t);
       final e = engineWith([], info: chat(draft: 'Half a thought'));

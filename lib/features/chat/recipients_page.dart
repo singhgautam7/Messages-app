@@ -12,7 +12,10 @@ import 'widgets/sheets.dart';
 
 /// New message: pick people. Contact search needs a channel command that comes later.
 class RecipientsPage extends ConsumerStatefulWidget {
-  const RecipientsPage({super.key});
+  const RecipientsPage({this.text, super.key});
+
+  /// From a share or a link: goes into the composer.
+  final String? text;
 
   @override
   ConsumerState<RecipientsPage> createState() => _RecipientsPageState();
@@ -52,7 +55,7 @@ class _RecipientsPageState extends ConsumerState<RecipientsPage> {
     _busy = true;
     try {
       final id = await ref.read(threadApiProvider).chatFor(List.of(_numbers));
-      if (mounted) context.pushReplacement(Routes.chat(id));
+      if (mounted) context.pushReplacement(Routes.chat(id), extra: widget.text);
     } finally {
       _busy = false;
     }

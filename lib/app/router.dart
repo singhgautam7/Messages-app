@@ -19,6 +19,8 @@ final routerProvider = Provider<GoRouter>((ref) {
     pageBuilder: (context, state) => msgPage(state: state, child: build(state)),
   );
   return GoRouter(
+    // Nothing should lead to a page we don't have, but if it does, Home is the answer.
+    onException: (context, state, router) => router.go(Routes.home),
     routes: [
       GoRoute(path: Routes.home, builder: (context, state) => const SetupGate(child: HomePage())),
       page(Routes.timings, (_) => const TimingsPage()),
@@ -27,9 +29,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         (s) => ChatPage(
           chatId: int.tryParse(s.pathParameters['id']!) ?? 0,
           messageId: int.tryParse(s.uri.queryParameters['message'] ?? ''),
+          text: s.extra as String?,
         ),
       ),
-      page(Routes.newMessage, (_) => const RecipientsPage()),
+      page(Routes.newMessage, (s) => RecipientsPage(text: s.extra as String?)),
       page(Routes.settings, (_) => const SettingsIndexPage()),
       page(Routes.settingsPagePattern, (s) {
         final name = s.pathParameters['page']!;

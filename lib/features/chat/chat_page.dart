@@ -29,9 +29,12 @@ const draftDelay = Duration(milliseconds: 500);
 
 /// One chat. [messageId] opens it scrolled to that message.
 class ChatPage extends ConsumerStatefulWidget {
-  const ChatPage({required this.chatId, this.messageId, super.key});
+  const ChatPage({required this.chatId, this.messageId, this.text, super.key});
   final int chatId;
   final int? messageId;
+
+  /// From a share or a link. Fills the composer and is never sent by itself.
+  final String? text;
 
   @override
   ConsumerState<ChatPage> createState() => _ChatPageState();
@@ -120,8 +123,10 @@ class _ChatPageState extends ConsumerState<ChatPage> with WidgetsBindingObserver
     if (info != null && !_draftLoaded) {
       _draftLoaded = true;
       _saved = info.draft ?? '';
-      if (_field.text.isEmpty && _saved.isNotEmpty) {
-        _field.value = TextEditingValue(text: _saved, selection: TextSelection.collapsed(offset: _saved.length));
+      // A draft is never written over: the new text goes below it.
+      final text = [_saved, widget.text ?? ''].where((t) => t.isNotEmpty).join('\n');
+      if (_field.text.isEmpty && text.isNotEmpty) {
+        _field.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
       }
     }
     if (_list.loaded && !_marked) {

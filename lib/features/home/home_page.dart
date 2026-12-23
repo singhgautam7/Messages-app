@@ -64,9 +64,9 @@ class _HomePageState extends ConsumerState<HomePage> {
     if (launch == null || !mounted) return;
     if (launch.chip != null) _home.select(launch.chip!, tap: false);
     if (launch.chatId != null) {
-      context.push(Routes.chat(launch.chatId!, messageId: launch.messageId));
+      context.push(Routes.chat(launch.chatId!, messageId: launch.messageId), extra: launch.text);
     } else if (launch.text != null) {
-      context.push(Routes.newMessage);
+      context.push(Routes.newMessage, extra: launch.text);
     }
   }
 
