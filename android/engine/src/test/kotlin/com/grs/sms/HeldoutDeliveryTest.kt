@@ -1,0 +1,71 @@
+package com.grs.sms
+
+import com.grs.sms.delivery.CardState
+import com.grs.sms.delivery.ParcelMatcher
+import com.grs.sms.delivery.ParcelStatus
+import com.grs.sms.delivery.ParcelText
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.OffsetDateTime
+
+/** The held-back parcels. Prints totals and never a miss, as [HeldoutSortingTest]. */
+class HeldoutDeliveryTest {
+    private class Rate { var ok = 0; var all = 0; fun add(right: Boolean) { all++; if (right) ok++ }
+        override fun toString() = "%d/%d %.1f%%".format(ok, all, 100.0 * ok / maxOf(1, all)) }
+
+    @Suppress("UNCHECKED_CAST")
+    @Test
+    fun meetsTheGates() {
+        val wrong = Rate(); val linked = Rate(); val status = Rate(); val last = Rate(); val state = Rate(); val asks = Rate(); val none = Rate()
+        for (s in TestJson.corpus("delivery_heldout.json")) {
+            val msgs = (s["messages"] as List<Map<String, Any?>>)
+            val texts = msgs.mapIndexed { i, m ->
+                ParcelText(
+                    i.toLong(), m["sender"] as String, m["body"] as String, ms(m["sent"]), Category.valueOf((m["category"] as String).uppercase()),
+                    m["contact"] == true, m["country"] as String, 330,
+                )
+            }
+            val now = ms(s["now"])
+            val cards = ParcelMatcher.match(texts, emptyList(), now)
+            val card = LongArray(texts.size) { -1 }.also { c -> cards.forEachIndexed { n, p -> p.texts.forEach { c[it.toInt()] = n.toLong() } } }
+            for (i in msgs.indices) {
+                if (msgs[i]["parcel"] == null) none.add(card[i] < 0)
+                for (j in 0 until i) {
+                    val same = msgs[i]["parcel"] != null && msgs[i]["parcel"] == msgs[j]["parcel"]
+                    val got = card[i] >= 0 && card[i] == card[j]
+                    if (same) linked.add(got) else wrong.add(!got)
+                }
+                val want = msgs[i]["status_after"] as? String ?: continue
+                // Expected answers follow arrival order, so a late text is judged by what had arrived.
+                val upTo = texts.take(i + 1)
+                val p = ParcelMatcher.match(upTo, emptyList(), upTo.maxOf { it.sentMs }).firstOrNull { i.toLong() in it.texts }
+                status.add(p?.status == status(want))
+            }
+            for (p in s["parcels"] as List<Map<String, Any?>>) {
+                val first = msgs.indexOfFirst { it["parcel"] == p["key"] }
+                val got = cards.firstOrNull { first.toLong() in it.texts }
+                last.add(got?.status == status(p["final_status"] as String))
+                state.add(got?.state == CardState.valueOf((p["state_at_now"] as String).uppercase()))
+            }
+            for ((a, b) in s["maybe_same"] as List<List<String>>) {
+                fun of(k: String) = card[msgs.indexOfFirst { it["parcel"] == k }].toInt()
+                val (x, y) = of(a) to of(b)
+                asks.add(x >= 0 && y >= 0 && x != y && (y in cards[x].maybeSame || x in cards[y].maybeSame))
+            }
+        }
+        println("Held-back parcels")
+        println("Kept apart        $wrong (gate: all)")
+        println("Made no card      $none (gate: all)")
+        println("Linked            $linked (gate: 90%)")
+        println("Status per text   $status (gate: 95%)")
+        println("Final status      $last")
+        println("Open, asking...   $state")
+        println("Asks 'same?'      $asks")
+        if (System.getProperty("gate") == "true") {
+            assertTrue(wrong.ok == wrong.all && none.ok == none.all && linked.ok >= .9 * linked.all && status.ok >= .95 * status.all)
+        }
+    }
+
+    private fun ms(v: Any?) = OffsetDateTime.parse(v as String).toInstant().toEpochMilli()
+    private fun status(s: String) = ParcelStatus.valueOf(s.uppercase())
+}

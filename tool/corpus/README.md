@@ -13,6 +13,8 @@ Real bank and agency names appear only as sender context for invented text.
 | `sorting_batch_a.json`, `sorting_batch_b.json` | Building sorting. Each is scored once before anybody reads it, so it shows whether the rules generalise | After its first score |
 | `heldout_sorting.json` | Measuring sorting and money | **No.** Totals only, from `HeldoutSortingTest`. A message somebody has looked at moves to `messages.json` |
 | `delivery_design.json` | Building the parcel matcher | Yes |
+| `delivery_design2.json` | The first held-back set, spent on 23 Dec 2026: 64% of statuses and 77% of links right, 3 wrong merges | Yes |
+| `delivery_batch_c.json` | Building the matcher. Scored once before anybody reads it | After its first score |
 | `delivery_heldout.json` | Measuring the parcel matcher | **No** |
 
 ## Schema (one object per message)

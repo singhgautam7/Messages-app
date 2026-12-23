@@ -55,7 +55,7 @@ Cards are a function of the messages (sorted by sent time) and the overrides. Ad
 
 ## Measuring
 - `tool/corpus/delivery_design.json`: what the matcher is built against.
-- `tool/corpus/delivery_heldout.json`: 30% of the scenarios, chosen by a script with a fixed seed. The agent that writes the matcher must not open it. Only the scorer prints totals from it, never the misses.
+- `tool/corpus/delivery_heldout.json`: written by somebody who has not seen the matcher or the design set. (The first one, 30% of the scenarios split by a script, showed 64% of statuses right against 98% on the design set, and joined the design set.) The agent that writes the matcher must not open it. Only the scorer prints totals from it, never the misses.
 
 | Gate, held-back | Limit |
 |---|---|

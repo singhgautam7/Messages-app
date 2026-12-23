@@ -3,11 +3,11 @@ package com.grs.sms.channel
 import com.grs.sms.send.Sender
 
 class SendApiImpl(private val sender: Sender) : SendApi {
-    override suspend fun send(clientId: String, chatId: Long, text: String, subId: Long) = Result(ok = false)
-    override suspend fun cancel(messageId: Long) = Result(ok = false)
-    override suspend fun retry(messageId: Long, subId: Long) = Result(ok = false)
-    override suspend fun deleteUnsent(messageId: Long) = Result(ok = false)
-    override suspend fun sims(): List<Sim> = emptyList()
-    override suspend fun lockSim(chatId: Long, subId: Long?): SimChoice = sender.simChoice(chatId)
-    override suspend fun count(text: String) = PartCount(parts = 1, left = 160, unicode = false)
+    override suspend fun send(clientId: String, chatId: Long, text: String, subId: Long) = sender.send(clientId, chatId, text, subId)
+    override suspend fun cancel(messageId: Long) = sender.cancel(messageId)
+    override suspend fun retry(messageId: Long, subId: Long) = sender.retry(messageId, subId)
+    override suspend fun deleteUnsent(messageId: Long) = sender.deleteUnsent(messageId)
+    override suspend fun sims(): List<Sim> = sender.sims()
+    override suspend fun lockSim(chatId: Long, subId: Long?): SimChoice = sender.lockSim(chatId, subId)
+    override suspend fun count(text: String) = sender.count(text)
 }
