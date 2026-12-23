@@ -25,16 +25,16 @@ class MainActivity : FlutterActivity() {
     private val prompts = Prompts(this)
     private val system by lazy {
         SystemApiImpl(
-            applicationContext, Graph.role, Graph.sims, Graph.timings, { prompts }, { Graph.importProgress() },
+            applicationContext, Graph.role, Graph.sims, Graph.timings, { prompts }, { Graph.engine.importProgress },
         )
     }
     private val channels by lazy {
         Channels(
-            system, SettingsApiImpl(Graph.settings), EventsApiImpl(Graph.events),
+            system, SettingsApiImpl(Graph.settings), EventsApiImpl(Graph.allEvents),
             Graph.chatsApi, Graph.threadApi, Graph.sendApi,
         )
     }
-    private val parser = LaunchParser { Graph.threadApi?.chatFor(it) ?: error("No chats yet") }
+    private val parser = LaunchParser { Graph.threadApi.chatFor(it) }
     private var lastStatus: Status? = null
     private var secureWatch: Job? = null
 
@@ -80,6 +80,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onResume() {
         super.onResume()
+        Graph.engine.wake()
         Graph.scope.launch(Dispatchers.Main) {
             val status = system.status().copy(importDone = 0, importTotal = 0)
             val last = lastStatus

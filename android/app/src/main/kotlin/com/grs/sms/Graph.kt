@@ -2,9 +2,24 @@ package com.grs.sms
 
 import android.content.Context
 import com.grs.sms.channel.ChatsApi
+import com.grs.sms.channel.ChatsApiImpl
 import com.grs.sms.channel.EngineEvent
 import com.grs.sms.channel.SendApi
+import com.grs.sms.channel.SendApiImpl
 import com.grs.sms.channel.ThreadApi
+import com.grs.sms.channel.ThreadApiImpl
+import com.grs.sms.data.Changes
+import com.grs.sms.data.Contacts
+import com.grs.sms.data.Db
+import com.grs.sms.data.Importer
+import com.grs.sms.data.Index
+import com.grs.sms.data.Sync
+import com.grs.sms.mms.Downloader
+import com.grs.sms.notify.Notifier
+import com.grs.sms.receive.Receiver
+import com.grs.sms.send.Sender
+import com.grs.sms.store.SmsStore
+import com.grs.sms.system.Engine
 import com.grs.sms.system.Role
 import com.grs.sms.system.Settings
 import com.grs.sms.system.Sims
@@ -13,7 +28,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.merge
 
 /** The singletons, each made on first use. */
 object Graph {
@@ -29,11 +46,29 @@ object Graph {
     /** What the UI listens to. Emit with `tryEmit`. */
     val events by lazy { MutableSharedFlow<EngineEvent>(extraBufferCapacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST) }
 
-    // Replace each with `val x by lazy { ... }` when its implementation exists.
-    val chatsApi: ChatsApi? = null
-    val threadApi: ThreadApi? = null
-    val sendApi: SendApi? = null
+    val changes by lazy { Changes(scope) }
+    val store by lazy { SmsStore(app) }
+    val db by lazy { Db.open(app) }
+    val contacts by lazy { Contacts(app) }
+    val index by lazy { Index(db, changes, contacts, { settings.bool("home.keepArchived") }, sims::countryIso) }
+    val importer by lazy { Importer(db, store, index, changes) }
+    val sync by lazy { Sync(db, store, index) }
+    val notifier by lazy { Notifier(app) }
+    val sender by lazy { Sender(app) }
+    val downloader by lazy { Downloader(app) }
+    val receiver by lazy { Receiver(app) }
 
-    /** Done and total of the import. */
-    var importProgress: () -> Pair<Long, Long> = { 0L to 0L }
+    /** subId to slot. Empty with one SIM, so nothing shows a SIM badge. */
+    fun slots(): Map<Int, Int> = sims.active().takeIf { it.size > 1 }.orEmpty().associate { it.subId to it.slot }
+
+    val chatsApi: ChatsApi by lazy { ChatsApiImpl(db, index, store, ::slots) }
+    val threadApi: ThreadApi by lazy {
+        ThreadApiImpl(app, db, index, store, contacts, { sender.simChoice(it) }, { downloader.download(it) }, ::slots)
+    }
+    val sendApi: SendApi by lazy { SendApiImpl(sender) }
+
+    /** Everything the UI is told. */
+    val allEvents: Flow<EngineEvent> get() = merge(events, changes.events)
+
+    val engine by lazy { Engine() }
 }
