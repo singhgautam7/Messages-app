@@ -13,6 +13,7 @@ import android.os.SystemClock
 import android.util.TypedValue
 import android.view.View
 import android.view.ViewGroup
+import com.grs.sms.MainActivity
 import com.grs.sms.system.Prompts
 import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -43,14 +44,15 @@ class AppLock(private val enabled: () -> Boolean, private val afterMinutes: () -
     }
 
     override fun onActivityStarted(activity: Activity) {
-        if (asking) return
+        // The alert and the notification buttons' activities are not the app being used.
+        if (activity !is MainActivity || asking) return
         if (mustLock(enabled(), stoppedAt, SystemClock.elapsedRealtime(), afterMinutes()) && secure(activity)) locked = true
         stoppedAt = null
         seen = true
     }
 
     override fun onActivityStopped(activity: Activity) {
-        if (activity.isChangingConfigurations || asking) return
+        if (activity !is MainActivity || activity.isChangingConfigurations || asking) return
         stoppedAt = SystemClock.elapsedRealtime()
         val on = enabled()
         // Recents must not show what the lock hides.

@@ -74,6 +74,7 @@ class SenderTest {
             wait.gate.await()
         },
         step = { onStep(it) },
+        plan = {},
         announce = { m, error -> announced += m.id to error },
         withdraw = { withdrawn += it },
     )
@@ -298,6 +299,23 @@ class SenderTest {
             wait.job.join()
             assertEquals(if (cancelled) 0 else 1, calls.size - before)
         }
+    }
+
+    @Test
+    fun onlyTheComposerWaitsAndTheAlarmKnowsWhen() = runBlocking {
+        settings.set("send.delay", 10)
+        assertTrue(sender.reply(chat, "yes"))
+        assertEquals(1, calls.size)
+        assertTrue(waits.isEmpty() || waits.all { it.ms >= 120_000 })
+        val id = send(clientId = "later").id!!
+        assertEquals(1, calls.size)
+        assertEquals(f.clock + 10_000, sender.next()!!.atMs)
+        // The process and its timer are gone: the alarm sends it.
+        sender = newSender()
+        f.clock += 10_000
+        sender.run(f.clock)
+        assertEquals(2, calls.size)
+        assertEquals(SendState.SENDING, state(id))
     }
 
     @Test

@@ -61,12 +61,15 @@ class BMsg(
     /** MMS only: address and `PduHeaders` type of every person. */
     val people: List<Pair<String, Int>> = emptyList(),
     val parts: List<BPart> = emptyList(),
+    /** MMS only: type and size of every file, also of those left out. See `StoreRow.partsKey`. */
+    val partsKey: String = "",
 ) {
     override fun toString() = "BMsg"
 
     fun json(): JSONObject = JSONObject()
         .put("a", address).put("b", body).put("d", dateMs).put("s", sentMs).put("x", box)
         .put("r", read).put("i", subId).put("l", slot)
+        .apply { if (partsKey.isNotEmpty()) put("k", partsKey) }
 
     companion object {
         fun of(o: JSONObject, mms: Boolean, parts: List<BPart> = emptyList()): BMsg {
@@ -75,7 +78,7 @@ class BMsg(
                 mms, o.getString("a"), o.getString("b"), o.getLong("d"), o.optLong("s"), o.optInt("x", 1),
                 o.optBoolean("r"), o.optInt("i", -1), o.optInt("l"),
                 List(people?.length() ?: 0) { people!!.getJSONArray(it).let { p -> p.getString(0) to p.getInt(1) } },
-                parts,
+                parts, o.optString("k"),
             )
         }
     }

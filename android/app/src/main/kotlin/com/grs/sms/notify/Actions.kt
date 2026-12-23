@@ -39,7 +39,7 @@ class Actions(
         read(refs)
         notifier.cancelRead(refs)
         // Also a message that isn't in the index yet.
-        notifier.withdraw(tag)
+        notifier.withdrawRead(tag, refs)
     }
 
     /** To the recycle bin, so it can be undone in the app. */
@@ -73,7 +73,7 @@ class Actions(
         if (sent) {
             read(refs)
             notifier.cancelRead(refs)
-            notifier.withdraw(tag)
+            notifier.withdrawRead(tag, refs)
         } else {
             // The sender has kept the text, as the chat's draft or as a failed message.
             // Allowed from a button before Android 12. Later, the notification below is the way in.

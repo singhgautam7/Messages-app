@@ -72,21 +72,25 @@ class AlertActivity : Activity() {
         if (findViewById<View>(R.id.note) == null) return
         val e = intent
         val settings = Graph.settings
-        val mode = runCatching { settings.string("notify.lockScreen") }.getOrDefault("nothing")
         val locked = getSystemService(KeyguardManager::class.java).isKeyguardLocked
-        val hidden = locked && mode != "full"
+        val full = runCatching { settings.string("notify.lockScreen") }.getOrDefault("nothing") == "full"
+        // The same words as the notification's locked version.
+        val words = if (!locked) null else Notifier.lockWords(
+            this, settings, Category.entries.firstOrNull { it.id == e.getIntExtra(CATEGORY, 0) },
+            e.getStringExtra(SENDER).orEmpty(), e.getStringExtra(BODY).orEmpty(), e.getBooleanExtra(OTP, false),
+        )
         val note = e.getStringExtra(NOTE)
         findViewById<View>(R.id.note_label).visibility = if (note == null) View.GONE else View.VISIBLE
         text(R.id.note, note)
-        val sender = if (hidden && mode == "nothing") getString(R.string.notify_app) else e.getStringExtra(SENDER).orEmpty()
+        val sender = words?.first ?: e.getStringExtra(SENDER).orEmpty()
         text(R.id.sender, sender)
         findViewById<TextView>(R.id.initial).text = sender.firstOrNull(Char::isLetter)?.uppercase() ?: "#"
         val time = DateFormat.getTimeFormat(this).format(Date(e.getLongExtra(TIME, 0)))
         val slot = e.getIntExtra(SLOT, 0)
         text(R.id.time, if (slot > 0) getString(R.string.alert_sim, time, slot) else time)
-        val bank = e.getIntExtra(CATEGORY, 0) == Category.TRANSACTIONS.id
-        text(R.id.amount, if (hidden) getString(if (bank) R.string.notify_new_bank else R.string.alert_new_message) else e.getStringExtra(AMOUNT))
-        text(R.id.body, if (hidden) getString(R.string.notify_unlock) else e.getStringExtra(BODY))
+        val amount = e.getStringExtra(AMOUNT)
+        text(R.id.amount, if (!locked) amount else amount?.takeIf { full }?.let { Notifier.mask(it, null) })
+        text(R.id.body, words?.second ?: e.getStringExtra(BODY))
         text(R.id.count, if (seen.size > 1) getString(R.string.alert_count, seen.size) else null)
     }
 
@@ -119,6 +123,7 @@ class AlertActivity : Activity() {
         private const val SLOT = "slot"
         private const val AMOUNT = "amount"
         private const val BODY = "body"
+        private const val OTP = "otp"
         private const val CHAT = "chat"
         private const val CATEGORY = "category"
 
@@ -137,6 +142,7 @@ class AlertActivity : Activity() {
                 .putExtra(SLOT, runCatching { Graph.slots()[p.subId] }.getOrNull() ?: 0)
                 .putExtra(AMOUNT, amount)
                 .putExtra(BODY, p.body)
+                .putExtra(OTP, p.isOtp)
                 .putExtra(CHAT, p.chatId)
                 .putExtra(CATEGORY, p.category?.id ?: 0)
 

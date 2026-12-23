@@ -24,6 +24,15 @@ class LockAndSnapshotTest {
     }
 
     @Test
+    fun onlyTheMainScreenCountsForTheLock() {
+        val activity = org.robolectric.Robolectric.buildActivity(android.app.Activity::class.java).get()
+        org.robolectric.Shadows.shadowOf(activity.getSystemService(android.app.KeyguardManager::class.java)).setIsDeviceSecure(true)
+        val lock = AppLock({ true }, { 0 })
+        lock.onActivityStarted(activity)
+        assertFalse(lock.locked)
+    }
+
+    @Test
     fun locksAfterAColdStartAndAfterTheTimeout() {
         assertTrue(mustLock(true, null, 0, 5))
         assertFalse(mustLock(false, null, 0, 0))

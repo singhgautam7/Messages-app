@@ -1,5 +1,7 @@
 package com.grs.sms.library
 
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.async
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.content.pm.ProviderInfo
@@ -213,6 +215,14 @@ class LibraryTest {
         assertNull(library.deleteMessages(listOf(a)).id)
         assertEquals(0, inStore())
         assertEquals(0L, library.binPage(null, 10).total)
+    }
+
+    @Test fun twoRestoresOfTheSameItemsWriteOneCopy() = runBlocking {
+        val ids = add("+919800000001" to "one")
+        assertTrue(library.deleteMessages(ids).ok)
+        val binned = library.binPage(null, 10).rows.map { it.binId }
+        List(2) { async(Dispatchers.IO) { library.restore(binned) } }.awaitAll()
+        assertEquals(1, inStore())
     }
 
     @Test fun aPictureMessageComesBackWithItsFile() = runBlocking {

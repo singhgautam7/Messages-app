@@ -127,6 +127,33 @@ class BackupTest {
     }
 
     @Test
+    fun aBackupWithoutPicturesDoesNotDuplicateThem() = runBlocking {
+        val old = filled()
+        val out = ByteArrayOutputStream()
+        old.backup.export(out, "", "{}", Choice(otp = true, media = false, settings = false))
+        val file = out.toByteArray()
+        val scan = old.backup.scan({ ByteArrayInputStream(file) }, "")
+        assertEquals(scan.messages, scan.already)
+        val new = world()
+        restore(new, file)
+        assertEquals(0, restore(new, file).added)
+    }
+
+    @Test
+    fun aPictureNotYetDownloadedRestoresReadable() {
+        val old = filled()
+        old.f.fake.db.execSQL("UPDATE mms SET m_type = 130")
+        old.f.fake.db.execSQL("DELETE FROM part")
+        val file = export(old, otp = true)
+        val scan = old.backup.scan({ ByteArrayInputStream(file) }, "")
+        assertEquals(scan.messages, scan.already)
+        val new = world()
+        restore(new, file)
+        val texts = new.f.fake.db.rawQuery("SELECT text FROM part", null).use { c -> buildList { while (c.moveToNext()) add(c.getString(0)) } }
+        assertEquals(setOf("Picture message. Couldn't download."), texts.toSet())
+    }
+
+    @Test
     fun otpTextsStayOutUnlessAsked() {
         val w = filled()
         val all = w.backup.scan({ ByteArrayInputStream(export(w, otp = true)) }, "").messages

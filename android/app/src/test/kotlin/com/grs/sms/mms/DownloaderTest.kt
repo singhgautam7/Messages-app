@@ -95,6 +95,7 @@ class DownloaderTest {
     private val fetched = mutableListOf<Int>()
     private val replies = mutableListOf<ByteArray>()
     private var roaming = false
+    private val kept = mutableListOf<String>()
 
     init {
         // FileProvider remembers the first cache folder, and every test has its own.
@@ -113,6 +114,8 @@ class DownloaderTest {
         transmit = { _, uri -> replies += context.cacheDir.resolve("mms/${uri.lastPathSegment}").readBytes() },
         io = Dispatchers.Unconfined,
         now = { h.f.clock },
+        keepText = { m, done -> kept += m.body; done() },
+        plan = {},
     )
 
     private fun from(number: String) = Wsp().b(0x80).text("$number/TYPE=PLMN").bytes()
@@ -247,6 +250,21 @@ class DownloaderTest {
         assertTrue(replies.isEmpty())
     }
 
+    @Test fun aDownloadWithNoResultFails() = runBlocking {
+        push(notice())
+        downloader.run(h.f.clock)
+        assertEquals(MmsState.DOWNLOADING, message().mmsState)
+        h.f.clock += 5 * 60_000
+        downloader.run(h.f.clock)
+        assertEquals(MmsState.FAILED, message().mmsState)
+        assertEquals(null, downloader.next())
+    }
+
+    @Test fun anUnreadableNoticeIsKeptAsAMessage() {
+        push(byteArrayOf(0x8C.toByte(), 0x82.toByte(), 1))
+        assertEquals(listOf("This message couldn't be opened."), kept)
+    }
+
     @Test fun theSameNoticeTwiceIsOneRow() {
         push(notice())
         push(notice())
@@ -279,9 +297,6 @@ class DownloaderTest {
             val b = if (i % 2 == 0) random.nextBytes(1 + random.nextInt(200)) else notice("x$i").copyOf(1 + random.nextInt(60))
             push(b)
         }
-        // A notice that can't be read is still said.
-        push(byteArrayOf(0x8C.toByte(), 0x82.toByte(), 1))
-        assertTrue(h.shown.any { h.text(it.notification) == "This message couldn't be opened." })
     }
 
     @Test fun reportsAreNotMessages() {

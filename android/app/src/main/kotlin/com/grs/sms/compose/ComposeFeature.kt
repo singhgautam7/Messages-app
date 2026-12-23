@@ -19,7 +19,7 @@ object ComposeFeature : Feature {
     private val scheduler by lazy {
         Scheduler(
             Graph.db,
-            send = { clientId, chatId, text, subId -> Graph.sender.send(clientId, chatId, text, subId) },
+            send = { clientId, chatId, text, subId -> Graph.sender.send(clientId, chatId, text, subId, undo = false) },
             late = { Graph.settings.string("send.late") },
             changed = {
                 Graph.events.tryEmit(DataEvent("scheduled"))
@@ -73,7 +73,6 @@ object ComposeFeature : Feature {
         override suspend fun restore(saved: JSONObject) = withContext(Dispatchers.IO) {
             val rows = saved.optJSONArray("rows") ?: return@withContext
             val have = Graph.db.scheduled().list(0).map { it.atMs to it.text }.toSet()
-            val now = System.currentTimeMillis()
             for (i in 0 until rows.length()) {
                 val row = rows.getJSONObject(i)
                 val at = row.getLong("atMs")
@@ -83,8 +82,8 @@ object ComposeFeature : Feature {
                 Graph.db.scheduled().insert(
                     ScheduledEntity(
                         chatId = chat, text = text, atMs = at, zone = row.optString("zone"), subId = -1,
-                        // A time gone by waits for the user.
-                        state = if (at <= now) ScheduledState.MISSED else ScheduledState.PENDING,
+                        // Every one waits for the user: this phone may not be where it was meant to go from, or it went already.
+                        state = ScheduledState.MISSED,
                         createdAt = row.optLong("createdAt"),
                     ),
                 )

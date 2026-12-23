@@ -31,6 +31,8 @@ import com.grs.sms.store.MmsNotice
 import com.grs.sms.store.SmsStore
 import com.grs.sms.store.StoreRow
 import com.grs.sms.store.Stored
+import com.grs.sms.system.Due
+import com.grs.sms.system.Moment
 import com.grs.sms.system.Settings
 import com.grs.sms.system.Sims
 import java.io.File
@@ -88,7 +90,11 @@ class Downloader(
             now = now,
         )
     },
-) {
+    /** A notice that can't be read, kept as a text so that it stays under All. */
+    private val keepText: (IncomingSms, () -> Unit) -> Unit = { m, finish -> Graph.receiver.handle(m, finish = finish) },
+    /** Sets the alarm again, without being waited for. */
+    private val plan: () -> Unit = { Graph.scope.launch { Graph.alarms.plan() } },
+) : Due {
     private val flights by lazy { context.getSharedPreferences("engine_mms", Context.MODE_PRIVATE) }
 
     // ── the notice ──
@@ -108,7 +114,8 @@ class Downloader(
                     }
                     // It says it is a notice and can't be read: say so rather than nothing.
                     null -> if (pdu.size > 1 && pdu[0] == 0x8C.toByte() && pdu[1] == 0x82.toByte()) {
-                        notifier.plain(IncomingSms("", words(R.string.mms_e46), time, time, subId))
+                        handedOn = true
+                        keepText(IncomingSms("", words(R.string.mms_e46), time, time, subId), finish)
                     }
                     // Delivery and read reports are not messages. Sending MMS comes later and will read them.
                     else -> Unit
@@ -188,6 +195,7 @@ class Downloader(
             val mutable = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
             val pending = PendingIntent.getBroadcast(context, 0, done, PendingIntent.FLAG_UPDATE_CURRENT or mutable)
             fetch(message.subId, notice.contentLocation, uri(file), pending)
+            plan() // Should no result ever come.
             0
         } catch (e: Exception) {
             flights.edit().remove("$id").commit()
@@ -197,7 +205,7 @@ class Downloader(
 
     /** What Android said about a download. */
     suspend fun finished(providerId: Long, resultCode: Int, httpStatus: Int, auto: Boolean, attempt: Int) {
-        flights.edit().remove("$providerId").commit()
+        // The flight is dropped only once the row has left DOWNLOADING, so that a death in between is noticed.
         val message = indexed(providerId) ?: return
         val notice = store.mmsNotice(providerId) ?: return
         if (notice.downloaded) return
@@ -225,13 +233,28 @@ class Downloader(
         val row = store.rows(Kind.MMS, listOf(providerId)).orNull()?.firstOrNull() ?: return
         index.mmsArrived(message.id, row.copy(subId = message.subId))
         val reply = if (auto) retrieved(notice) else pdu.transactionId?.let(::acknowledged)
+        flights.edit().remove("$providerId").commit()
         acknowledge(message, reply)
         file.delete()
         announce(message.id, row.body.ifBlank { words(R.string.notify_picture) })
     }
 
+    // A download whose result never came. Its row gets the Retry button.
+    override suspend fun next(): Moment? = withContext(io) {
+        flights.all.values.filterIsInstance<Long>().minOrNull()?.let { Moment(it + IN_FLIGHT_MS) }
+    }
+
+    override suspend fun run(nowMs: Long) = withContext(io) {
+        for ((key, since) in flights.all) {
+            if (since is Long && nowMs - since in 0 until IN_FLIGHT_MS) continue
+            val message = key.toLongOrNull()?.let { db.messages().byProvider(Kind.MMS, it) }
+            if (message?.mmsState == MmsState.DOWNLOADING) fail(message, E_FAILED) else flights.edit().remove(key).commit()
+        }
+    }
+
     private suspend fun fail(message: MessageEntity, error: Int): Int {
         index.mmsState(message.id, if (error == E_EXPIRED) MmsState.EXPIRED else MmsState.FAILED, error)
+        flights.edit().remove("${message.providerId}").commit()
         announce(message.id, "${words(R.string.notify_picture)}. ${words(WORDS.getValue(error))}")
         return error
     }

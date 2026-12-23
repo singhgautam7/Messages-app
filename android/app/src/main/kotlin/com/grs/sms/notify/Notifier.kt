@@ -318,23 +318,7 @@ class Notifier(
 
     /** What a locked phone shows. It never holds an amount or an id, and a code only when the user asked for it. */
     private fun locked(p: Post, channel: String): Notification {
-        val mode = runCatching { settings.string("notify.lockScreen") }.getOrDefault("nothing")
-        val showCode = runCatching { settings.bool("notify.lockCode") }.getOrDefault(false)
-        val code = if (p.isOtp && showCode && mode != "nothing") runCatching { Otp.code(p.body) }.getOrNull() else null
-        val text = when {
-            mode == "full" -> mask(p.body, code)
-            code != null -> context.getString(R.string.notify_code, code)
-            mode == "sender" -> string(R.string.notify_unlock)
-            else -> string(R.string.notify_new_message)
-        }
-        val title = when {
-            mode == "full" -> p.title
-            mode != "sender" -> string(R.string.notify_app)
-            p.isOtp -> context.getString(R.string.notify_new_code, p.title)
-            p.category == Category.DELIVERY -> context.getString(R.string.notify_new_delivery, p.title)
-            p.category == Category.TRANSACTIONS -> string(R.string.notify_new_bank)
-            else -> p.title
-        }
+        val (title, text) = lockWords(context, settings, p.category, p.title, p.body, p.isOtp)
         return NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_stat_messages)
             .setContentTitle(title)
@@ -356,6 +340,12 @@ class Notifier(
                 recent.any { fresh(it.value) && "chat:${it.value.post.chatId}" == group && it.key.startsWith("msg:") }
             if (!others) manager.cancel(GROUP + group, ID)
         }
+    }
+
+    /** Takes [tag] down unless a message arrived in it after [read] was taken. The lock is the one that posts under. */
+    @Synchronized
+    fun withdrawRead(tag: String, read: List<Long>) {
+        if (refs(tag).all { it in read }) withdraw(tag)
     }
 
     private fun active() = runCatching { manager.activeNotifications.filter { it.id == ID && it.tag != null } }.getOrDefault(emptyList())
@@ -667,6 +657,28 @@ class Notifier(
 
         /** A message named the same way whether or not it is indexed yet. SMS and MMS ids come from two tables. */
         fun ref(kind: Int, providerId: Long): Long = providerId * 2 + kind
+
+        /** Title and text of a message on a locked phone, for the notification and the full screen alert. */
+        fun lockWords(context: Context, settings: Settings, category: Category?, sender: String, body: String, isOtp: Boolean): Pair<String, String> {
+            val mode = runCatching { settings.string("notify.lockScreen") }.getOrDefault("nothing")
+            val showCode = runCatching { settings.bool("notify.lockCode") }.getOrDefault(false)
+            val code = if (isOtp && showCode && mode != "nothing") runCatching { Otp.code(body) }.getOrNull() else null
+            val text = when {
+                mode == "full" -> mask(body, code)
+                code != null -> context.getString(R.string.notify_code, code)
+                mode == "sender" -> context.getString(R.string.notify_unlock)
+                else -> context.getString(R.string.notify_new_message)
+            }
+            val title = when {
+                mode == "full" -> sender
+                mode != "sender" -> context.getString(R.string.notify_app)
+                isOtp -> context.getString(R.string.notify_new_code, sender)
+                category == Category.DELIVERY -> context.getString(R.string.notify_new_delivery, sender)
+                category == Category.TRANSACTIONS -> context.getString(R.string.notify_new_bank)
+                else -> sender
+            }
+            return title to text
+        }
 
         fun channel(category: Category?): String = category?.name?.lowercase() ?: PERSONAL
 

@@ -1,5 +1,6 @@
 package com.grs.sms.notify
 
+import org.robolectric.Shadows.shadowOf
 import android.app.Notification
 import android.content.ClipboardManager
 import android.widget.FrameLayout
@@ -85,6 +86,26 @@ class NotifierTest {
     }
 
     private fun actions(sent: Boolean) = Actions(h.context, h.f.store, h.f.db, h.f.index, h.notifier) { _, _ -> sent }
+
+    @Test fun aMessageArrivingDuringAReplyStaysAnnounced() = runBlocking {
+        h.f.clock = 1_700_000_000_000
+        with(h) { receiver().receive(sms("+919800000001", "hi")) }
+        Actions(h.context, h.f.store, h.f.db, h.f.index, h.notifier) { _, _ ->
+            h.f.clock += 1000
+            with(h) { receiver().receive(sms("+919800000001", "one more")) }
+            true
+        }.reply(h.shown.single().tag, h.f.db.messages().lights(Kind.SMS).first().let { h.f.db.messages().byId(it.id)!!.chatId }, "yes")
+        assertEquals(1, h.shown.size)
+    }
+
+    @Test fun theFullScreenAlertMasksAsTheLockedNotificationDoes() {
+        com.grs.sms.Graph.settings.set("notify.lockScreen", "full")
+        shadowOf(h.context.getSystemService(android.app.KeyguardManager::class.java)).setKeyguardLocked(true)
+        val post = Post(Category.OTP, "BANK", "VM-BANK", "123456 is your OTP for Rs 500", 1, isOtp = true)
+        val alert = org.robolectric.Robolectric.buildActivity(AlertActivity::class.java, AlertActivity.intent(h.context, post, "t", "Rs 500")).setup().get()
+        val shown = listOf(R.id.body, R.id.amount).joinToString { alert.findViewById<android.widget.TextView>(it).text }
+        assertFalse(shown, "123456" in shown || "500" in shown)
+    }
 
     @Test fun markAsReadAndReply() = runBlocking {
         h.f.clock = 1_700_000_000_000

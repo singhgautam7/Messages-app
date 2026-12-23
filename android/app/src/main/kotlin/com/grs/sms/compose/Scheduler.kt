@@ -4,6 +4,7 @@ import com.grs.sms.channel.Result
 import com.grs.sms.data.Db
 import com.grs.sms.system.Due
 import com.grs.sms.system.Moment
+import com.grs.sms.system.earliest
 import java.util.TimeZone
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -37,7 +38,11 @@ class Scheduler(
 
     private suspend fun <T> locked(block: suspend () -> T): T = withContext(io) { lock.withLock { block() } }
 
-    override suspend fun next(): Moment? = withContext(io) { dao.nextAt()?.let { Moment(it, exact = true) } }
+    override suspend fun next(): Moment? = withContext(io) {
+        // A row still SENDING at the alarm was left by a process that died.
+        val stuck = if (dao.inState(ScheduledState.SENDING).isEmpty()) null else Moment(now() + SLACK_MS)
+        earliest(listOf(dao.nextAt()?.let { Moment(it, exact = true) }, stuck))
+    }
 
     override suspend fun run(nowMs: Long) {
         val touched = locked {
@@ -79,6 +84,7 @@ class Scheduler(
         if (dao.claim(id) != 1) return Result(false)
         val row = dao.byId(id)!!
         withdraw(id)
+        changed() // Sets the alarm, should this process die while sending.
         val result = send(row.clientId, row.chatId, row.text, row.subId.toLong())
         if (result.ok) {
             dao.delete(id)

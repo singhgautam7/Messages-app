@@ -8,6 +8,9 @@ import android.net.Uri
 import android.provider.Settings.Global
 import android.provider.Telephony.Sms
 import android.telephony.SmsMessage
+import com.grs.sms.system.Due
+import com.grs.sms.system.Moment
+import com.grs.sms.system.earliest
 import com.grs.sms.Graph
 import com.grs.sms.channel.PartCount
 import com.grs.sms.channel.Result
@@ -85,7 +88,9 @@ class Sender(
     private val announce: (MessageEntity, Int) -> Unit = { m, error -> announceFailed(db, m, error) },
     /** It is on its way again, went, or is gone. */
     private val withdraw: (Long) -> Unit = { id -> runCatching { Graph.notifier.withdraw("fail:$id") } },
-) {
+    /** Sets the alarm again, without being waited for. */
+    private val plan: () -> Unit = { Graph.scope.launch { Graph.alarms.plan() } },
+) : Due {
     fun interface Radio {
         fun send(subId: Int, to: String, parts: List<String>, sent: List<PendingIntent>, delivered: List<PendingIntent>?)
     }
@@ -104,17 +109,18 @@ class Sender(
 
     // ── send ──
 
-    suspend fun send(clientId: String, chatId: Long, text: String, subId: Long): Result = locked {
-        deliver(clientId, chatId, text, emptyList(), subId)
+    /** [undo]: the composer, whose user can take it back during `send.delay`. Everything else goes at once. */
+    suspend fun send(clientId: String, chatId: Long, text: String, subId: Long, undo: Boolean = true): Result = locked {
+        deliver(clientId, chatId, text, emptyList(), subId, undo)
     }
 
     /** A picture message. [files] are already small enough for the carrier. */
     suspend fun sendMms(clientId: String, chatId: Long, text: String, files: List<Pdu.Part>, subId: Long): Result = locked {
-        deliver(clientId, chatId, text, files, subId)
+        deliver(clientId, chatId, text, files, subId, true)
     }
 
     /** Under the lock. Row first, then radio. Text to a group goes as MMS unless the user chose separate texts. */
-    private suspend fun deliver(clientId: String, chatId: Long, text: String, files: List<Pdu.Part>, subId: Long): Result {
+    private suspend fun deliver(clientId: String, chatId: Long, text: String, files: List<Pdu.Part>, subId: Long, undo: Boolean): Result {
         (messages.byClientId(clientId) ?: messages.byClientId("$clientId#0"))?.let { return Result(true, id = it.id) }
         if (text.isBlank() && files.isEmpty()) return error(BAD_CONTENT)
         if (!held()) return error(ROLE_LOST)
@@ -134,7 +140,7 @@ class Sender(
 
         // A signature belongs under words, not under a lone picture.
         val body = if (text.isBlank()) "" else outgoing(text)
-        val delayMs = settings.int("send.delay") * 1000L
+        val delayMs = if (undo) settings.int("send.delay") * 1000L else 0L
         val people = if (group) chat.address.lines() else listOf(chat.address)
         val batches = if (together) listOf(people) else people.map(::listOf)
         var first: MessageEntity? = null
@@ -156,7 +162,12 @@ class Sender(
             // Here, under the lock. [text] is as typed, so our signature doesn't come into it.
             if (i == 0) index.dropDraft(chatId, text)
             step("indexed")
-            if (wait > 0) later(id, wait) else dispatch(id)
+            if (wait > 0) {
+                later(id, wait)
+                plan() // Should this process die while it waits.
+            } else {
+                dispatch(id)
+            }
             if (first == null) first = messages.byId(id)
         }
         return Result(true, errorId = errorId(first!!.error), id = first.id)
@@ -175,6 +186,7 @@ class Sender(
         val attempt = newAttempt(id)
         if (!index.claim(id)) return
         step("claimed")
+        plan() // For a result that never comes. Launched, so the send does not wait.
         transmit(m, attempt, m.subId)
     }
 
@@ -338,19 +350,35 @@ class Sender(
         for (m in state.unsettled()) {
             val time = now()
             if (m.state == SendState.QUEUED) {
-                val due = if (m.sendAt > 0) m.sendAt else m.dateMs
+                val due = dueAt(m)
                 when {
                     time < due -> later(m.id, due - time)
                     time - due < LATE_MS -> dispatch(m.id)
                     else -> finish(m, SendState.FAILED, NOT_SENT)
                 }
             } else {
-                val since = attemptOf(m.id) ?: maxOf(m.dateMs, m.sendAt)
-                val limit = if (m.kind == Kind.MMS) MMS_NO_RESULT_MS else NO_RESULT_MS
+                val since = since(m)
+                val limit = limit(m)
                 if (time - since >= limit) expire(m.id) else watch(m.id, since, limit - (time - since))
             }
         }
     }
+
+    private fun dueAt(m: MessageEntity): Long = if (m.sendAt > 0) m.sendAt else m.dateMs
+    private fun since(m: MessageEntity): Long = attemptOf(m.id) ?: maxOf(m.dateMs, m.sendAt)
+    private fun limit(m: MessageEntity): Long = if (m.kind == Kind.MMS) MMS_NO_RESULT_MS else NO_RESULT_MS
+
+    // The alarm, for when the process and its timers are gone.
+    override suspend fun next(): Moment? = withContext(io) {
+        earliest(
+            state.unsettled().map {
+                if (it.state == SendState.QUEUED) Moment(dueAt(it), exact = true)
+                else Moment(since(it) + limit(it) + ALARM_GRACE_MS) // the timer in this process wins
+            },
+        )
+    }
+
+    override suspend fun run(nowMs: Long) = settle()
 
     /** When the running attempt was claimed. It also names the attempt in the result intents. */
     private fun attemptOf(id: Long): Long? = state.value("claim:$id")
@@ -400,6 +428,7 @@ class Sender(
         withdraw(m.id)
         // What failed last time is tried again.
         state.parts(m.id).filter { it.state == SendState.FAILED }.forEach { state.put(it.copy(state = SendState.SENDING, resultCode = 0)) }
+        plan()
         transmit(messages.byId(m.id)!!, attempt, sim)
         Result(true, errorId = errorId(messages.byId(m.id)!!.error), id = m.id)
     }
@@ -411,7 +440,7 @@ class Sender(
         val result = if (choice.ask || choice.errorId != null || subId == null) {
             Result(false)
         } else {
-            send(UUID.randomUUID().toString(), chatId, text, subId)
+            send(UUID.randomUUID().toString(), chatId, text, subId, undo = false)
         }
         if (!result.ok) {
             locked { keepDraft(chatId, text) }
@@ -495,6 +524,7 @@ class Sender(
         // An upload on a slow network takes minutes.
         private const val MMS_NO_RESULT_MS = 600_000L
         private const val LATE_MS = 60_000L
+        private const val ALARM_GRACE_MS = 10_000L
         // ponytail: a fixed 30 a minute. Back off further if a phone still refuses.
         private const val SPACE_MS = 2_000L
         private val LIMIT_CODES = listOf(5, 106)

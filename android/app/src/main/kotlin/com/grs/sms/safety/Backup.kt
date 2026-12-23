@@ -5,6 +5,8 @@ import android.content.Context
 import android.net.Uri
 import android.provider.Telephony
 import android.provider.Telephony.Sms
+import com.grs.sms.R
+import com.grs.sms.data.MmsState
 import com.grs.sms.Keep
 import com.grs.sms.data.Index
 import com.grs.sms.data.Kind
@@ -88,8 +90,9 @@ class Backup(
                 progress(++seen, total)
                 if (!choice.otp && isOtp(row)) return@each
                 val message = BMsg(
-                    kind == Kind.MMS, row.address, row.body, row.dateMs, row.sentMs, row.box, row.read, row.subId,
+                    kind == Kind.MMS, row.address, readable(row).body, row.dateMs, row.sentMs, row.box, row.read, row.subId,
                     slots[row.subId] ?: 0, if (kind == Kind.MMS) people(row.id) else emptyList(),
+                    partsKey = row.partsKey,
                 )
                 if (kind == Kind.SMS) writer.sms(message) else writer.mms(message, if (choice.media) parts(row.id) else emptyList())
                 written++
@@ -97,6 +100,13 @@ class Backup(
             writer.finish()
         }
         return written
+    }
+
+    /** A picture message that was never downloaded has no words of its own, so it is given some that say so. */
+    private fun readable(row: StoreRow): StoreRow {
+        if (row.mmsState != MmsState.WAITING) return row
+        val note = "${context.getString(R.string.notify_picture)}. ${context.getString(R.string.mms_e39)}"
+        return row.copy(body = listOf(row.body, note).filter { it.isNotEmpty() }.joinToString("\n"))
     }
 
     private fun each(kind: Int, block: (StoreRow) -> Unit) {
@@ -233,7 +243,7 @@ class Backup(
     /** How many of each message the phone already has. */
     private fun existing(): HashMap<Long, Int> {
         val there = HashMap<Long, Int>()
-        for (kind in KINDS) each(kind) { there.merge(print(it), 1, Int::plus) }
+        for (kind in KINDS) each(kind) { there.merge(print(readable(it)), 1, Int::plus) }
         return there
     }
 
@@ -244,7 +254,14 @@ class Backup(
 
     /** True when the phone has this one, which then can't be matched a second time. */
     private fun take(there: HashMap<Long, Int>, m: BMsg): Boolean {
-        val print = print(asRow(m))
+        val row = asRow(m)
+        // Without its pictures: the phone may have it with them, or from an earlier restore of this file without.
+        if (m.parts.isEmpty() && m.partsKey.isNotEmpty()) return takeOne(there, row.copy(partsKey = m.partsKey)) || takeOne(there, row)
+        return takeOne(there, row)
+    }
+
+    private fun takeOne(there: HashMap<Long, Int>, row: StoreRow): Boolean {
+        val print = print(row)
         val left = there[print] ?: return false
         if (left == 1) there.remove(print) else there[print] = left - 1
         return true

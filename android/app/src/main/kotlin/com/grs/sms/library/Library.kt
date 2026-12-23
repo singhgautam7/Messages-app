@@ -41,6 +41,8 @@ import com.grs.sms.system.Moment
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -69,6 +71,7 @@ class Library(
     private val state = db.state()
     private val dao = db.library()
     private val binStore = BinStore(context)
+    private val restoring = Mutex()
 
     /** What the last actions changed, for Undo. Kept as long as the process, far longer than a snackbar. */
     private val undo = ConcurrentHashMap<Long, suspend () -> Unit>()
@@ -160,7 +163,10 @@ class Library(
     suspend fun undoDelete(batch: Long) = restore(dao.batch(batch))
 
     /** Back into Android's store, then the index, and only then out of the bin. */
-    suspend fun restore(binIds: List<Long>): Result {
+    suspend fun restore(binIds: List<Long>): Result = restoring.withLock { restoreOnce(binIds) }
+
+    /** Under [restoring], so two calls for the same items write one copy. */
+    private suspend fun restoreOnce(binIds: List<Long>): Result {
         if (!store.hasRole()) return failed(StoreError.NO_ROLE)
         var error: StoreError? = null
         for (item in binIds.chunked(500).flatMap(dao::byIds)) {

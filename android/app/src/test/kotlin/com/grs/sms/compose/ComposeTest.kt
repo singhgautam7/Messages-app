@@ -40,6 +40,15 @@ class ComposeTest {
     private fun row(id: Long) = f.db.scheduled().byId(id)
 
     @Test
+    fun aRestoredTextWaitsForTheUser() = runBlocking {
+        val row = org.json.JSONObject().put("to", "+919800012345").put("text", "from the backup")
+            .put("atMs", System.currentTimeMillis() + 3_600_000).put("createdAt", 1)
+        ComposeFeature.keep.restore(org.json.JSONObject().put("rows", org.json.JSONArray().put(row)))
+        val saved = kotlinx.coroutines.withContext(Dispatchers.IO) { com.grs.sms.Graph.db.scheduled().list(0) }
+        assertEquals(ScheduledState.MISSED, saved.single { it.text == "from the backup" }.state)
+    }
+
+    @Test
     fun aDueTextGoesOnce() = runBlocking {
         val id = later()
         assertEquals(clock + 1000, scheduler.next()!!.atMs)

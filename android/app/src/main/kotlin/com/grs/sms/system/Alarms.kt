@@ -32,10 +32,12 @@ fun earliest(moments: List<Moment?>): Moment? = moments.filterNotNull().minWithO
 class Alarms(private val context: Context, private val held: () -> Boolean, private val jobs: () -> List<Due>, private val now: () -> Long = System::currentTimeMillis) {
     private val manager = context.getSystemService(AlarmManager::class.java)
     private val lock = Mutex()
+    /** Apart from [lock], so a send that a job started can set the alarm before that job ends. */
+    private val running = Mutex()
 
     /** Does what is due, then sets the next alarm. */
     suspend fun run() {
-        lock.withLock {
+        running.withLock {
             if (held()) jobs().forEach { quietly { it.run(now()) } }
         }
         plan()

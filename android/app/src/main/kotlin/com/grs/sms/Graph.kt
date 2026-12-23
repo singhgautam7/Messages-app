@@ -97,7 +97,7 @@ object Graph {
         deriver.run()
     }
 
-    val alarms by lazy { Alarms(app, role::held, { features.mapNotNull { it.due } }) }
+    val alarms by lazy { Alarms(app, role::held, { features.mapNotNull { it.due } + sender + downloader }) }
 
     /** Android's dialogs and pickers, while the app is on screen. */
     @Volatile var prompts: Prompts? = null
