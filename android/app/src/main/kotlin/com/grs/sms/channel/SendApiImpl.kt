@@ -4,6 +4,7 @@ import com.grs.sms.send.Sender
 
 class SendApiImpl(private val sender: Sender) : SendApi {
     override suspend fun send(clientId: String, chatId: Long, text: String, subId: Long) = sender.send(clientId, chatId, text, subId)
+    // Too late to cancel is ok=false with no errorId: channel-api.md has no id for it.
     override suspend fun cancel(messageId: Long) = sender.cancel(messageId)
     override suspend fun retry(messageId: Long, subId: Long) = sender.retry(messageId, subId)
     override suspend fun deleteUnsent(messageId: Long) = sender.deleteUnsent(messageId)

@@ -348,12 +348,37 @@ class SenderTest {
         assertEquals(2, message(lost).error)
         onStep = {}
         f.role = true
+        // Airplane mode: Wi-Fi calling may still send, so the radio is asked first.
         Global.putInt(f.context.contentResolver, Global.AIRPLANE_MODE_ON, 1)
-        val airplane = send(clientId = "a")
-        assertEquals("E-14", airplane.errorId)
-        assertEquals(SendState.FAILED, state(airplane.id!!))
-        assertEquals("E-14", sender.retry(airplane.id!!, 1).errorId)
-        assertTrue(calls.isEmpty())
+        val id = send(clientId = "a").id!!
+        assertEquals(1, calls.size)
+        result(calls.last(), 0, SmsManager.RESULT_ERROR_RADIO_OFF)
+        assertEquals(14, message(id).error)
+        sender.retry(id, 1)
+        result(calls.last(), 0, OK)
+        assertEquals(SendState.SENT, state(id))
+    }
+
+    @Test
+    fun theSendingLimit() = runBlocking {
+        val single = send().id!!
+        result(calls.last(), 0, SmsManager.RESULT_ERROR_LIMIT_EXCEEDED)
+        assertEquals(25, message(single).error)
+
+        settings.set("mms.group", "sms")
+        chat = f.index.chatFor(listOf(person, "+919800010001", "+919800010002"))
+        val first = send(clientId = "g").id!!
+        result(calls.last(), 0, SmsManager.RESULT_RIL_REQUEST_RATE_LIMITED)
+        assertEquals(19, message(first).error)
+        assertEquals(listOf(2000L, 4000L), waits.takeLast(2).map { it.ms })
+
+        // The process dies: the rest go on the next wake, within the minute.
+        sender = newSender()
+        f.clock += 30_000
+        sender.settle()
+        assertEquals(4, calls.size)
+        result(calls.last(), 0, SmsManager.RESULT_ERROR_LIMIT_EXCEEDED)
+        assertEquals(1, f.db.state().unsettled().size)
     }
 
     @Test
@@ -389,6 +414,8 @@ class SenderTest {
         settings.set("mms.group", "sms")
         val id = send().id
         assertEquals(id, send().id)
+        assertEquals(1, calls.size)
+        fire(waits.single { it.ms == 2000L })
         assertEquals(setOf(person, "+919800010001"), calls.map { it.to }.toSet())
         assertEquals(2, calls.size)
         assertEquals(2, storeCount())

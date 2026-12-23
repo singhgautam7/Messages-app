@@ -112,16 +112,18 @@ class Sender(
         var first: MessageEntity? = null
         for ((i, address) in people.withIndex()) {
             val at = now()
+            // Several people are spaced out, so the network's limit isn't hit.
+            val wait = delayMs + i * SPACE_MS
             val stored = store.insertOutgoing(address, body, at, sim)
             if (stored is Stored.Failed) return@locked failed(stored.error)
             step("stored")
             val id = index.addOutgoing(
                 StoreRow(Kind.SMS, (stored as Stored.Ok).value, address, body, at, box = Sms.MESSAGE_TYPE_OUTBOX, read = true, subId = sim),
                 if (group) "$clientId#$i" else clientId,
-                if (delayMs > 0) at + delayMs else 0,
+                if (wait > 0) at + wait else 0,
             )
             step("indexed")
-            if (delayMs > 0) later(id, delayMs) else dispatch(id)
+            if (wait > 0) later(id, wait) else dispatch(id)
             if (first == null) first = messages.byId(id)
         }
         Result(true, errorId = errorId(first!!.error), id = first.id)
@@ -148,7 +150,6 @@ class Sender(
         val chat = chats.byId(m.chatId)
         val error = when {
             !held() -> ROLE_LOST
-            airplane() -> AIRPLANE
             chat == null -> NOT_SENT
             else -> simError(subId, chat.simLock)
         }
@@ -224,6 +225,7 @@ class Sender(
                 if (m.state in GONE) return
                 var error = if (parts.any { it.state in GONE }) PARTLY_SENT else errorFor(failed.resultCode)
                 if (error == RADIO_OFF && airplane()) error = AIRPLANE
+                if (failed.resultCode in LIMIT_CODES && error == PHONE_BUSY && othersWaiting(m)) error = SEND_LIMIT
                 if (error == SIM_PROBLEM && activeSims().none { it.subId == m.subId }) error = SIM_GONE
                 finish(m, SendState.FAILED, error, failed.resultCode)
             }
@@ -231,6 +233,12 @@ class Sender(
             parts.all { it.state == SendState.DELIVERED } -> finish(m, SendState.DELIVERED, 0)
             else -> finish(m, SendState.SENT, 0)
         }
+    }
+
+    /** Whether this is one of several separate texts and some have yet to go. */
+    private fun othersWaiting(m: MessageEntity): Boolean {
+        val id = m.clientId?.takeIf { '#' in it } ?: return false
+        return state.queued(id.substringBeforeLast('#') + "#") > 0
     }
 
     private suspend fun finish(m: MessageEntity, newState: Int, error: Int, code: Int = 0) {
@@ -313,7 +321,6 @@ class Sender(
         if (m.state != SendState.FAILED && m.state != SendState.NOT_CONFIRMED) return@locked Result(!m.incoming, id = m.id)
         if (m.kind != Kind.SMS) return@locked error(MMS_NOT_READY)
         if (!held()) return@locked error(ROLE_LOST)
-        if (airplane()) return@locked error(AIRPLANE)
         val sim = if (subId >= 0) subId.toInt() else m.subId
         simError(sim, chats.byId(m.chatId)?.simLock).let { if (it != 0) return@locked error(it) }
         val outbox = store.setType(m.providerId, Sms.MESSAGE_TYPE_OUTBOX)
@@ -415,6 +422,9 @@ class Sender(
 
         private const val NO_RESULT_MS = 120_000L
         private const val LATE_MS = 60_000L
+        // ponytail: a fixed 30 a minute. Back off further if a phone still refuses.
+        private const val SPACE_MS = 2_000L
+        private val LIMIT_CODES = listOf(5, 106)
 
         /** Part states that mean the network took it. */
         private val GONE = listOf(SendState.SENT, SendState.DELIVERED, SendState.NOT_DELIVERED)
