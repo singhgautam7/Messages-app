@@ -23,7 +23,9 @@ internal class Facts(val text: String, address: String, country: String) {
 
     private val money by lazy { any(DONE, MOVE, FAILED, BALANCE, DUE) }
     val amount by lazy {
-        AMOUNT.containsMatchIn(text) || (any(DONE, MOVE, FAILED, BALANCE) && BARE_AMOUNT.containsMatchIn(text))
+        AMOUNT.containsMatchIn(text) || (any(DONE, MOVE, FAILED, BALANCE) && BARE_AMOUNT.containsMatchIn(text)) ||
+            // "ATM WDL 5000": a plain number right behind the verb, once an account is named too.
+            (ending && hits.any { (DONE in it.ideas || MOVE in it.ideas) && BARE_NEXT.matchesAt(text, it.to) })
     }
 
     /** The reader's own account or card, by its last digits. A policy or consumer number may be masked too. */
@@ -47,7 +49,7 @@ internal class Facts(val text: String, address: String, country: String) {
 
     /** Money that has not moved, worded as if it had, or a loan for sale. */
     private val pitch by lazy {
-        PITCH.containsMatchIn(text) || (has(LOAN) && any(CALL_TO_ACTION, PRICE, PERK, OFFER) && !has(DUE) && !(ending && has(DONE)))
+        PITCH.containsMatchIn(text) || (text.contains("emi", true) && CONVERT.containsMatchIn(text) && !(ending && any(STATE, ORDERED))) || (has(LOAN) && any(CALL_TO_ACTION, PRICE, PERK, OFFER) && !has(DUE) && !(ending && has(DONE)))
     }
 
     /** Amount, and whose money it is. An account ending needs no verb; anything weaker does. */
@@ -90,6 +92,7 @@ internal class Facts(val text: String, address: String, country: String) {
                 "(?:debited|credited|deducted) (?:by|for|with) \\d",
         )
         private val BARE_AMOUNT = Regex("(?<![\\d.,/:-])\\d{1,3}(?:,\\d{2,3}){0,4}\\.\\d{2}(?![\\d.:/-])|(?<![\\d.,/:-])\\d{4,7}\\.\\d{2}(?![\\d.:/-])")
+        private val BARE_NEXT = Regex(" \\d{2,7}(?![\\w/:-]|[.,]\\d)")
 
         val MASKED = words("(?:(?<![a-z])(?:x{1,12}|n{2,6})|[*•·#…]{1,12}|\\.{2,6}) ?-?\\d{3,6}(?!\\d)|(?<![a-z\\d])x{2,12}\\d{2}(?!\\w)")
         val ENDING = words(
@@ -112,8 +115,11 @@ internal class Facts(val text: String, address: String, country: String) {
         private val PROMO_CODE = Regex("(?i:code|promo|coupon):? (?=[A-Z0-9]{0,12}?[A-Z]{3})[A-Z0-9]{3,}\\b")
         private val PITCH = words(
             "pre-?approved|limit unlocked|ready to be (?:credited|disbursed)|(?:credited|debited)(?:\\*|\\?| limit)|\\*on |" +
-                "\\b(?:apply|get|instant|avail)\\b.{0,40}?\\bloan\\b|\\bloan\\b.{0,40}?\\b(?:offer|apply|eligible|approved)\\b|\\b(?:convert|turn|split|change)\\b.{0,60}?\\bemis?\\b|\\b(?:increase|raise|enhance)\\b.{0,20}?\\blimit\\b|approved for you|\\bwill be disbursed",
+                "\\b(?:apply|get|instant|avail)\\b.{0,40}?\\bloan\\b|\\bloan\\b.{0,40}?\\b(?:offer|apply|eligible|approved)\\b|\\b(?:increase|raise|enhance)\\b.{0,20}?\\blimit\\b|approved for you|\\bwill be disbursed",
         )
+
+        /** An offer, unless it reports the reader's own request as done. */
+        private val CONVERT = words("\\b(?:convert|turn|split|change)\\b.{0,60}?\\bemis?\\b")
 
         /** With a scheme, with a path, or a bare domain. Found from its last dot, which keeps the search linear. */
         private val LINK = words(
@@ -126,7 +132,7 @@ internal class Facts(val text: String, address: String, country: String) {
         )
         private val YOURS = words("(?:\\b(?:your|ur|aapka|aapki|apka|ihre?)\\b|आपका).{0,40}?(?:order|parcel|package|pkg|shipment|item|paket|ऑर्डर|पार्सल)")
 
-        private fun read(text: String, root: Lexicon.Node): List<Hit> {
+        fun read(text: String, root: Lexicon.Node): List<Hit> {
             val hits = ArrayList<Hit>()
             var i = 0
             while (i < text.length) {

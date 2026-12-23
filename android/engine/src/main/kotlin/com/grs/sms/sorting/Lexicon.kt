@@ -16,6 +16,8 @@ internal enum class Idea {
     OFFER, CALL_TO_ACTION, PRICE, PERK, HURRY, SMALL_PRINT,
     // scams
     LURE, THREAT, INSTITUTION, ASK,
+    // reading an amount, once a message is known to be about money (money/MoneyWords.kt)
+    OUT, IN, SEND, BACK, WILL, STATEMENT, SETUP, OWN, CARD, CREDIT_CARD, DEBIT_CARD, WALLET, LIMIT, MINIMUM, TOTAL, CHARGE, EDGE, ASIDE,
 }
 
 /**
@@ -51,7 +53,7 @@ internal object Lexicon {
         if (other.isNotEmpty() || ideas.isEmpty()) grow(root, other, words)
     }
 
-    private fun grow(root: Node, ideas: List<Idea>, words: String) {
+    internal fun grow(root: Node, ideas: List<Idea>, words: String) {
         for (raw in words.split(',', '\n')) {
             val entry = normalise(raw).trim().lowercase()
             if (entry.isEmpty()) continue
@@ -76,13 +78,13 @@ internal object Lexicon {
             تم خصم, تم إيداع, تم ايداع, تم سحب, تم تحويل, تم الدفع, تم دفع, تم شراء, تم استلام, تم إضافة, خصمنا, 消费, 支出, 支付, 转账, 转入, 转出, 存入, 入账, 扣款, 收到, 取款, 已付,
             abgebucht, gebucht, eingegangen, überwiesen, bezahlt, gutgeschrieben, belastet, kartenzahlung, gutschrift, abbuchung, lastschrift, zahlungseingang, abgehoben,
             telah dibayar, telah diterima, didebit*, dikredit*, dipindahkan, dikeluarkan, afschrijving, bijschrijving""")
-        add(MOVE, words = """debit, credit, debits, credits, payment, payments, purchase, purchases, withdraw*, transfer, transfers, transaction*, txn*, trxn*, tap pay, tap to pay, contactless, trf, tfr, deposit, deposits,
+        add(MOVE, words = """debit, credit, debits, credits, payment, payments, purchase, purchases, withdraw*, wdl, wdrl, pos, transfer, transfers, transaction*, txn*, trxn*, tap pay, tap to pay, contactless, trf, tfr, deposit, deposits,
             spend, charge, charges, salary, dividend, interest, be debit*, be credit*, be deduct*, be charg*, be transferr*, be paid, get credited,
             be auto*, auto debit*, autodebit*, will leave, goes out, going out, taken from, contribution, kharcha, bhugtan, len den, katega, katenge, kat jayeg*,
             भुगतान, लेनदेन, लेन देन, ट्रांजैक्शन, ट्रांसफर, कटेंगे, कटेगा, वेतन, पेंशन, ब्याज, खरीद, خصم مبلغ, إيداع, ايداع, سحب, تحويل, عملية, شراء, دفعة, راتب, 交易, 工资, 付款, 汇款,
             zahlung, überweisung, umsatz, gehalt, abhebung, bayaran, pindahan, transaksi, pengeluaran, belian, pembelian, gaji""")
         add(FAILED, words = """declined, decline, failed, failure, fail, fails, unsuccessful, not successful, rejected, bounced, dishonoured, unpaid, returned unpaid, blocked a, blocked this,
-            could not be processed, couldn t be processed, couldn t, could not, unable to, didn t go through, did not go through, not processed, not completed, could not be completed, reversal, frozen, cancelled by bank, insufficient,
+            could not be processed, couldn t be processed, couldn t, could not, unable to, didn t go through, did not go through, not processed, not completed, could not be completed, reversal, rev, frozen, cancelled by bank, insufficient,
             fail ho*, nahi ho paya, nahi ho paaya, nahi hua, asafal, vifal, विफल, असफल, फेल, अस्वीकृत, नहीं हो सका, नहीं हो पाया, رفض, مرفوض, فشل, فشلت, لم تتم, 失败, 拒绝, 被拒,
             abgelehnt, fehlgeschlagen, nicht durchgeführt, gagal, ditolak, tidak berjaya""")
         add(BALANCE, words = """balance, bal, avl, avlbl, avbl, avlbal, balances, minimum balance, outstanding, statement, stmt, overdrawn, overdraft, baki, bacha, bache, shesh, bakaya, बैलेंस, शेष, बैलेन्स, स्टेटमेंट, बकाया,
