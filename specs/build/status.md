@@ -6,10 +6,10 @@ Updated 24 Dec 2026. Pick the work up from here.
 Phases 1 and 2: foundation, theme, widgets, settings, index, import, sync, sorting (targets met on the sealed set), receiving, sending, MMS receiving, Home, chat. Seen working on Android 10, 11 and 16 emulators. Seams for the rest (D34).
 
 ## State, 24 Dec 2026
-Every feature is built and on main. The parcel matcher and money reader rewrites are merged (D36, D38: gates not all met). Two agents work through "To fix" below: one owns all Kotlin except `android/engine`, one owns `lib/` and `test/`.
+Every feature is built and on main. The parcel matcher and money reader rewrites are merged (D36, D38: gates not all met). The Kotlin fix list is done and pushed (4f2afb0, 188 app and 121 engine tests pass). One agent still works through the Flutter half of "To fix" in `lib/` and `test/`.
 
 ## Next
-1. Take in both fix agents: run both full suites side by side, commit, push.
+1. Take in the Flutter fix agent: look at its goldens, run analyze and both suites side by side, commit, push.
 2. Emulator checks on Android 16, then 11 and 10 (script pattern: install clean, add the role, send texts with `adb emu sms send`): app killed, every page, picture message, scheduling, alert, app lock, backup round trip, largest font.
 3. Read-only reviewer that wrote none of the code. Fix what it finds.
 4. Second round for parcels (one wrong merge, status 86%) and money (direction, amount, names), Opus, each with a new sealed set.
@@ -26,18 +26,18 @@ Every feature is built and on main. The parcel matcher and money reader rewrites
 - Emulators: `msg_low` (Android 11, port 5570), `msg_play` (Android 16, port 5572, about 20,000 invented messages), `msg_29` (Android 10, port 5574). `emulator-5560` is other work.
 
 ## To fix when the features are in (24 Dec 2026)
-- [ ] **Deleting a chat must delete its `scheduled` rows**, or a deleted chat's text still sends. Undo brings them back.
+- [x] **Deleting a chat must delete its `scheduled` rows**, or a deleted chat's text still sends. Undo brings them back.
 - [ ] Parcel card at the largest font: "Out for delivery" breaks inside a word. Status and time go under each other.
 - [ ] `ChatRow.scheduledMs` from `scheduled`. Take `send.late` and `mms.pictureSize` off `pending` in `every_setting_test.dart`.
-- [ ] `ReceiverTest.rowThrows` failed once in a full run and passed alone: find the race.
-- [ ] `Sender`: post `Notifier.failed` on a failed send and `Notifier.late` on a late one.
+- [x] `ReceiverTest.rowThrows` failed once in a full run and passed alone: find the race.
+- [x] `Sender`: post `Notifier.failed` on a failed send and `Notifier.late` on a late one.
 - [ ] Profile sheet must reach Backup, Permissions, FAQ and About.
 - [ ] Settings, Backup: show the real last export time. App lock without a screen lock switches back off: say why.
 - [ ] Full screen "not allowed" page: "Rules using it" and "Test it" are missing.
 - [ ] Role lost: number of scheduled messages is missing.
 - [ ] Fonts: Inter's licence file is missing; the Instrument Serif file names the Instrument Sans authors.
 - [ ] Parcels: one wrong merge and status 86.4% on the sealed set (D36).
-- [ ] Money: score `money_sealed.json` once after the redesign.
+- [x] Money: score `money_sealed.json` once after the redesign.
 - [ ] Emulator only: notification heights, buttons with the app killed, full screen alert, app lock, backup restore with pictures.
 - [ ] Reviewer that wrote none of the code. List every screen without a board in `decisions.md`.
 - [ ] Parcels: a muted parcel still posts its plain notification. No time of day ("before 8 PM"). Goldens for the remaining card states. "Show all" is a slide and fade: compare with the motion board.
@@ -46,12 +46,14 @@ Every feature is built and on main. The parcel matcher and money reader rewrites
 
 Checked by the main session on 24 Dec 2026: receive path, rules, safety crypto, scheduled claim, and the screens of rules, setup, safety, parcels, compose. Still being built: library, money screens, money reader redesign (branch `money`, worktree in the scratchpad).
 - [ ] Home: `above` comes before the count line, and the count line hides when a chip shows its own list (boards T1, T2).
-- [ ] `SettingsApiImpl`: plan the alarm again after a `money.*` reminder, `delivery.*`, `send.late` or `cleanup.*` change.
+- [x] `SettingsApiImpl`: plan the alarm again after a `money.*` reminder, `delivery.*`, `send.late` or `cleanup.*` change.
 - [ ] Money: "Fix wrong items" for several rows, "Link again" on both sides. Label at the top of the bubble (board ChatBank).
 - [ ] `setting_rows.dart`: setting `cleanup.binDays` to 0 asks first (`confirmBinOff` in `lib/features/library/actions.dart`).
 - [ ] `LibraryKeep` overlaps `safety/CoreKeep`: keep one. `Db` version before release: real migrations from 1.0 on.
-- [ ] Search by amount alone took 378 ms on 20,000 rows (target 150): use the parsed amounts in `txn` or a column.
+- [x] Search by amount alone took 378 ms on 20,000 rows (target 150): use the parsed amounts in `txn` or a column.
 - [ ] Search filters Bank and Tracking ID; Analytics "parcel late".
 
 ## Seen on the Android 16 emulator, build 1ce123e
 Install, role, import, Home, Transactions chip, category sheet, one live text of each kind notified on its own channel with no crash. **Not yet:** the app killed (the kill did not take, the process was alive), screens beyond Home, sending a picture, scheduling, the alert, app lock, backup.
+- [ ] A failed send also notifies while its chat is open: nothing tracks the open chat yet.
+- [ ] Emulator: the rowThrows fix is a likely cause, not a reproduced one. Watch for it in full runs.
