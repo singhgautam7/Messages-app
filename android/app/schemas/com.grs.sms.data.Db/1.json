@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "9f59bc237b0811f9fdeb30092b2e94bc",
+    "identityHash": "c1de82eeffd6cc41d4bbc62866b0bd3c",
     "entities": [
       {
         "tableName": "chat",
@@ -285,6 +285,18 @@
             ],
             "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_message_chat_id_date_ms_id` ON `${TABLE_NAME}` (`chat_id`, `date_ms`, `id`)"
+          },
+          {
+            "name": "index_message_chat_id_category_date_ms_id",
+            "unique": false,
+            "columnNames": [
+              "chat_id",
+              "category",
+              "date_ms",
+              "id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_message_chat_id_category_date_ms_id` ON `${TABLE_NAME}` (`chat_id`, `category`, `date_ms`, `id`)"
           },
           {
             "name": "index_message_category_date_ms",
@@ -592,7 +604,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '9f59bc237b0811f9fdeb30092b2e94bc')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'c1de82eeffd6cc41d4bbc62866b0bd3c')"
     ]
   }
 }

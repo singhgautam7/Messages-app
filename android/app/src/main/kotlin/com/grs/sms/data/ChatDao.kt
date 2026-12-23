@@ -1,0 +1,94 @@
+package com.grs.sms.data
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Update
+
+/** The page queries, kept here so a test can ask SQLite how it runs them. */
+object Sql {
+    private const val LIST =
+        "SELECT c.id AS chatId, c.sender_key AS senderKey, c.address, c.type, c.contact_name AS contactName, " +
+            "c.photo_uri AS photoUri, c.pinned, c.muted_until AS mutedUntil, c.draft, s.preview, s.unread, " +
+            "s.last_date AS lastDate, m.id AS messageId, m.state, m.error, m.send_at AS sendAt, m.sub_id AS subId, " +
+            "m.author, m.scam, m.is_otp AS isOtp "
+
+    /** CROSS JOIN fixes the order SQLite walks the tables in. */
+    const val PINNED = LIST +
+        "FROM chat c CROSS JOIN chat_summary s ON s.chat_id = c.id AND s.category = :category " +
+        "CROSS JOIN message m ON m.id = s.last_message_id " +
+        "WHERE c.place = 0 AND c.pinned = 1 AND (:unreadOnly = 0 OR s.unread > 0) " +
+        "ORDER BY s.last_date DESC, s.chat_id DESC"
+
+    const val PAGE = LIST +
+        "FROM chat_summary s CROSS JOIN chat c ON c.id = s.chat_id CROSS JOIN message m ON m.id = s.last_message_id " +
+        "WHERE s.category = :category AND s.last_date <= :date AND (s.last_date < :date OR s.chat_id < :chatId) " +
+        "AND c.place = 0 AND c.pinned = 0 AND (:unreadOnly = 0 OR s.unread > 0) " +
+        "ORDER BY s.last_date DESC, s.chat_id DESC LIMIT :limit"
+
+    const val COUNTS =
+        "SELECT s.category, COUNT(*) AS total, SUM(s.unread > 0) AS unread " +
+            "FROM chat_summary s CROSS JOIN chat c ON c.id = s.chat_id " +
+            "WHERE s.category IN (0,1,2,3,4,5,6,7) AND c.place = 0 GROUP BY s.category"
+
+    const val OLDER =
+        "SELECT * FROM message WHERE chat_id = :chatId AND date_ms <= :date AND (date_ms < :date OR id < :id) " +
+            "ORDER BY date_ms DESC, id DESC LIMIT :limit"
+
+    const val NEWER =
+        "SELECT * FROM message WHERE chat_id = :chatId AND date_ms >= :date AND (date_ms > :date OR id > :id) " +
+            "ORDER BY date_ms, id LIMIT :limit"
+}
+
+/** One line of a chat list, before it is dressed for the UI. */
+class ListRow(
+    val chatId: Long, val senderKey: String, val address: String, val type: Int, val contactName: String?,
+    val photoUri: String?, val pinned: Boolean, val mutedUntil: Long, val draft: String?, val preview: String,
+    val unread: Int, val lastDate: Long, val messageId: Long, val state: Int, val error: Int, val sendAt: Long,
+    val subId: Int, val author: String?, val scam: Boolean, val isOtp: Boolean,
+) {
+    override fun toString() = "ListRow"
+}
+
+class CategoryCount(val category: Int, val total: Int, val unread: Int)
+
+/** `chat` and `chat_summary`. Only [Index] calls the writing ones. */
+@Dao
+interface ChatDao {
+    @Query("SELECT * FROM chat WHERE id = :id")
+    fun byId(id: Long): ChatEntity?
+
+    @Query("SELECT * FROM chat WHERE sender_key = :key")
+    fun byKey(key: String): ChatEntity?
+
+    @Query("SELECT * FROM chat")
+    fun all(): List<ChatEntity>
+
+    @Insert
+    fun insert(chat: ChatEntity): Long
+
+    @Update
+    fun update(chat: ChatEntity)
+
+    @Query("SELECT last_date FROM chat_summary WHERE chat_id = :chatId AND category = 0")
+    fun lastDate(chatId: Long): Long?
+
+    @Query("SELECT * FROM chat_summary ORDER BY chat_id, category")
+    fun summaries(): List<ChatSummaryEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    fun putSummary(summary: ChatSummaryEntity)
+
+    @Query("DELETE FROM chat_summary WHERE chat_id = :chatId AND category = :category")
+    fun deleteSummary(chatId: Long, category: Int)
+
+    @Query(Sql.PINNED)
+    fun pinned(category: Int, unreadOnly: Boolean): List<ListRow>
+
+    @Query(Sql.PAGE)
+    fun page(category: Int, unreadOnly: Boolean, date: Long, chatId: Long, limit: Int): List<ListRow>
+
+    @Query(Sql.COUNTS)
+    fun counts(): List<CategoryCount>
+}

@@ -58,6 +58,7 @@ data class ChatEntity(
     indices = [
         Index("kind", "provider_id", unique = true),
         Index("chat_id", "date_ms", "id"),
+        Index("chat_id", "category", "date_ms", "id"),
         Index("category", "date_ms"),
         Index("fingerprint"),
         Index("chat_id", "read", "category"),

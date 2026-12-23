@@ -1,0 +1,109 @@
+package com.grs.sms.channel
+
+import com.grs.sms.data.Db
+import com.grs.sms.data.Index
+import com.grs.sms.data.ListRow
+import com.grs.sms.data.SendState
+import com.grs.sms.data.SenderType
+import com.grs.sms.sorting.Otp
+import com.grs.sms.store.SmsStore
+import com.grs.sms.store.StoreError
+import com.grs.sms.store.Stored
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+class ChatsApiImpl(
+    private val db: Db,
+    private val index: Index,
+    private val store: SmsStore,
+    /** subId to slot, 1 and 2. */
+    private val slots: () -> Map<Int, Int>,
+    /** The code in an OTP message. */
+    private val codeOf: (String) -> String? = Otp::code,
+    private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val now: () -> Long = System::currentTimeMillis,
+) : ChatsApi {
+    override suspend fun page(chip: Chip, unreadOnly: Boolean, cursor: String?, limit: Long): ChatPage = withContext(io) {
+        val size = limit.coerceIn(1, 100).toInt()
+        val after = parseCursor(cursor)
+        val chats = db.chats()
+        val pinned = if (after == null) chats.pinned(chip.raw, unreadOnly) else emptyList()
+        val rest = chats.page(chip.raw, unreadOnly, after?.first ?: Long.MAX_VALUE, after?.second ?: Long.MAX_VALUE, size)
+        val sims = slots()
+        ChatPage(
+            (pinned + rest).map { row(it, sims) },
+            rest.lastOrNull()?.takeIf { rest.size == size }?.let { "${it.lastDate}:${it.chatId}" },
+        )
+    }
+
+    private fun parseCursor(cursor: String?): Pair<Long, Long>? {
+        val parts = cursor?.split(':')?.mapNotNull { it.toLongOrNull() } ?: return null
+        return if (parts.size == 2) parts[0] to parts[1] else null
+    }
+
+    private fun row(r: ListRow, sims: Map<Int, Int>) = ChatRow(
+        chatId = r.chatId,
+        title = r.contactName ?: r.address,
+        kind = SenderKind.ofRaw(r.type) ?: SenderKind.NUMBER,
+        colorSeed = r.senderKey.hashCode().toLong(),
+        photoUri = r.photoUri,
+        isContact = r.type != SenderType.GROUP && r.contactName != null,
+        preview = r.preview,
+        previewSender = r.author,
+        draft = r.draft,
+        timeMs = r.lastDate,
+        unread = r.unread.toLong(),
+        simSlots = if (sims.size < 2) emptyList() else listOfNotNull(sims[r.subId]?.toLong()),
+        pinned = r.pinned,
+        muted = r.mutedUntil == -1L || r.mutedUntil > now(),
+        scam = r.scam,
+        errorId = errorId(r.error),
+        scheduledMs = r.sendAt.takeIf { r.state == SendState.QUEUED && it > 0 },
+        otpCode = if (r.isOtp) codeOf(db.messages().body(r.messageId).orEmpty()) else null,
+        messageId = r.messageId,
+    )
+
+    override suspend fun counts(): List<ChipCount> = withContext(io) {
+        val found = db.chats().counts().associateBy { it.category }
+        Chip.entries.map { ChipCount(it, (found[it.raw]?.unread ?: 0).toLong(), (found[it.raw]?.total ?: 0).toLong()) }
+    }
+
+    override suspend fun setPinned(chatIds: List<Long>, pinned: Boolean): Result = withContext(io) {
+        index.setPinned(chatIds, pinned)
+        Result(true)
+    }
+
+    override suspend fun setArchived(chatIds: List<Long>, archived: Boolean): Result = withContext(io) {
+        index.setArchived(chatIds, archived)
+        Result(true)
+    }
+
+    override suspend fun setMuted(chatIds: List<Long>, untilMs: Long): Result = withContext(io) {
+        index.setMuted(chatIds, untilMs)
+        Result(true)
+    }
+
+    /** Android's store first: the index never says read when the store doesn't. */
+    override suspend fun setRead(chatIds: List<Long>, chip: Chip, read: Boolean): Result = withContext(io) {
+        val targets = index.readTargets(chatIds, chip.raw, read)
+        for ((kind, rows) in targets.groupBy { it.kind }) {
+            val saved = store.setRead(kind, rows.map { it.providerId }, read)
+            if (saved is Stored.Failed) return@withContext failed(saved.error)
+            index.setRead(rows.map { it.id }, read)
+        }
+        Result(true)
+    }
+}
+
+/** Rows A and E of the study's `07`: role lost, no SMS permission, write failed. */
+internal fun failed(error: StoreError) = Result(
+    false,
+    when (error) {
+        StoreError.NO_ROLE -> "E-02"
+        StoreError.DENIED -> "E-03"
+        StoreError.FAILED -> "E-49"
+    },
+)
+
+internal fun errorId(error: Int): String? = if (error == 0) null else "E-%02d".format(java.util.Locale.ROOT, error)

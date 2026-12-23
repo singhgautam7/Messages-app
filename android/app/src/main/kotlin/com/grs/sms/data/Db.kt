@@ -14,6 +14,8 @@ import androidx.room.RoomDatabase
 )
 abstract class Db : RoomDatabase() {
     abstract fun messages(): MessageDao
+    abstract fun chats(): ChatDao
+    abstract fun state(): StateDao
 
     companion object {
         const val NAME = "messages.db"

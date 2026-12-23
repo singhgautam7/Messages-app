@@ -1,0 +1,58 @@
+package com.grs.sms.system
+
+import android.app.Activity
+import android.content.Intent
+import android.content.pm.PackageManager
+import kotlinx.coroutines.CompletableDeferred
+
+/**
+ * Android's dialogs for one activity. The activity passes its two result callbacks on.
+ * Main thread only. A new request ends the one before it.
+ */
+class Prompts(val activity: Activity) {
+    enum class Outcome { GRANTED, DENIED, BLOCKED }
+
+    private var intent: CompletableDeferred<Unit>? = null
+    private var permission: CompletableDeferred<Unit>? = null
+
+    /** Returns when the screen closes. */
+    suspend fun show(request: Intent) {
+        intent?.complete(Unit)
+        val done = CompletableDeferred<Unit>().also { intent = it }
+        activity.startActivityForResult(request, INTENT)
+        done.await()
+    }
+
+    /** BLOCKED: Android answered without showing its dialog, so only the settings page can change it. */
+    suspend fun ask(name: String): Outcome {
+        if (granted(name)) return Outcome.GRANTED
+        val prefs = activity.getSharedPreferences("engine_system", Activity.MODE_PRIVATE)
+        val askedBefore = prefs.getBoolean(name, false)
+        val rationale = activity.shouldShowRequestPermissionRationale(name)
+        permission?.complete(Unit)
+        val done = CompletableDeferred<Unit>().also { permission = it }
+        activity.requestPermissions(arrayOf(name), PERMISSION)
+        done.await()
+        prefs.edit().putBoolean(name, true).apply()
+        return when {
+            granted(name) -> Outcome.GRANTED
+            askedBefore && !rationale && !activity.shouldShowRequestPermissionRationale(name) -> Outcome.BLOCKED
+            else -> Outcome.DENIED
+        }
+    }
+
+    private fun granted(name: String) = activity.checkSelfPermission(name) == PackageManager.PERMISSION_GRANTED
+
+    fun onActivityResult(requestCode: Int) {
+        if (requestCode == INTENT) intent?.complete(Unit)
+    }
+
+    fun onPermissionResult(requestCode: Int) {
+        if (requestCode == PERMISSION) permission?.complete(Unit)
+    }
+
+    private companion object {
+        const val INTENT = 7101
+        const val PERMISSION = 7102
+    }
+}
