@@ -4,6 +4,7 @@ Newest first. This file wins over every other spec. "User" means decided in chat
 
 | # | Decision | By | Notes |
 |---|---|---|---|
+| D38 | Money on the sealed set (120 texts by somebody who had not seen the rules), 24 Dec 2026, old reader on its first unseen set in brackets: counted 92.5% (90), amount 93.4% (88), direction 87.5% (89), ending 93.4% (94), name 59.5% (47), reference 100% (67), date 94.6% (86), due day 95.5% (33), no false entries 8 of 8. **Below the study's held-out targets** (97, 99, 99, 95, 75, 92, 92). The set is spent now | Claude | Another round is needed. Every row can be corrected by the user |
 | D37 | A shop's text that only names the courier no longer links by itself, it asks "Same parcel?". Stricter than row 4 of `delivery.md`, because linking there merged different parcels in tests | Claude, owner to confirm | A courier's text that names the shop still links |
 | D36 | Parcel gates on the sealed set, 24 Dec 2026: links 91.9% and no junk cards pass. **Kept apart 85 of 86 (must be all) and status 86.4% (must be 95%) fail.** Another round is needed before release | Claude | First score of the rewrite on batch C: status 91.1%, links 96.7%, 2 wrong merges, since fixed |
 | D35 | The remaining features are built before the phone speed gate, because the owner asked on 24 Dec 2026 for everything left in one pass. The emulator numbers are checked at each step, and the gate on the owner's phone still decides the release | User | Kickoff §10 wanted the gate first |
