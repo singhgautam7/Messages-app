@@ -1,6 +1,6 @@
 # Messages build plan
 
-Status: **waiting for approval.** Written 23 Dec 2026. No app code exists yet.
+Status: **approved 23 Dec 2026**, with every recommendation in section 1. Progress is in `build/status.md`.
 Paths like `05` §2 mean `messages-study/specs/05_...`. "Prompt" is the kickoff prompt. "Handoff" is `specs/design/Messages-design/HANDOFF.md`.
 
 ## 1. Decisions needed
