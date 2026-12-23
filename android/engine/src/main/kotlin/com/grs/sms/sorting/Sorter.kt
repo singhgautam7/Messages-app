@@ -8,6 +8,13 @@ object Sorter {
 
     private val SIX_DIGITS = Regex("\\d{6}")
 
+    /** India Post is on the government list and also carries parcels: without -G, a parcel status is a delivery. */
+    private fun isPostalParcel(text: String, address: String, country: String): Boolean {
+        val header = Senders.header(address, country)
+        // endsWith: without hyphens a suffix-less "BZINPOST" is not split.
+        return header.name.endsWith("INPOST") && header.suffix != 'G' && Delivery.matches(text, address, country)
+    }
+
     fun sort(input: SortInput): Sorted {
         val text = normalise(input.body)
         val country = input.country
@@ -31,13 +38,15 @@ object Sorter {
         }
 
         if (isOtp) return by(5, Category.OTP)
-        if (Government.isSender(input.address, country, input.dateMs)) return by(6, Category.GOVERNMENT)
+        if (Government.isSender(input.address, country, input.dateMs) && !isPostalParcel(text, input.address, country)) {
+            return by(6, Category.GOVERNMENT)
+        }
         if (type == Senders.Type.NUMBER) return by(7, if (scam) Category.OTHERS else Category.PERSONAL)
 
         val header = Senders.header(input.address, country)
         return when {
             header.suffix == 'P' || (country == "IN" && SIX_DIGITS.matches(header.name)) -> by(8, Category.PROMOTIONAL)
-            Wording.isTransaction(text) -> by(9, Category.TRANSACTIONS)
+            Wording.isTransaction(text, Banks.name(header.name, country) != null) -> by(9, Category.TRANSACTIONS)
             Delivery.matches(text, input.address, country) -> by(10, Category.DELIVERY)
             Wording.isOffer(text) -> by(11, Category.PROMOTIONAL)
             else -> by(12, Category.OTHERS)
