@@ -1,0 +1,1802 @@
+[
+ {
+  "id": "d001",
+  "title": "Shop ships, courier delivers on same AWB",
+  "tags": [
+   "shop_courier_shared_id",
+   "legal_tail"
+  ],
+  "now": "2026-12-19T09:00:00+05:30",
+  "messages": [
+   {
+    "id": "d001-1",
+    "sender": "VM-LUMORA-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-14T18:02:00+05:30",
+    "body": "Shipped! Your Lumora order LM-77120 (steel kettle) left our warehouse with SwiftEx, AWB SX48213907IN. Expected by 17 Dec.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "shipped",
+    "expected_date": "2026-12-17"
+   },
+   {
+    "id": "d001-2",
+    "sender": "JD-SWFTEX-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-16T07:45:00+05:30",
+    "body": "SwiftEx: AWB SX48213907IN reached Nagpur hub at 06:58 hrs. Moving to destination city.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "in_transit",
+    "expected_date": null
+   },
+   {
+    "id": "d001-3",
+    "sender": "JD-SWFTEX-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-17T09:12:00+05:30",
+    "body": "OFD today: SX48213907IN. Our associate will attempt before 7PM. SwiftEx is not liable for items left unattended at your request. T&C apply. Do not share bank details with anyone. Regd office: invented address. -SwiftEx",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "out_for_delivery",
+    "expected_date": "2026-12-17"
+   },
+   {
+    "id": "d001-4",
+    "sender": "VM-LUMORA-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-17T14:40:00+05:30",
+    "body": "Delivered: your steel kettle (order LM-77120). Enjoy! Returns accepted within 10 days, see My Orders. Warranty as per manufacturer terms; Lumora acts only as a marketplace facilitator and subject to Indore jurisdiction.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "delivered",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Lumora",
+    "courier": "SwiftEx",
+    "item": "steel kettle",
+    "tracking": "SX48213907IN",
+    "order": "LM-77120",
+    "final_status": "delivered",
+    "state_at_now": "closed",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "d003",
+  "title": "Courier names shop, no shared ID",
+  "tags": [
+   "shop_courier_no_id",
+   "item_name_varies"
+  ],
+  "now": "2026-12-22T10:00:00+05:30",
+  "messages": [
+   {
+    "id": "d003-1",
+    "sender": "VK-TIKONA-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-17T16:00:00+05:30",
+    "body": "Good news from Tikona Books. Order TB-3391, 'The Illustrated Atlas (Hardcover)', has been handed to ZipHaul.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "shipped",
+    "expected_date": null
+   },
+   {
+    "id": "d003-2",
+    "sender": "CP-ZIPHAL-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-19T10:15:00+05:30",
+    "body": "ZipHaul has your shipment ZH5530021 from Tikona Books. ETA 21-Dec.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "in_transit",
+    "expected_date": "2026-12-21"
+   },
+   {
+    "id": "d003-3",
+    "sender": "CP-ZIPHAL-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-21T13:48:00+05:30",
+    "body": "ZH5530021 | Tikona Books parcel (ATLAS HC) delivered. Received by: security desk.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "delivered",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Tikona Books",
+    "courier": "ZipHaul",
+    "item": "atlas",
+    "tracking": "ZH5530021",
+    "order": "TB-3391",
+    "final_status": "delivered",
+    "state_at_now": "closed",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "d008",
+  "title": "One order in two parcels",
+  "tags": [
+   "split_order"
+  ],
+  "now": "2026-12-23T12:00:00+05:30",
+  "messages": [
+   {
+    "id": "d008-1",
+    "sender": "VM-MEGHKT-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-18T11:00:00+05:30",
+    "body": "Part 1 of 2 for MK-310077 shipped: Bedsheet. SwiftEx SX60011223IN, arriving 21 Dec.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "shipped",
+    "expected_date": "2026-12-21"
+   },
+   {
+    "id": "d008-2",
+    "sender": "VM-MEGHKT-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-19T15:30:00+05:30",
+    "body": "Part 2 of 2 for MK-310077 shipped: Table Lamp. ZipHaul ZH7781450, arriving 24 Dec.",
+    "category": "delivery",
+    "parcel": "B",
+    "status_after": "shipped",
+    "expected_date": "2026-12-24"
+   },
+   {
+    "id": "d008-3",
+    "sender": "JD-SWFTEX-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-21T11:09:00+05:30",
+    "body": "Delivered SX60011223IN. Rate your experience: https://swiftex.example/r/223",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "delivered",
+    "expected_date": null
+   },
+   {
+    "id": "d008-4",
+    "sender": "CP-ZIPHAL-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-22T23:15:00+05:30",
+    "body": "ZH7781450 departed Surat sorting centre.",
+    "category": "delivery",
+    "parcel": "B",
+    "status_after": "in_transit",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Meghkart",
+    "courier": "SwiftEx",
+    "item": "bedsheet",
+    "tracking": "SX60011223IN",
+    "order": "MK-310077",
+    "final_status": "delivered",
+    "state_at_now": "closed",
+    "return_of": null,
+    "same_order_as": [
+     "B"
+    ]
+   },
+   {
+    "key": "B",
+    "shop": "Meghkart",
+    "courier": "ZipHaul",
+    "item": "table lamp",
+    "tracking": "ZH7781450",
+    "order": "MK-310077",
+    "final_status": "in_transit",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": [
+     "A"
+    ]
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "d018",
+  "title": "Order to AWB, Hinglish",
+  "tags": [
+   "order_joins_tracking",
+   "cod"
+  ],
+  "now": "2026-12-22T09:00:00+05:30",
+  "messages": [
+   {
+    "id": "d018-1",
+    "sender": "VM-PHLWRI-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-16T12:00:00+05:30",
+    "body": "Order PW-7001 mil gaya! Rs 799 cash on delivery.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "ordered",
+    "expected_date": null
+   },
+   {
+    "id": "d018-2",
+    "sender": "VM-PHLWRI-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-18T09:30:00+05:30",
+    "body": "PW-7001 ab RapidRoute ke paas hai, AWB RR445566. 20 tarikh ko pahunchega.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "shipped",
+    "expected_date": "2026-12-20"
+   },
+   {
+    "id": "d018-3",
+    "sender": "VD-RPDRTE-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-20T14:14:00+05:30",
+    "body": "RR445566 deliver hua. Rs.799 cash mila, dhanyavaad.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "delivered",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Phoolwari",
+    "courier": "RapidRoute",
+    "item": null,
+    "tracking": "RR445566",
+    "order": "PW-7001",
+    "final_status": "delivered",
+    "state_at_now": "closed",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "d019",
+  "title": "Order to AWB, Hindi, out of order",
+  "tags": [
+   "order_joins_tracking",
+   "out_of_order"
+  ],
+  "now": "2026-12-23T09:00:00+05:30",
+  "messages": [
+   {
+    "id": "d019-1",
+    "sender": "BZ-BLUKRT-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-23T07:50:00+05:30",
+    "body": "BlueKart: शिपमेंट BK66554433 (औषधिमित्र ऑर्डर OM52001) आज डिलीवर होगा।",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "out_for_delivery",
+    "expected_date": "2026-12-23"
+   },
+   {
+    "id": "d019-2",
+    "sender": "JM-AUSHDM-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-21T18:00:00+05:30",
+    "body": "आपका ऑर्डर OM52001 पैक होकर BlueKart को दे दिया गया है। ट्रैकिंग: BK66554433",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "out_for_delivery",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "औषधिमित्र",
+    "courier": "BlueKart",
+    "item": null,
+    "tracking": "BK66554433",
+    "order": "OM52001",
+    "final_status": "out_for_delivery",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "d021",
+  "title": "Short number reused, Hinglish food and shop",
+  "tags": [
+   "reused_short_number",
+   "food_grocery"
+  ],
+  "now": "2026-12-20T22:00:00+05:30",
+  "messages": [
+   {
+    "id": "d021-1",
+    "sender": "VM-NAZARP-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-18T10:00:00+05:30",
+    "body": "NazarPlus order 207: lens courier ho gaye, 22 Dec tak.",
+    "category": "delivery",
+    "parcel": "B",
+    "status_after": "shipped",
+    "expected_date": "2026-12-22"
+   },
+   {
+    "id": "d021-2",
+    "sender": "JK-KHAANA-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-20T13:00:00+05:30",
+    "body": "Khaana Express: order #207 (biryani) accept ho gaya.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "ordered",
+    "expected_date": null
+   },
+   {
+    "id": "d021-3",
+    "sender": "JK-KHAANA-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-20T13:41:00+05:30",
+    "body": "#207 aapke darwaze pe de diya. Garma garam khaiye!",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "delivered",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Khaana Express",
+    "courier": null,
+    "item": "biryani",
+    "tracking": null,
+    "order": "207",
+    "final_status": "delivered",
+    "state_at_now": "closed",
+    "return_of": null,
+    "same_order_as": []
+   },
+   {
+    "key": "B",
+    "shop": "NazarPlus",
+    "courier": null,
+    "item": "lens",
+    "tracking": null,
+    "order": "207",
+    "final_status": "shipped",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "d023",
+  "title": "Order number reused months later",
+  "tags": [
+   "number_reused_months",
+   "reused_short_number"
+  ],
+  "now": "2026-12-22T10:00:00+05:30",
+  "messages": [
+   {
+    "id": "d023-1",
+    "sender": "VM-BKWALA-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-08-03T10:00:00+05:30",
+    "body": "Order 1042 (candle set) shipped. ETA 5 Aug.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "shipped",
+    "expected_date": "2026-08-05"
+   },
+   {
+    "id": "d023-2",
+    "sender": "VM-BKWALA-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-08-05T17:00:00+05:30",
+    "body": "Order 1042 delivered. Thank you!",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "delivered",
+    "expected_date": null
+   },
+   {
+    "id": "d023-3",
+    "sender": "VM-BKWALA-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-20T10:00:00+05:30",
+    "body": "We've posted your mug! Order 1042, due Thu 24 Dec.",
+    "category": "delivery",
+    "parcel": "B",
+    "status_after": "shipped",
+    "expected_date": "2026-12-24"
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Bakewala Gifts",
+    "courier": null,
+    "item": "candle set",
+    "tracking": null,
+    "order": "1042",
+    "final_status": "delivered",
+    "state_at_now": "closed",
+    "return_of": null,
+    "same_order_as": []
+   },
+   {
+    "key": "B",
+    "shop": "Bakewala Gifts",
+    "courier": null,
+    "item": "mug",
+    "tracking": null,
+    "order": "1042",
+    "final_status": "shipped",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "d024",
+  "title": "AWB recycled after months, Hinglish",
+  "tags": [
+   "number_reused_months"
+  ],
+  "now": "2026-12-23T09:00:00+05:30",
+  "messages": [
+   {
+    "id": "d024-1",
+    "sender": "VD-RPDRTE-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-09-10T09:00:00+05:30",
+    "body": "RapidRoute: aapka packet RR100200 aaj aa raha hai.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "out_for_delivery",
+    "expected_date": "2026-09-10"
+   },
+   {
+    "id": "d024-2",
+    "sender": "VD-RPDRTE-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-09-10T15:00:00+05:30",
+    "body": "RR100200 pahuncha diya gaya.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "delivered",
+    "expected_date": null
+   },
+   {
+    "id": "d024-3",
+    "sender": "VD-RPDRTE-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-22T20:00:00+05:30",
+    "body": "Shipment RR100200 Jaipur hub se aage badh gaya hai.",
+    "category": "delivery",
+    "parcel": "B",
+    "status_after": "in_transit",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": null,
+    "courier": "RapidRoute",
+    "item": null,
+    "tracking": "RR100200",
+    "order": null,
+    "final_status": "delivered",
+    "state_at_now": "closed",
+    "return_of": null,
+    "same_order_as": []
+   },
+   {
+    "key": "B",
+    "shop": null,
+    "courier": "RapidRoute",
+    "item": null,
+    "tracking": "RR100200",
+    "order": null,
+    "final_status": "in_transit",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "d025",
+  "title": "Unfinished number reused after months, Hindi",
+  "tags": [
+   "number_reused_months",
+   "quiet_asking_history"
+  ],
+  "now": "2026-12-22T10:00:00+05:30",
+  "messages": [
+   {
+    "id": "d025-1",
+    "sender": "AX-GHARSJ-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-09-01T11:00:00+05:30",
+    "body": "ऑर्डर GS1001 भेज दिया गया है।",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "shipped",
+    "expected_date": null
+   },
+   {
+    "id": "d025-2",
+    "sender": "AX-GHARSJ-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-21T11:00:00+05:30",
+    "body": "धन्यवाद! ऑर्डर GS1001 दर्ज हुआ, 28 दिसंबर तक डिलीवरी।",
+    "category": "delivery",
+    "parcel": "B",
+    "status_after": "ordered",
+    "expected_date": "2026-12-28"
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "घरसजा",
+    "courier": null,
+    "item": null,
+    "tracking": null,
+    "order": "GS1001",
+    "final_status": "shipped",
+    "state_at_now": "history",
+    "return_of": null,
+    "same_order_as": []
+   },
+   {
+    "key": "B",
+    "shop": "घरसजा",
+    "courier": null,
+    "item": null,
+    "tracking": null,
+    "order": "GS1001",
+    "final_status": "ordered",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "d027",
+  "title": "Shop's out-for-delivery text just after courier's delivered",
+  "tags": [
+   "out_of_order",
+   "same_status_two_senders"
+  ],
+  "now": "2026-12-22T09:00:00+05:30",
+  "messages": [
+   {
+    "id": "d027-1",
+    "sender": "CP-ZIPHAL-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-20T12:04:00+05:30",
+    "body": "ZH3300444 (Lumora LM-90210) delivered. Dhanyavaad!",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "delivered",
+    "expected_date": null
+   },
+   {
+    "id": "d027-2",
+    "sender": "VM-LUMORA-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-20T12:19:00+05:30",
+    "body": "Aapka order LM-90210 delivery ke liye nikla hai. Tracking ZH3300444.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "delivered",
+    "expected_date": "2026-12-20"
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Lumora",
+    "courier": "ZipHaul",
+    "item": null,
+    "tracking": "ZH3300444",
+    "order": "LM-90210",
+    "final_status": "delivered",
+    "state_at_now": "closed",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "d047",
+  "title": "Failed then out, Hindi",
+  "tags": [
+   "failed_then_ofd",
+   "negative_phrasing"
+  ],
+  "now": "2026-12-23T10:00:00+05:30",
+  "messages": [
+   {
+    "id": "d047-1",
+    "sender": "BZ-BLUKRT-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-21T18:30:00+05:30",
+    "body": "पता अधूरा होने के कारण BK45454545 (Meghkart MK-900900) डिलीवर नहीं हो सका।",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "failed",
+    "expected_date": null
+   },
+   {
+    "id": "d047-2",
+    "sender": "BZ-BLUKRT-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-23T07:15:00+05:30",
+    "body": "BK45454545 आज फिर से डिलीवरी पर है।",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "out_for_delivery",
+    "expected_date": "2026-12-23"
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Meghkart",
+    "courier": "BlueKart",
+    "item": null,
+    "tracking": "BK45454545",
+    "order": "MK-900900",
+    "final_status": "out_for_delivery",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "d050",
+  "title": "Held at customs",
+  "tags": [
+   "customs_held"
+  ],
+  "now": "2026-12-23T09:00:00+05:30",
+  "messages": [
+   {
+    "id": "d050-1",
+    "sender": "VM-NRDWCK-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-14T10:00:00+05:30",
+    "body": "Nordwick: order NW-2210 (camera lens) has left our overseas store. Tracking EZ445566778IN.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "shipped",
+    "expected_date": null
+   },
+   {
+    "id": "d050-2",
+    "sender": "AD-GLBPST-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-20T15:00:00+05:30",
+    "body": "Item EZ445566778IN is held at Mumbai customs pending KYC documents. Submit at the post office counter or via your registered account.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "held",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Nordwick",
+    "courier": null,
+    "item": "camera lens",
+    "tracking": "EZ445566778IN",
+    "order": "NW-2210",
+    "final_status": "held",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "d053",
+  "title": "Cancelled by shop",
+  "tags": [
+   "cancelled"
+  ],
+  "now": "2026-12-21T09:00:00+05:30",
+  "messages": [
+   {
+    "id": "d053-1",
+    "sender": "VM-MEGHKT-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-17T10:00:00+05:30",
+    "body": "Ceiling fan ordered! MK-121212, delivery by 24 Dec.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "ordered",
+    "expected_date": "2026-12-24"
+   },
+   {
+    "id": "d053-2",
+    "sender": "VM-MEGHKT-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-19T12:00:00+05:30",
+    "body": "As requested, order MK-121212 stands cancelled. Any amount paid returns in 3-5 working days.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "cancelled",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Meghkart",
+    "courier": null,
+    "item": "ceiling fan",
+    "tracking": null,
+    "order": "MK-121212",
+    "final_status": "cancelled",
+    "state_at_now": "closed",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "d058",
+  "title": "Link-only tracking, Hinglish",
+  "tags": [
+   "tracking_in_link",
+   "same_status_two_senders"
+  ],
+  "now": "2026-12-22T09:00:00+05:30",
+  "messages": [
+   {
+    "id": "d058-1",
+    "sender": "VM-PHLWRI-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-18T10:00:00+05:30",
+    "body": "Aapke paudhe bhej diye hain 🌱 Yahan dekhein: https://swiftex.example/track?awb=SX27182818IN",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "shipped",
+    "expected_date": null
+   },
+   {
+    "id": "d058-2",
+    "sender": "JD-SWFTEX-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-20T12:00:00+05:30",
+    "body": "Parcel mil gaya? POD dekhein https://swiftex.example/pod/SX27182818IN - delivery complete.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "delivered",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Phoolwari",
+    "courier": "SwiftEx",
+    "item": "paudhe",
+    "tracking": "SX27182818IN",
+    "order": null,
+    "final_status": "delivered",
+    "state_at_now": "closed",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "d060",
+  "title": "Scam from a mobile beside real parcel",
+  "tags": [
+   "scam_mobile"
+  ],
+  "now": "2026-12-23T12:00:00+05:30",
+  "messages": [
+   {
+    "id": "d060-1",
+    "sender": "JD-SWFTEX-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-22T10:00:00+05:30",
+    "body": "SwiftEx: SX99887766IN in transit, ETA 24 Dec.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "in_transit",
+    "expected_date": "2026-12-24"
+   },
+   {
+    "id": "d060-2",
+    "sender": "+91 90000 00011",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-22T18:00:00+05:30",
+    "body": "SwiftEx: your package SX99887766IN is on hold due to wrong address. Pay Rs 25 at http://swfit-ex.example/pay within 12 hrs.",
+    "category": "others",
+    "parcel": null,
+    "status_after": null,
+    "expected_date": null
+   },
+   {
+    "id": "d060-3",
+    "sender": "+91 90000 00012",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-23T09:00:00+05:30",
+    "body": "Aapka courier atka hua hai. Abhi is link se Rs.5 bhejiye warna wapas chala jayega http://parcel-fix.example",
+    "category": "others",
+    "parcel": null,
+    "status_after": null,
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": null,
+    "courier": "SwiftEx",
+    "item": null,
+    "tracking": "SX99887766IN",
+    "order": null,
+    "final_status": "in_transit",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "d061",
+  "title": "Scam mobile, Hindi",
+  "tags": [
+   "scam_mobile",
+   "negative_phrasing"
+  ],
+  "now": "2026-12-23T12:00:00+05:30",
+  "messages": [
+   {
+    "id": "d061-1",
+    "sender": "+91 90000 00013",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-22T11:00:00+05:30",
+    "body": "प्रिय ग्राहक, आपका पार्सल डिलीवर नहीं हो सका। पता सुधारने के लिए http://dak-update.example खोलें और ₹10 जमा करें।",
+    "category": "others",
+    "parcel": null,
+    "status_after": null,
+    "expected_date": null
+   },
+   {
+    "id": "d061-2",
+    "sender": "+91 90000 00014",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-23T10:00:00+05:30",
+    "body": "FINAL NOTICE: customs duty unpaid on your parcel. Install the app at http://clearance.example/app.apk now.",
+    "category": "others",
+    "parcel": null,
+    "status_after": null,
+    "expected_date": null
+   }
+  ],
+  "parcels": [],
+  "maybe_same": []
+ },
+ {
+  "id": "d068",
+  "title": "Card returned undelivered, Hinglish",
+  "tags": [
+   "bank_card"
+  ],
+  "now": "2026-12-23T09:00:00+05:30",
+  "messages": [
+   {
+    "id": "d068-1",
+    "sender": "VM-KOSHBK-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-10T10:00:00+05:30",
+    "body": "Aapka Kosh Bank credit card RapidRoute se bheja gaya hai (RR909090).",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "shipped",
+    "expected_date": null
+   },
+   {
+    "id": "d068-2",
+    "sender": "VD-RPDRTE-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-14T17:00:00+05:30",
+    "body": "RR909090: ghar band mila, delivery nahi hui. Kal phir aayenge.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "failed",
+    "expected_date": "2026-12-15"
+   },
+   {
+    "id": "d068-3",
+    "sender": "VD-RPDRTE-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-18T17:00:00+05:30",
+    "body": "3 koshish ke baad RR909090 wapas bank ko bheja ja raha hai.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "returning",
+    "expected_date": null
+   },
+   {
+    "id": "d068-4",
+    "sender": "VM-KOSHBK-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-21T11:00:00+05:30",
+    "body": "Aapka card (RR909090) hamare paas lautaya gaya hai. Branch se sampark karein.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "returned",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Kosh Bank",
+    "courier": "RapidRoute",
+    "item": "credit card",
+    "tracking": "RR909090",
+    "order": null,
+    "final_status": "returned",
+    "state_at_now": "closed",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "d070",
+  "title": "'Not delivered? Report here' footer",
+  "tags": [
+   "negative_phrasing",
+   "legal_tail"
+  ],
+  "now": "2026-12-22T09:00:00+05:30",
+  "messages": [
+   {
+    "id": "d070-1",
+    "sender": "AD-ZARIKA-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-20T16:00:00+05:30",
+    "body": "ZR2222 delivered. Nahi mila? 48 ghante me yahan report karein https://zarika.example/help . Iske baad koi claim maanya nahi hoga. Niyam va sharten laagu.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "delivered",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Zarika",
+    "courier": null,
+    "item": null,
+    "tracking": null,
+    "order": "ZR2222",
+    "final_status": "delivered",
+    "state_at_now": "closed",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "d072",
+  "title": "Long legal tail, Hinglish",
+  "tags": [
+   "legal_tail",
+   "cod"
+  ],
+  "now": "2026-12-23T09:00:00+05:30",
+  "messages": [
+   {
+    "id": "d072-1",
+    "sender": "VM-NRDWCK-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-22T12:00:00+05:30",
+    "body": "NW-9009 ship ho gaya (SkyBridge SB1212343), 30 Dec tak. COD Rs 3,450. Shartein: khula ya chheda hua packet swikar na karein; company deri, mausam, hadtaal ya sarkari rok ke liye zimmedar nahi hogi; vivaad Pune nyayalay ke adheen; hum kabhi OTP, PIN ya card number phone pe nahi maangte; unsubscribe ke liye account settings dekhein.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "shipped",
+    "expected_date": "2026-12-30"
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Nordwick",
+    "courier": "SkyBridge",
+    "item": null,
+    "tracking": "SB1212343",
+    "order": "NW-9009",
+    "final_status": "shipped",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "d073",
+  "title": "Delivered text carries an advert",
+  "tags": [
+   "advert_after_delivered"
+  ],
+  "now": "2026-12-22T09:00:00+05:30",
+  "messages": [
+   {
+    "id": "d073-1",
+    "sender": "VM-LUMORA-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-21T15:00:00+05:30",
+    "body": "Delivered: Backpack, LM-45454. PS: Flat 50% off on luggage + free delivery till Sunday! https://lumora.example/bags",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "delivered",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Lumora",
+    "courier": null,
+    "item": "backpack",
+    "tracking": null,
+    "order": "LM-45454",
+    "final_status": "delivered",
+    "state_at_now": "closed",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "d074",
+  "title": "Delivered then advert, Hinglish",
+  "tags": [
+   "advert_after_delivered",
+   "food_grocery"
+  ],
+  "now": "2026-12-22T09:00:00+05:30",
+  "messages": [
+   {
+    "id": "d074-1",
+    "sender": "VM-QKBSKT-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-21T08:30:00+05:30",
+    "body": "QB92222 pahunch gaya ✅ Agle order pe Rs100 off, free delivery ke saath. Code: AGLA100",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "delivered",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "QuikBasket",
+    "courier": null,
+    "item": null,
+    "tracking": null,
+    "order": "QB92222",
+    "final_status": "delivered",
+    "state_at_now": "closed",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "d077",
+  "title": "Duplicate shipped, Hinglish",
+  "tags": [
+   "duplicate_text",
+   "no_id"
+  ],
+  "now": "2026-12-23T09:00:00+05:30",
+  "messages": [
+   {
+    "id": "d077-1",
+    "sender": "TX-NAZARP-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-22T10:00:00+05:30",
+    "body": "Aapke sunglasses raste me hain, 26 Dec tak milenge.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "shipped",
+    "expected_date": "2026-12-26"
+   },
+   {
+    "id": "d077-2",
+    "sender": "TX-NAZARP-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-22T10:03:00+05:30",
+    "body": "Aapke sunglasses raste me hain, 26 Dec tak milenge.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "shipped",
+    "expected_date": "2026-12-26"
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "NazarPlus",
+    "courier": null,
+    "item": "sunglasses",
+    "tracking": null,
+    "order": null,
+    "final_status": "shipped",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "d078",
+  "title": "Duplicate delivered, Hindi",
+  "tags": [
+   "duplicate_text"
+  ],
+  "now": "2026-12-23T09:00:00+05:30",
+  "messages": [
+   {
+    "id": "d078-1",
+    "sender": "AX-GHARSJ-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-21T12:00:00+05:30",
+    "body": "GS3131 आपके पते पर पहुँचा दिया गया।",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "delivered",
+    "expected_date": null
+   },
+   {
+    "id": "d078-2",
+    "sender": "AX-GHARSJ-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-21T12:01:00+05:30",
+    "body": "GS3131 आपके पते पर पहुँचा दिया गया।",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "delivered",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "घरसजा",
+    "courier": null,
+    "item": null,
+    "tracking": null,
+    "order": "GS3131",
+    "final_status": "delivered",
+    "state_at_now": "closed",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "d079",
+  "title": "Same status from shop and courier",
+  "tags": [
+   "same_status_two_senders",
+   "item_name_varies",
+   "shop_courier_shared_id"
+  ],
+  "now": "2026-12-23T09:00:00+05:30",
+  "messages": [
+   {
+    "id": "d079-1",
+    "sender": "VM-MEGHKT-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-23T08:00:00+05:30",
+    "body": "Your Wireless Mouse is out for delivery. MK-171717 / SwiftEx SX74747474IN",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "out_for_delivery",
+    "expected_date": "2026-12-23"
+   },
+   {
+    "id": "d079-2",
+    "sender": "JD-SWFTEX-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-23T08:04:00+05:30",
+    "body": "OFD: SX74747474IN, contents 'MSE WRLS BLK'.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "out_for_delivery",
+    "expected_date": "2026-12-23"
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Meghkart",
+    "courier": "SwiftEx",
+    "item": "wireless mouse",
+    "tracking": "SX74747474IN",
+    "order": "MK-171717",
+    "final_status": "out_for_delivery",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "d081",
+  "title": "Item spelled differently, Hindi/English",
+  "tags": [
+   "item_name_varies",
+   "shop_courier_no_id"
+  ],
+  "now": "2026-12-23T09:00:00+05:30",
+  "messages": [
+   {
+    "id": "d081-1",
+    "sender": "AX-GHARSJ-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-19T10:00:00+05:30",
+    "body": "आपका पानी का फ़िल्टर (GS6565) GaliGo के हाथ रवाना हुआ।",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "shipped",
+    "expected_date": null
+   },
+   {
+    "id": "d081-2",
+    "sender": "TM-GALIGO-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-21T16:00:00+05:30",
+    "body": "Delivered GG8899: WATER PURIFIER, sender GharSaja.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "delivered",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "घरसजा",
+    "courier": "GaliGo",
+    "item": "पानी का फ़िल्टर",
+    "tracking": "GG8899",
+    "order": "GS6565",
+    "final_status": "delivered",
+    "state_at_now": "closed",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "d082",
+  "title": "Two parcels, one courier, different AWBs",
+  "tags": [
+   "two_open_same_shop",
+   "split_order"
+  ],
+  "now": "2026-12-23T09:00:00+05:30",
+  "messages": [
+   {
+    "id": "d082-1",
+    "sender": "BZ-BLUKRT-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-21T10:00:00+05:30",
+    "body": "Phoolwari PW-9990, box BK90001111: left Nashik.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "in_transit",
+    "expected_date": "2026-12-24"
+   },
+   {
+    "id": "d082-2",
+    "sender": "BZ-BLUKRT-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-22T10:00:00+05:30",
+    "body": "Picked up from seller: BK90001112 (Phoolwari, PW-9990).",
+    "category": "delivery",
+    "parcel": "B",
+    "status_after": "shipped",
+    "expected_date": "2026-12-25"
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Phoolwari",
+    "courier": "BlueKart",
+    "item": null,
+    "tracking": "BK90001111",
+    "order": "PW-9990",
+    "final_status": "in_transit",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": [
+     "B"
+    ]
+   },
+   {
+    "key": "B",
+    "shop": "Phoolwari",
+    "courier": "BlueKart",
+    "item": null,
+    "tracking": "BK90001112",
+    "order": "PW-9990",
+    "final_status": "shipped",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": [
+     "A"
+    ]
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "d087",
+  "title": "Rider calls about a real parcel",
+  "tags": [
+   "rider_mobile"
+  ],
+  "now": "2026-12-23T16:00:00+05:30",
+  "messages": [
+   {
+    "id": "d087-1",
+    "sender": "TM-GALIGO-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-22T09:10:00+05:30",
+    "body": "GaliGo: Tikona Books pkt GG2200456 is with our rider today.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "out_for_delivery",
+    "expected_date": "2026-12-22"
+   },
+   {
+    "id": "d087-2",
+    "sender": "+91 90000 00031",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-22T13:05:00+05:30",
+    "body": "This is Imran from GaliGo. I'm at the blue gate, is this your house?",
+    "category": "personal",
+    "parcel": null,
+    "status_after": null,
+    "expected_date": null
+   },
+   {
+    "id": "d087-3",
+    "sender": "+91 90000 00032",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-22T13:20:00+05:30",
+    "body": "Madam parcel watchman ko de diya hai, delivered samjho.",
+    "category": "personal",
+    "parcel": null,
+    "status_after": null,
+    "expected_date": null
+   },
+   {
+    "id": "d087-4",
+    "sender": "TM-GALIGO-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-22T13:31:00+05:30",
+    "body": "GG2200456 marked delivered. Signature: watchman.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "delivered",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Tikona Books",
+    "courier": "GaliGo",
+    "item": null,
+    "tracking": "GG2200456",
+    "order": null,
+    "final_status": "delivered",
+    "state_at_now": "closed",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "d089",
+  "title": "Unknown letter sender beside real courier",
+  "tags": [
+   "scam_unknown_sender"
+  ],
+  "now": "2026-12-23T16:00:00+05:30",
+  "messages": [
+   {
+    "id": "d089-1",
+    "sender": "CP-ZIPHAL-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-21T09:00:00+05:30",
+    "body": "ZipHaul: ZH9090121 is moving, expected 25 December.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "in_transit",
+    "expected_date": "2026-12-25"
+   },
+   {
+    "id": "d089-2",
+    "sender": "BX-ZPHAUL-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-22T09:00:00+05:30",
+    "body": "ZipHaul alert: shipment ZH9090121 seized. Settle penalty of Rs 1,500 via http://ziphau1.example to avoid police action.",
+    "category": "others",
+    "parcel": null,
+    "status_after": null,
+    "expected_date": null
+   },
+   {
+    "id": "d089-3",
+    "sender": "QP-REFNDX-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-22T12:00:00+05:30",
+    "body": "Parcel refund of Rs 4,999 waiting! Enter your UPI PIN at http://claim-back.example to receive.",
+    "category": "others",
+    "parcel": null,
+    "status_after": null,
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": null,
+    "courier": "ZipHaul",
+    "item": null,
+    "tracking": "ZH9090121",
+    "order": null,
+    "final_status": "in_transit",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "d090",
+  "title": "Unknown letter sender prize parcel",
+  "tags": [
+   "scam_unknown_sender",
+   "free_delivery_offer"
+  ],
+  "now": "2026-12-23T16:00:00+05:30",
+  "messages": [
+   {
+    "id": "d090-1",
+    "sender": "VK-WINBOX-P",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-21T10:00:00+05:30",
+    "body": "Congrats!! A FREE phone parcel is booked in your name. Free delivery, just confirm: http://winbox.example",
+    "category": "others",
+    "parcel": null,
+    "status_after": null,
+    "expected_date": null
+   },
+   {
+    "id": "d090-2",
+    "sender": "AD-LUCKYD-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-22T10:00:00+05:30",
+    "body": "Your gift pkg is OFD but Rs.99 handling is unpaid. Pay now or it is destroyed: http://lucky-d.example",
+    "category": "others",
+    "parcel": null,
+    "status_after": null,
+    "expected_date": null
+   },
+   {
+    "id": "d090-3",
+    "sender": "VM-ZARIKA-P",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-22T18:00:00+05:30",
+    "body": "Members get zero delivery charges all December. Your wishlist is waiting.",
+    "category": "promotional",
+    "parcel": null,
+    "status_after": null,
+    "expected_date": null
+   }
+  ],
+  "parcels": [],
+  "maybe_same": []
+ },
+ {
+  "id": "d092",
+  "title": "Three senders on one English parcel",
+  "tags": [
+   "three_senders",
+   "shop_courier_shared_id",
+   "cod"
+  ],
+  "now": "2026-12-23T16:00:00+05:30",
+  "messages": [
+   {
+    "id": "d092-1",
+    "sender": "VM-BKWALA-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-17T10:00:00+05:30",
+    "body": "BG-6001 (Cake Stand) sent via SkyBridge SB3030303. COD Rs.950.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "shipped",
+    "expected_date": "2026-12-21"
+   },
+   {
+    "id": "d092-2",
+    "sender": "VM-SKYBRG-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-19T10:00:00+05:30",
+    "body": "SB3030303 connected to Coimbatore.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "in_transit",
+    "expected_date": null
+   },
+   {
+    "id": "d092-3",
+    "sender": "TD-PSWALA-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-21T09:00:00+05:30",
+    "body": "PaasWala Logistics: we are bringing SB3030303 today. Cash due Rs 950.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "out_for_delivery",
+    "expected_date": "2026-12-21"
+   },
+   {
+    "id": "d092-4",
+    "sender": "TD-PSWALA-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-21T12:10:00+05:30",
+    "body": "SB3030303 delivered, Rs 950 collected.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "delivered",
+    "expected_date": null
+   },
+   {
+    "id": "d092-5",
+    "sender": "VM-BKWALA-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-21T12:25:00+05:30",
+    "body": "Your cake stand has arrived. Bake something!",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "delivered",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Bakewala Gifts",
+    "courier": "SkyBridge",
+    "item": "cake stand",
+    "tracking": "SB3030303",
+    "order": "BG-6001",
+    "final_status": "delivered",
+    "state_at_now": "closed",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "d101",
+  "title": "Two open plant orders, tracking in links",
+  "tags": [
+   "two_open_same_shop",
+   "tracking_in_link"
+  ],
+  "now": "2026-12-23T16:00:00+05:30",
+  "messages": [
+   {
+    "id": "d101-1",
+    "sender": "VM-PHLWRI-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-21T10:00:00+05:30",
+    "body": "Fern is travelling! PW-4001 https://bluekart.example/go/BK24242424",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "shipped",
+    "expected_date": "2026-12-23"
+   },
+   {
+    "id": "d101-2",
+    "sender": "VM-PHLWRI-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-22T10:00:00+05:30",
+    "body": "Bonsai (PW-4090) left the nursery, reaching by 28/12: https://swiftex.example/go/SX42424242IN",
+    "category": "delivery",
+    "parcel": "B",
+    "status_after": "shipped",
+    "expected_date": "2026-12-28"
+   },
+   {
+    "id": "d101-3",
+    "sender": "BZ-BLUKRT-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-23T09:00:00+05:30",
+    "body": "Today: https://bluekart.example/go/BK24242424",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "out_for_delivery",
+    "expected_date": "2026-12-23"
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Phoolwari",
+    "courier": "BlueKart",
+    "item": "fern",
+    "tracking": "BK24242424",
+    "order": "PW-4001",
+    "final_status": "out_for_delivery",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": []
+   },
+   {
+    "key": "B",
+    "shop": "Phoolwari",
+    "courier": "SwiftEx",
+    "item": "bonsai",
+    "tracking": "SX42424242IN",
+    "order": "PW-4090",
+    "final_status": "shipped",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ }
+]
