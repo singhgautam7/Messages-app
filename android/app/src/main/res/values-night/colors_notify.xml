@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="n_on_surface">#F0F2F5</color>
+    <color name="n_variant">#A0A5AC</color>
+    <color name="n_outline">#383D46</color>
+    <color name="n_primary">#76ABFF</color>
+    <color name="n_on_primary">#07090D</color>
+    <color name="n_otp">#332C53</color>
+    <color name="n_on_otp">#DDD7FF</color>
+    <color name="n_out">#502321</color>
+    <color name="n_on_out">#FFCDC8</color>
+    <color name="n_in">#1E3B1F</color>
+    <color name="n_on_in">#C7E9C7</color>
+    <color name="n_delivery">#71C9C8</color>
+    <color name="n_delivery_box">#113A3A</color>
+    <color name="n_on_delivery_box">#BCE8E7</color>
+    <color name="n_note">#442E11</color>
+    <color name="n_on_note">#F6D9B8</color>
+    <color name="n_scam">#FF8E99</color>
+    <color name="n_scam_box">#532026</color>
+    <color name="n_on_scam_box">#FFCACE</color>
+    <color name="n_surface">#14171D</color>
+    <color name="n_alert">#152848</color>
+    <color name="n_on_alert">#C6E0FF</color>
+</resources>

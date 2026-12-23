@@ -13,15 +13,16 @@ import '../../core/format/format.dart';
 import '../../core/settings/settings_store.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/app_icon_button.dart';
+import '../library/actions.dart';
 import '../../shared/widgets/msg_app_bar.dart';
-import '../../shared/widgets/msg_bottom_sheet.dart';
 import '../../shared/widgets/msg_extended_fab.dart';
-import '../../shared/widgets/settings_section.dart';
 import '../../shared/widgets/timed_snackbar.dart';
 import 'chat_tile.dart';
 import 'chip_bar.dart';
+import 'first_card.dart';
 import 'home_providers.dart';
 import 'home_states.dart';
+import 'profile_sheet.dart';
 import 'selection.dart';
 import 'swipe_row.dart';
 
@@ -73,6 +74,21 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   Future<void> _act(RowAction action, List<ChatRow> rows) async {
     if (rows.isEmpty) return;
+    if (action == RowAction.delete) {
+      await deleteChats(context, ref, rows, ref.read(homeProvider).chip, hide: _home.removing);
+      return;
+    }
+    if (action == RowAction.move) {
+      final moved = await moveTo(
+        context,
+        ref,
+        chatIds: [for (final r in rows) r.chatId],
+        mobile: rows.any((r) => r.kind == SenderKind.number && !r.isContact),
+        current: ref.read(homeProvider).chip,
+      );
+      if (moved) _home.clearSelection();
+      return;
+    }
     final done = await _home.apply(action, rows);
     if (!mounted) return;
     if (done.errorId != null) {
@@ -80,6 +96,13 @@ class _HomePageState extends ConsumerState<HomePage> {
       return;
     }
     showMsgSnackBar(context, done.message, actionLabel: 'Undo', onAction: done.undo);
+  }
+
+  Future<void> _block() async {
+    final rows = _home.selectedRows;
+    if (rows.isEmpty) return;
+    final who = rows.length == 1 ? rows.single.title : '${rows.length} chats';
+    if (await blockChats(context, ref, [for (final r in rows) r.chatId], who)) _home.clearSelection();
   }
 
   /// The selection header is the short one, so the list keeps its place under it.
@@ -94,21 +117,6 @@ class _HomePageState extends ConsumerState<HomePage> {
     }
   }
 
-  void _profile() => showMsgSheet<void>(
-    context,
-    builder: (sheet) => MsgBottomSheet(
-      title: 'Messages',
-      child: SettingsTile(
-        icon: Icons.settings_rounded,
-        label: 'Settings',
-        onTap: () {
-          Navigator.of(sheet).pop();
-          context.push(Routes.settings);
-        },
-      ),
-    ),
-  );
-
   @override
   Widget build(BuildContext context) {
     ref.listen(homeProvider.select((s) => s.selected.isNotEmpty), (_, selecting) => _keepPlace(selecting));
@@ -122,6 +130,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     final chips = visibleChips((ref.watch(settingProvider('home.chips')) as List).cast<String>(), counts, chip);
     final badges = ref.watch(settingProvider('home.chipBadges')) == true;
     final tall = ref.watch(settingProvider('ui.header')) == 'tall';
+    final firstCard = ref.watch(firstCardProvider);
     final side = switch (ref.watch(settingProvider('ui.fabSide'))) {
       'left' => MsgFabPosition.left,
       'centre' => MsgFabPosition.center,
@@ -177,6 +186,7 @@ class _HomePageState extends ConsumerState<HomePage> {
             onClose: _home.clearSelection,
             onSelectAll: _home.selectAll,
             onAction: (a) => _act(a, _home.selectedRows),
+            onBlock: _block,
           )
         : MsgAppBar(
             title: 'Messages',
@@ -184,11 +194,11 @@ class _HomePageState extends ConsumerState<HomePage> {
             onTitleLongPress: () => context.push(Routes.timings),
             actions: [
               AppIconButton(
-                icon: Icons.person_rounded,
-                semanticLabel: 'Profile and settings',
-                kind: AppIconButtonKind.tonal,
-                onPressed: _profile,
+                icon: Icons.search_rounded,
+                semanticLabel: 'Search',
+                onPressed: () => context.push(Routes.search),
               ),
+              ProfileButton(onPressed: () => showProfileSheet(context, ref)),
             ],
           );
 
@@ -248,7 +258,11 @@ class _HomePageState extends ConsumerState<HomePage> {
                     onSelected: _home.select,
                   ),
                 ),
-                if (line != null) SliverToBoxAdapter(child: line),
+                // The card takes the count line's place until it is closed (board HomeFirstCard).
+                if (!busy && !selecting && rows.isNotEmpty && firstCard)
+                  const SliverToBoxAdapter(child: FirstCard())
+                else if (line != null)
+                  SliverToBoxAdapter(child: line),
                 ...?extra?.above?.call(context, ref),
                 ...extra?.instead?.call(context, ref) ?? [content],
                 const SliverToBoxAdapter(child: SizedBox(height: MsgExtendedFab.clearance)),
@@ -303,7 +317,6 @@ class _HomeRow extends ConsumerWidget {
     );
   }
 
-  /// Delete and Move to are not in the channel yet, so a swipe set to them does nothing.
   SwipeSide? _side(BuildContext context, Object? setting, ChatRow row) {
     final action = RowAction.values.asNameMap()[setting];
     if (action == null) return null;
@@ -315,6 +328,13 @@ class _HomeRow extends ConsumerWidget {
         back ? 'Mark unread' : 'Mark read',
         cs.primaryContainer,
         cs.onPrimaryContainer,
+      ),
+      RowAction.delete => (Icons.delete_rounded, 'Delete', cs.errorContainer, cs.onErrorContainer),
+      RowAction.move => (
+        Icons.drive_file_move_rounded,
+        'Move to',
+        cs.tertiaryContainer,
+        cs.onTertiaryContainer,
       ),
       RowAction.archive => (
         Icons.archive_rounded,

@@ -16,8 +16,14 @@
     <string name="notify_scam">Looks like a scam</string>
     <string name="notify_code">Code %1$s</string>
     <string name="notify_promo">Promotional</string>
-    <!-- "3 from Shop" -->
-    <string name="notify_promo_count">%1$d from %2$s</string>
+    <!-- "Shop, 2" -->
+    <string name="notify_promo_count">%1$s, %2$d</string>
+    <plurals name="notify_offers">
+        <item quantity="one">%1$d offer from %2$s</item>
+        <item quantity="other">%1$d offers from %2$s</item>
+    </plurals>
+    <!-- "4 offers from Shop and 2 more" -->
+    <string name="notify_offers_more">%1$s and %2$d more</string>
     <string name="notify_copy_code">Copy code</string>
     <string name="notify_reply">Reply</string>
     <string name="notify_mark_read">Mark as read</string>
@@ -37,4 +43,48 @@
     <string name="mms_e45">This picture message has expired. Ask them to send it again.</string>
     <string name="mms_e46">This message couldn\'t be opened.</string>
     <string name="mms_e47">Free up space to download.</string>
+    <string name="notify_delete">Delete</string>
+    <string name="notify_block">Block</string>
+    <string name="notify_details">Details</string>
+    <string name="notify_copy_tracking">Copy tracking ID</string>
+    <string name="notify_delivered">Mark as delivered</string>
+    <string name="notify_your_note">Your note</string>
+    <string name="notify_test_app">Messages, test</string>
+    <string name="notify_from">From %1$s</string>
+    <string name="notify_to_pay">To pay %1$s at %2$s</string>
+    <string name="notify_at">at %1$s</string>
+    <string name="notify_to">to %1$s</string>
+    <string name="notify_from_party">from %1$s</string>
+    <string name="notify_out_to">Out, to %1$s</string>
+    <string name="notify_in_from">In, from %1$s</string>
+    <string name="notify_out">Out</string>
+    <string name="notify_in">In</string>
+    <string name="notify_account">account %1$s</string>
+    <string name="notify_otp_title">%1$s for %2$s at %3$s</string>
+    <string name="notify_delivery_code">Delivery code</string>
+    <string name="notify_cash">Cash to pay</string>
+    <string name="notify_tracking">Tracking ID</string>
+    <string name="notify_scam_from">From %1$s</string>
+    <string name="notify_new_code">New code from %1$s</string>
+    <string name="notify_new_delivery">Delivery update from %1$s</string>
+    <string name="notify_new_bank">New bank message</string>
+    <string name="notify_unlock">Unlock to see it</string>
+    <string name="notify_arrived_title">Did this arrive?</string>
+    <string name="notify_arrived_yes">Yes, delivered</string>
+    <string name="notify_arrived_not_yet">Not yet</string>
+    <string name="notify_close">Close</string>
+    <string name="notify_retry">Retry</string>
+    <string name="notify_open">Open</string>
+    <string name="notify_send_now">Send now</string>
+    <string name="notify_reschedule">Reschedule</string>
+    <string name="notify_late">A scheduled message wasn\'t sent on time.</string>
+    <string name="notify_to_line">To %1$s: %2$s</string>
+    <string name="notify_view">View</string>
+    <string name="notify_dismiss">Dismiss</string>
+    <string name="channel_full_screen">Full screen alerts</string>
+    <string name="channel_rule">Rule: %1$s</string>
+    <string name="alert_new_message">New message</string>
+    <string name="alert_sim">%1$s, SIM %2$d</string>
+    <string name="alert_count">%1$d new messages</string>
+    <string name="notify_test">test</string>
 </resources>

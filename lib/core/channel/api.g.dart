@@ -661,6 +661,773 @@ class ChipCount {
   String toString() => 'ChipCount';
 }
 
+/// One sender, for the lists that name senders.
+class SenderEntry {
+  SenderEntry({
+    required this.chatId,
+    required this.senderKey,
+    required this.title,
+    required this.kind,
+    required this.colorSeed,
+    this.photoUri,
+    required this.isContact,
+    required this.address,
+    this.chip,
+    required this.count,
+  });
+
+  /// 0 when there is no chat yet.
+  int chatId;
+
+  String senderKey;
+
+  String title;
+
+  SenderKind kind;
+
+  int colorSeed;
+
+  String? photoUri;
+
+  bool isContact;
+
+  String address;
+
+  /// The chip of a sender rule.
+  Chip? chip;
+
+  /// Messages, for the top senders.
+  int count;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      chatId,
+      senderKey,
+      title,
+      kind,
+      colorSeed,
+      photoUri,
+      isContact,
+      address,
+      chip,
+      count,
+    ];
+  }
+
+  Object encode() {
+    return _toList();  }
+
+  static SenderEntry decode(Object result) {
+    result as List<Object?>;
+    return SenderEntry(
+      chatId: result[0]! as int,
+      senderKey: result[1]! as String,
+      title: result[2]! as String,
+      kind: result[3]! as SenderKind,
+      colorSeed: result[4]! as int,
+      photoUri: result[5] as String?,
+      isContact: result[6]! as bool,
+      address: result[7]! as String,
+      chip: result[8] as Chip?,
+      count: result[9]! as int,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! SenderEntry || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(chatId, other.chatId) && _deepEquals(senderKey, other.senderKey) && _deepEquals(title, other.title) && _deepEquals(kind, other.kind) && _deepEquals(colorSeed, other.colorSeed) && _deepEquals(photoUri, other.photoUri) && _deepEquals(isContact, other.isContact) && _deepEquals(address, other.address) && _deepEquals(chip, other.chip) && _deepEquals(count, other.count);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() => 'SenderEntry';
+}
+
+/// A message found outside its chat.
+class Found {
+  Found({
+    required this.message,
+    required this.from,
+  });
+
+  MessageRow message;
+
+  SenderEntry from;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      message,
+      from,
+    ];
+  }
+
+  Object encode() {
+    return _toList();  }
+
+  static Found decode(Object result) {
+    result as List<Object?>;
+    return Found(
+      message: result[0]! as MessageRow,
+      from: result[1]! as SenderEntry,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! Found || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(message, other.message) && _deepEquals(from, other.from);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() => 'Found';
+}
+
+class FoundPage {
+  FoundPage({
+    required this.rows,
+    this.cursor,
+    this.total,
+  });
+
+  List<Found> rows;
+
+  String? cursor;
+
+  /// Matches in all, with the first page of a search.
+  int? total;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      rows,
+      cursor,
+      total,
+    ];
+  }
+
+  Object encode() {
+    return _toList();  }
+
+  static FoundPage decode(Object result) {
+    result as List<Object?>;
+    return FoundPage(
+      rows: (result[0]! as List<Object?>).cast<Found>(),
+      cursor: result[1] as String?,
+      total: result[2] as int?,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! FoundPage || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(rows, other.rows) && _deepEquals(cursor, other.cursor) && _deepEquals(total, other.total);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() => 'FoundPage';
+}
+
+class BinRow {
+  BinRow({
+    required this.binId,
+    required this.title,
+    required this.kind,
+    required this.colorSeed,
+    this.photoUri,
+    required this.isContact,
+    required this.text,
+    required this.otp,
+    required this.timeMs,
+    this.daysLeft,
+  });
+
+  int binId;
+
+  String title;
+
+  SenderKind kind;
+
+  int colorSeed;
+
+  String? photoUri;
+
+  bool isContact;
+
+  String text;
+
+  bool otp;
+
+  int timeMs;
+
+  /// Null while the bin is off.
+  int? daysLeft;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      binId,
+      title,
+      kind,
+      colorSeed,
+      photoUri,
+      isContact,
+      text,
+      otp,
+      timeMs,
+      daysLeft,
+    ];
+  }
+
+  Object encode() {
+    return _toList();  }
+
+  static BinRow decode(Object result) {
+    result as List<Object?>;
+    return BinRow(
+      binId: result[0]! as int,
+      title: result[1]! as String,
+      kind: result[2]! as SenderKind,
+      colorSeed: result[3]! as int,
+      photoUri: result[4] as String?,
+      isContact: result[5]! as bool,
+      text: result[6]! as String,
+      otp: result[7]! as bool,
+      timeMs: result[8]! as int,
+      daysLeft: result[9] as int?,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! BinRow || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(binId, other.binId) && _deepEquals(title, other.title) && _deepEquals(kind, other.kind) && _deepEquals(colorSeed, other.colorSeed) && _deepEquals(photoUri, other.photoUri) && _deepEquals(isContact, other.isContact) && _deepEquals(text, other.text) && _deepEquals(otp, other.otp) && _deepEquals(timeMs, other.timeMs) && _deepEquals(daysLeft, other.daysLeft);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() => 'BinRow';
+}
+
+class BinPage {
+  BinPage({
+    required this.rows,
+    this.cursor,
+    required this.total,
+  });
+
+  List<BinRow> rows;
+
+  String? cursor;
+
+  int total;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      rows,
+      cursor,
+      total,
+    ];
+  }
+
+  Object encode() {
+    return _toList();  }
+
+  static BinPage decode(Object result) {
+    result as List<Object?>;
+    return BinPage(
+      rows: (result[0]! as List<Object?>).cast<BinRow>(),
+      cursor: result[1] as String?,
+      total: result[2]! as int,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! BinPage || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(rows, other.rows) && _deepEquals(cursor, other.cursor) && _deepEquals(total, other.total);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() => 'BinPage';
+}
+
+class LibraryCounts {
+  LibraryCounts({
+    required this.scheduled,
+    required this.starred,
+    required this.archived,
+    required this.blocked,
+    required this.bin,
+  });
+
+  int scheduled;
+
+  int starred;
+
+  int archived;
+
+  int blocked;
+
+  int bin;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      scheduled,
+      starred,
+      archived,
+      blocked,
+      bin,
+    ];
+  }
+
+  Object encode() {
+    return _toList();  }
+
+  static LibraryCounts decode(Object result) {
+    result as List<Object?>;
+    return LibraryCounts(
+      scheduled: result[0]! as int,
+      starred: result[1]! as int,
+      archived: result[2]! as int,
+      blocked: result[3]! as int,
+      bin: result[4]! as int,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! LibraryCounts || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(scheduled, other.scheduled) && _deepEquals(starred, other.starred) && _deepEquals(archived, other.archived) && _deepEquals(blocked, other.blocked) && _deepEquals(bin, other.bin);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() => 'LibraryCounts';
+}
+
+class SearchQuery {
+  SearchQuery({
+    required this.text,
+    this.chatId,
+    this.fromMs,
+    this.toMs,
+    this.amountFrom,
+    this.amountTo,
+    this.simSlot,
+    this.chip,
+    this.incoming,
+    required this.unread,
+    required this.starred,
+    required this.hasLink,
+    required this.hasAttachment,
+  });
+
+  String text;
+
+  int? chatId;
+
+  int? fromMs;
+
+  /// Before this.
+  int? toMs;
+
+  double? amountFrom;
+
+  double? amountTo;
+
+  int? simSlot;
+
+  Chip? chip;
+
+  bool? incoming;
+
+  bool unread;
+
+  bool starred;
+
+  bool hasLink;
+
+  bool hasAttachment;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      text,
+      chatId,
+      fromMs,
+      toMs,
+      amountFrom,
+      amountTo,
+      simSlot,
+      chip,
+      incoming,
+      unread,
+      starred,
+      hasLink,
+      hasAttachment,
+    ];
+  }
+
+  Object encode() {
+    return _toList();  }
+
+  static SearchQuery decode(Object result) {
+    result as List<Object?>;
+    return SearchQuery(
+      text: result[0]! as String,
+      chatId: result[1] as int?,
+      fromMs: result[2] as int?,
+      toMs: result[3] as int?,
+      amountFrom: result[4] as double?,
+      amountTo: result[5] as double?,
+      simSlot: result[6] as int?,
+      chip: result[7] as Chip?,
+      incoming: result[8] as bool?,
+      unread: result[9]! as bool,
+      starred: result[10]! as bool,
+      hasLink: result[11]! as bool,
+      hasAttachment: result[12]! as bool,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! SearchQuery || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(text, other.text) && _deepEquals(chatId, other.chatId) && _deepEquals(fromMs, other.fromMs) && _deepEquals(toMs, other.toMs) && _deepEquals(amountFrom, other.amountFrom) && _deepEquals(amountTo, other.amountTo) && _deepEquals(simSlot, other.simSlot) && _deepEquals(chip, other.chip) && _deepEquals(incoming, other.incoming) && _deepEquals(unread, other.unread) && _deepEquals(starred, other.starred) && _deepEquals(hasLink, other.hasLink) && _deepEquals(hasAttachment, other.hasAttachment);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() => 'SearchQuery';
+}
+
+/// `number`, `link`, `pressure` or `secret`, with the words that did it.
+class ScamReason {
+  ScamReason({
+    required this.id,
+    this.quote,
+  });
+
+  String id;
+
+  String? quote;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      id,
+      quote,
+    ];
+  }
+
+  Object encode() {
+    return _toList();  }
+
+  static ScamReason decode(Object result) {
+    result as List<Object?>;
+    return ScamReason(
+      id: result[0]! as String,
+      quote: result[1] as String?,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! ScamReason || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(id, other.id) && _deepEquals(quote, other.quote);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() => 'ScamReason';
+}
+
+class ContactHit {
+  ContactHit({
+    required this.name,
+    required this.number,
+    this.photoUri,
+  });
+
+  String name;
+
+  String number;
+
+  String? photoUri;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      name,
+      number,
+      photoUri,
+    ];
+  }
+
+  Object encode() {
+    return _toList();  }
+
+  static ContactHit decode(Object result) {
+    result as List<Object?>;
+    return ContactHit(
+      name: result[0]! as String,
+      number: result[1]! as String,
+      photoUri: result[2] as String?,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! ContactHit || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(name, other.name) && _deepEquals(number, other.number) && _deepEquals(photoUri, other.photoUri);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() => 'ContactHit';
+}
+
+/// One bar of "Messages each day": the start of its day, week or month.
+class DayCount {
+  DayCount({
+    required this.startMs,
+    required this.count,
+  });
+
+  int startMs;
+
+  int count;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      startMs,
+      count,
+    ];
+  }
+
+  Object encode() {
+    return _toList();  }
+
+  static DayCount decode(Object result) {
+    result as List<Object?>;
+    return DayCount(
+      startMs: result[0]! as int,
+      count: result[1]! as int,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! DayCount || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(startMs, other.startMs) && _deepEquals(count, other.count);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() => 'DayCount';
+}
+
+class ChipTotal {
+  ChipTotal({
+    required this.chip,
+    required this.count,
+  });
+
+  Chip chip;
+
+  int count;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      chip,
+      count,
+    ];
+  }
+
+  Object encode() {
+    return _toList();  }
+
+  static ChipTotal decode(Object result) {
+    result as List<Object?>;
+    return ChipTotal(
+      chip: result[0]! as Chip,
+      count: result[1]! as int,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! ChipTotal || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(chip, other.chip) && _deepEquals(count, other.count);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() => 'ChipTotal';
+}
+
+class Analytics {
+  Analytics({
+    required this.days,
+    required this.chips,
+    required this.codes,
+    required this.parcels,
+    required this.top,
+  });
+
+  List<DayCount> days;
+
+  List<ChipTotal> chips;
+
+  int codes;
+
+  /// Delivery messages.
+  int parcels;
+
+  List<SenderEntry> top;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      days,
+      chips,
+      codes,
+      parcels,
+      top,
+    ];
+  }
+
+  Object encode() {
+    return _toList();  }
+
+  static Analytics decode(Object result) {
+    result as List<Object?>;
+    return Analytics(
+      days: (result[0]! as List<Object?>).cast<DayCount>(),
+      chips: (result[1]! as List<Object?>).cast<ChipTotal>(),
+      codes: result[2]! as int,
+      parcels: result[3]! as int,
+      top: (result[4]! as List<Object?>).cast<SenderEntry>(),
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! Analytics || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(days, other.days) && _deepEquals(chips, other.chips) && _deepEquals(codes, other.codes) && _deepEquals(parcels, other.parcels) && _deepEquals(top, other.top);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() => 'Analytics';
+}
+
 class Attachment {
   Attachment({
     required this.partId,
@@ -1758,53 +2525,89 @@ class _PigeonCodec extends StandardMessageCodec {
     }    else if (value is ChipCount) {
       buffer.putUint8(138);
       writeValue(buffer, value.encode());
-    }    else if (value is Attachment) {
+    }    else if (value is SenderEntry) {
       buffer.putUint8(139);
       writeValue(buffer, value.encode());
-    }    else if (value is MessageRow) {
+    }    else if (value is Found) {
       buffer.putUint8(140);
       writeValue(buffer, value.encode());
-    }    else if (value is ThreadPage) {
+    }    else if (value is FoundPage) {
       buffer.putUint8(141);
       writeValue(buffer, value.encode());
-    }    else if (value is ChatInfo) {
+    }    else if (value is BinRow) {
       buffer.putUint8(142);
       writeValue(buffer, value.encode());
-    }    else if (value is Sim) {
+    }    else if (value is BinPage) {
       buffer.putUint8(143);
       writeValue(buffer, value.encode());
-    }    else if (value is SimChoice) {
+    }    else if (value is LibraryCounts) {
       buffer.putUint8(144);
       writeValue(buffer, value.encode());
-    }    else if (value is PartCount) {
+    }    else if (value is SearchQuery) {
       buffer.putUint8(145);
       writeValue(buffer, value.encode());
-    }    else if (value is Status) {
+    }    else if (value is ScamReason) {
       buffer.putUint8(146);
       writeValue(buffer, value.encode());
-    }    else if (value is Launch) {
+    }    else if (value is ContactHit) {
       buffer.putUint8(147);
       writeValue(buffer, value.encode());
-    }    else if (value is Timing) {
+    }    else if (value is DayCount) {
       buffer.putUint8(148);
       writeValue(buffer, value.encode());
-    }    else if (value is ChatsEvent) {
+    }    else if (value is ChipTotal) {
       buffer.putUint8(149);
       writeValue(buffer, value.encode());
-    }    else if (value is ThreadEvent) {
+    }    else if (value is Analytics) {
       buffer.putUint8(150);
       writeValue(buffer, value.encode());
-    }    else if (value is ImportEvent) {
+    }    else if (value is Attachment) {
       buffer.putUint8(151);
       writeValue(buffer, value.encode());
-    }    else if (value is StatusEvent) {
+    }    else if (value is MessageRow) {
       buffer.putUint8(152);
       writeValue(buffer, value.encode());
-    }    else if (value is DataEvent) {
+    }    else if (value is ThreadPage) {
       buffer.putUint8(153);
       writeValue(buffer, value.encode());
-    }    else if (value is LaunchEvent) {
+    }    else if (value is ChatInfo) {
       buffer.putUint8(154);
+      writeValue(buffer, value.encode());
+    }    else if (value is Sim) {
+      buffer.putUint8(155);
+      writeValue(buffer, value.encode());
+    }    else if (value is SimChoice) {
+      buffer.putUint8(156);
+      writeValue(buffer, value.encode());
+    }    else if (value is PartCount) {
+      buffer.putUint8(157);
+      writeValue(buffer, value.encode());
+    }    else if (value is Status) {
+      buffer.putUint8(158);
+      writeValue(buffer, value.encode());
+    }    else if (value is Launch) {
+      buffer.putUint8(159);
+      writeValue(buffer, value.encode());
+    }    else if (value is Timing) {
+      buffer.putUint8(160);
+      writeValue(buffer, value.encode());
+    }    else if (value is ChatsEvent) {
+      buffer.putUint8(161);
+      writeValue(buffer, value.encode());
+    }    else if (value is ThreadEvent) {
+      buffer.putUint8(162);
+      writeValue(buffer, value.encode());
+    }    else if (value is ImportEvent) {
+      buffer.putUint8(163);
+      writeValue(buffer, value.encode());
+    }    else if (value is StatusEvent) {
+      buffer.putUint8(164);
+      writeValue(buffer, value.encode());
+    }    else if (value is DataEvent) {
+      buffer.putUint8(165);
+      writeValue(buffer, value.encode());
+    }    else if (value is LaunchEvent) {
+      buffer.putUint8(166);
       writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
@@ -1841,36 +2644,60 @@ class _PigeonCodec extends StandardMessageCodec {
       case 138:
         return ChipCount.decode(readValue(buffer)!);
       case 139:
-        return Attachment.decode(readValue(buffer)!);
+        return SenderEntry.decode(readValue(buffer)!);
       case 140:
-        return MessageRow.decode(readValue(buffer)!);
+        return Found.decode(readValue(buffer)!);
       case 141:
-        return ThreadPage.decode(readValue(buffer)!);
+        return FoundPage.decode(readValue(buffer)!);
       case 142:
-        return ChatInfo.decode(readValue(buffer)!);
+        return BinRow.decode(readValue(buffer)!);
       case 143:
-        return Sim.decode(readValue(buffer)!);
+        return BinPage.decode(readValue(buffer)!);
       case 144:
-        return SimChoice.decode(readValue(buffer)!);
+        return LibraryCounts.decode(readValue(buffer)!);
       case 145:
-        return PartCount.decode(readValue(buffer)!);
+        return SearchQuery.decode(readValue(buffer)!);
       case 146:
-        return Status.decode(readValue(buffer)!);
+        return ScamReason.decode(readValue(buffer)!);
       case 147:
-        return Launch.decode(readValue(buffer)!);
+        return ContactHit.decode(readValue(buffer)!);
       case 148:
-        return Timing.decode(readValue(buffer)!);
+        return DayCount.decode(readValue(buffer)!);
       case 149:
-        return ChatsEvent.decode(readValue(buffer)!);
+        return ChipTotal.decode(readValue(buffer)!);
       case 150:
-        return ThreadEvent.decode(readValue(buffer)!);
+        return Analytics.decode(readValue(buffer)!);
       case 151:
-        return ImportEvent.decode(readValue(buffer)!);
+        return Attachment.decode(readValue(buffer)!);
       case 152:
-        return StatusEvent.decode(readValue(buffer)!);
+        return MessageRow.decode(readValue(buffer)!);
       case 153:
-        return DataEvent.decode(readValue(buffer)!);
+        return ThreadPage.decode(readValue(buffer)!);
       case 154:
+        return ChatInfo.decode(readValue(buffer)!);
+      case 155:
+        return Sim.decode(readValue(buffer)!);
+      case 156:
+        return SimChoice.decode(readValue(buffer)!);
+      case 157:
+        return PartCount.decode(readValue(buffer)!);
+      case 158:
+        return Status.decode(readValue(buffer)!);
+      case 159:
+        return Launch.decode(readValue(buffer)!);
+      case 160:
+        return Timing.decode(readValue(buffer)!);
+      case 161:
+        return ChatsEvent.decode(readValue(buffer)!);
+      case 162:
+        return ThreadEvent.decode(readValue(buffer)!);
+      case 163:
+        return ImportEvent.decode(readValue(buffer)!);
+      case 164:
+        return StatusEvent.decode(readValue(buffer)!);
+      case 165:
+        return DataEvent.decode(readValue(buffer)!);
+      case 166:
         return LaunchEvent.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
@@ -2004,6 +2831,463 @@ class ChatsApi {
     )
     ;
     return pigeonVar_replyValue! as Result;
+  }
+
+  /// Messages of these chats that are not under [chip], to ask before deleting.
+  Future<int> otherMessages(List<int> chatIds, Chip chip) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.messages.ChatsApi.otherMessages$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[chatIds, chip]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as int;
+  }
+
+  /// The messages of [chip] in these chats, `all` means the whole chats. `id` undoes it, null when the bin is off.
+  Future<Result> deleteChats(List<int> chatIds, Chip chip) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.messages.ChatsApi.deleteChats$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[chatIds, chip]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as Result;
+  }
+
+  Future<Result> undoDelete(int batch) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.messages.ChatsApi.undoDelete$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[batch]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as Result;
+  }
+
+  Future<BinPage> binPage(String? cursor, int limit) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.messages.ChatsApi.binPage$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[cursor, limit]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as BinPage;
+  }
+
+  Future<Result> restore(List<int> binIds) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.messages.ChatsApi.restore$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[binIds]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as Result;
+  }
+
+  Future<Result> binDelete(List<int> binIds) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.messages.ChatsApi.binDelete$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[binIds]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as Result;
+  }
+
+  Future<Result> emptyBin() async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.messages.ChatsApi.emptyBin$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as Result;
+  }
+
+  /// Every unread message of [chip]. `id` undoes it, `args` is the number of chats.
+  Future<Result> markAllRead(Chip chip) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.messages.ChatsApi.markAllRead$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[chip]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as Result;
+  }
+
+  Future<Result> undoMarkRead(int token) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.messages.ChatsApi.undoMarkRead$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[token]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as Result;
+  }
+
+  Future<Result> setBlocked(List<int> chatIds, bool blocked) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.messages.ChatsApi.setBlocked$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[chatIds, blocked]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as Result;
+  }
+
+  Future<Result> blockAddress(String address) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.messages.ChatsApi.blockAddress$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[address]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as Result;
+  }
+
+  Future<List<SenderEntry>> blockedSenders() async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.messages.ChatsApi.blockedSenders$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return (pigeonVar_replyValue! as List<Object?>).cast<SenderEntry>();
+  }
+
+  Future<Result> setNotScam(int chatId) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.messages.ChatsApi.setNotScam$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[chatId]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as Result;
+  }
+
+  /// A sender rule for each chat. `id` undoes it.
+  Future<Result> moveChats(List<int> chatIds, Chip to) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.messages.ChatsApi.moveChats$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[chatIds, to]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as Result;
+  }
+
+  Future<Result> undoMove(int token) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.messages.ChatsApi.undoMove$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[token]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as Result;
+  }
+
+  Future<List<SenderEntry>> senderRules() async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.messages.ChatsApi.senderRules$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return (pigeonVar_replyValue! as List<Object?>).cast<SenderEntry>();
+  }
+
+  Future<Result> removeSenderRule(String senderKey) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.messages.ChatsApi.removeSenderRule$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[senderKey]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as Result;
+  }
+
+  /// Runs on after this returns.
+  Future<Result> sortAgain() async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.messages.ChatsApi.sortAgain$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as Result;
+  }
+
+  /// Archived chats, or those of blocked senders.
+  Future<ChatPage> listed(bool blocked, String? cursor, int limit) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.messages.ChatsApi.listed$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[blocked, cursor, limit]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as ChatPage;
+  }
+
+  Future<LibraryCounts> libraryCounts() async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.messages.ChatsApi.libraryCounts$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as LibraryCounts;
+  }
+
+  /// `bucket` is `day`, `week` or `month`.
+  Future<Analytics> analytics(int fromMs, String bucket) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.messages.ChatsApi.analytics$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[fromMs, bucket]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as Analytics;
+  }
+
+  /// Senders whose name or address holds [query].
+  Future<List<SenderEntry>> senders(String query) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.messages.ChatsApi.senders$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[query]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return (pigeonVar_replyValue! as List<Object?>).cast<SenderEntry>();
+  }
+
+  Future<List<String>> searchHistory() async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.messages.ChatsApi.searchHistory$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return (pigeonVar_replyValue! as List<Object?>).cast<String>();
+  }
+
+  Future<void> addSearch(String query) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.messages.ChatsApi.addSearch$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[query]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+
+  /// Null removes all.
+  Future<void> removeSearch(String? query) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.messages.ChatsApi.removeSearch$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[query]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 }
 
@@ -2169,6 +3453,153 @@ class ThreadApi {
     )
     ;
     return pigeonVar_replyValue! as Result;
+  }
+
+  /// `id` undoes it, null when the bin is off.
+  Future<Result> deleteMessages(List<int> messageIds) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.messages.ThreadApi.deleteMessages$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[messageIds]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as Result;
+  }
+
+  /// Only this message, or with [always] its sender. `id` undoes it with `ChatsApi.undoMove`.
+  Future<Result> moveMessage(int messageId, Chip to, bool always) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.messages.ThreadApi.moveMessage$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[messageId, to, always]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as Result;
+  }
+
+  Future<List<ScamReason>> scamReasons(int messageId) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.messages.ThreadApi.scamReasons$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[messageId]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return (pigeonVar_replyValue! as List<Object?>).cast<ScamReason>();
+  }
+
+  Future<List<ContactHit>> searchContacts(String query) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.messages.ThreadApi.searchContacts$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[query]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return (pigeonVar_replyValue! as List<Object?>).cast<ContactHit>();
+  }
+
+  Future<FoundPage> starred(String? cursor, int limit) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.messages.ThreadApi.starred$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[cursor, limit]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as FoundPage;
+  }
+
+  /// "Only this message" moves.
+  Future<FoundPage> moved(String? cursor, int limit) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.messages.ThreadApi.moved$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[cursor, limit]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as FoundPage;
+  }
+
+  Future<Result> undoMoved(List<int> messageIds) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.messages.ThreadApi.undoMoved$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[messageIds]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as Result;
+  }
+
+  Future<FoundPage> search(SearchQuery query, String? cursor, int limit) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.messages.ThreadApi.search$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[query, cursor, limit]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as FoundPage;
   }
 }
 

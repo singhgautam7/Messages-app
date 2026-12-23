@@ -9,6 +9,11 @@ import androidx.room.RoomDatabase
     entities = [
         ChatEntity::class, MessageEntity::class, MessageText::class, ChatSummaryEntity::class, SendPartEntity::class,
         UserStateEntity::class, SenderRuleEntity::class, SenderFlagEntity::class, SyncStateEntity::class,
+        com.grs.sms.compose.ScheduledEntity::class,
+        com.grs.sms.library.BinEntity::class, com.grs.sms.library.SearchEntity::class,
+        com.grs.sms.rules.NotificationRuleEntity::class,
+        com.grs.sms.parcels.ParcelEntity::class, com.grs.sms.parcels.ParcelTextEntity::class, com.grs.sms.parcels.ParcelOverrideEntity::class,
+        com.grs.sms.money.MoneyTxnEntity::class, com.grs.sms.money.MoneyTripEntity::class, com.grs.sms.money.MoneyEditEntity::class, com.grs.sms.money.MoneySetEntity::class,
     ],
     version = 1,
 )
@@ -16,6 +21,13 @@ abstract class Db : RoomDatabase() {
     abstract fun messages(): MessageDao
     abstract fun chats(): ChatDao
     abstract fun state(): StateDao
+    abstract fun rules(): com.grs.sms.rules.RulesDao
+    abstract fun safety(): com.grs.sms.safety.SafetyDao
+    abstract fun scheduled(): com.grs.sms.compose.ScheduledDao
+    abstract fun library(): com.grs.sms.library.LibraryDao
+    abstract fun money(): com.grs.sms.money.MoneyDao
+
+    abstract fun parcels(): com.grs.sms.parcels.ParcelsDao
 
     companion object {
         const val NAME = "messages.db"

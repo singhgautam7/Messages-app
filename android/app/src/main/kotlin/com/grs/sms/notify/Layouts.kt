@@ -1,0 +1,160 @@
+package com.grs.sms.notify
+
+import android.content.Context
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.view.View
+import android.widget.RemoteViews
+import com.grs.sms.R
+
+/**
+ * The collapsed and expanded views of boards N1 to N3, N7 and N8. Text views and a few drawables only.
+ * The expanded one always holds the complete message.
+ */
+internal class Layouts(private val context: Context) {
+    class Pair(val small: RemoteViews, val big: RemoteViews)
+
+    /** ponytail: a guess at what fits under Android's height limit, not a measurement: tiles go first. */
+    private fun tight(body: String) = body.length > 160 || context.resources.configuration.fontScale > 1.15f
+
+    private fun views(layout: Int) = RemoteViews(context.packageName, layout)
+
+    private fun RemoteViews.text(id: Int, value: CharSequence?) {
+        setViewVisibility(id, if (value.isNullOrEmpty()) View.GONE else View.VISIBLE)
+        setTextViewText(id, value ?: "")
+    }
+
+    private fun RemoteViews.note(note: String?) {
+        setViewVisibility(R.id.note_box, if (note == null) View.GONE else View.VISIBLE)
+        if (note != null) setTextViewText(R.id.note, note)
+    }
+
+    private fun RemoteViews.cells(code: String, cell: Int) {
+        removeAllViews(R.id.cells)
+        code.forEachIndexed { i, digit ->
+            // In threes, as the board groups them.
+            if (i > 0 && i % 3 == 0 && code.length >= 6) addView(R.id.cells, views(R.layout.n_cell_gap))
+            addView(R.id.cells, views(cell).apply { setTextViewText(R.id.cell, digit.toString()) })
+        }
+    }
+
+    fun otp(code: String, money: MoneyLine?, from: String, body: String, note: String?): Pair {
+        val wide = code.length <= 6
+        val small = views(R.layout.n_otp)
+        small.cells(code, if (wide) R.layout.n_cell else R.layout.n_cell_narrow)
+        small.text(R.id.amount, money?.amount)
+        small.text(R.id.party, money?.party?.let { context.getString(R.string.notify_at, it) } ?: from)
+        val big = views(R.layout.n_otp_big)
+        big.note(note)
+        big.cells(code, if (wide && !tight(body)) R.layout.n_cell_big else R.layout.n_cell_big_narrow)
+        big.text(R.id.purpose, money?.party?.let { context.getString(R.string.notify_to_pay, money.amount, it) })
+        big.text(R.id.sub, context.getString(R.string.notify_from, from).takeUnless { tight(body) })
+        big.text(R.id.body, body)
+        return Pair(small, big)
+    }
+
+    fun money(m: MoneyLine, body: String, note: String?): Pair {
+        val amount = signed(m)
+        val tile = if (m.incoming) R.drawable.n_box_in else R.drawable.n_box_out
+        val arrow = if (m.incoming) R.drawable.n_ic_in else R.drawable.n_ic_out
+        fun RemoteViews.tile() {
+            setImageViewResource(R.id.tile, arrow)
+            setInt(R.id.tile, "setBackgroundResource", tile)
+            setContentDescription(R.id.tile, context.getString(if (m.incoming) R.string.notify_in else R.string.notify_out))
+        }
+        val small = views(R.layout.n_money)
+        small.tile()
+        small.text(R.id.amount, amount)
+        small.text(R.id.party, m.party?.let { context.getString(if (m.incoming) R.string.notify_from_party else R.string.notify_to, it) })
+        small.text(R.id.bank, m.bank)
+        small.text(R.id.account, m.account)
+        val big = views(R.layout.n_money_big)
+        big.note(note)
+        big.tile()
+        big.setViewVisibility(R.id.tile, if (tight(body)) View.GONE else View.VISIBLE)
+        big.text(R.id.amount, amount)
+        big.text(
+            R.id.party,
+            m.party?.let { context.getString(if (m.incoming) R.string.notify_in_from else R.string.notify_out_to, it) }
+                ?: context.getString(if (m.incoming) R.string.notify_in else R.string.notify_out),
+        )
+        val where = listOfNotNull(m.bank, m.account?.let { context.getString(R.string.notify_account, it) }, m.means).joinToString(", ")
+        big.text(R.id.sub, where.takeUnless { tight(body) })
+        big.text(R.id.body, body)
+        return Pair(small, big)
+    }
+
+    fun parcel(line: ParcelLine, note: String?): Pair {
+        fun RemoteViews.common() {
+            setImageViewResource(R.id.tile, R.drawable.n_ic_truck)
+            setInt(R.id.tile, "setBackgroundResource", R.drawable.n_box_delivery)
+            for ((i, id) in STEPS.withIndex()) {
+                setViewVisibility(id, if (i < line.steps) View.VISIBLE else View.GONE)
+                setImageViewResource(id, if (i < line.done) R.drawable.n_step_on else R.drawable.n_step_off)
+            }
+        }
+        val small = views(R.layout.n_parcel)
+        small.common()
+        small.text(R.id.title, "${line.title}, ${line.status.replaceFirstChar(Char::lowercase)}")
+        small.text(R.id.`when`, line.expected)
+        val tight = tight(line.body)
+        val big = views(R.layout.n_parcel_big)
+        big.note(note)
+        big.common()
+        big.setViewVisibility(R.id.tile, if (tight) View.GONE else View.VISIBLE)
+        big.text(R.id.title, line.status)
+        big.text(R.id.`when`, listOfNotNull(line.title, line.expected).joinToString(", "))
+        big.setViewVisibility(R.id.extras, if (tight) View.GONE else View.VISIBLE)
+        for ((box, id, value) in listOf(
+            Triple(R.id.code_box, R.id.code, line.code),
+            Triple(R.id.cash_box, R.id.cash, line.cash),
+            Triple(R.id.tracking_box, R.id.tracking, line.tracking),
+        )) {
+            big.setViewVisibility(box, if (value == null) View.GONE else View.VISIBLE)
+            big.setTextViewText(id, value ?: "")
+        }
+        big.text(R.id.body, line.body)
+        return Pair(small, big)
+    }
+
+    /** "Looks like a scam". The link is greyed, plain text. */
+    fun scam(from: String, body: String, note: String?): Pair {
+        fun RemoteViews.head() {
+            setImageViewResource(R.id.tile, R.drawable.n_ic_scam)
+            setInt(R.id.tile, "setBackgroundResource", R.drawable.n_box_scam)
+            text(R.id.title, context.getString(R.string.notify_scam))
+            text(R.id.sub, context.getString(R.string.notify_scam_from, from))
+        }
+        val small = views(R.layout.n_scam).apply { head() }
+        val big = views(R.layout.n_scam_big)
+        big.note(note)
+        big.head()
+        big.setViewVisibility(R.id.tile, if (tight(body)) View.GONE else View.VISIBLE)
+        val grey = SpannableString(body)
+        val colour = context.getColor(R.color.n_variant)
+        LINK.findAll(body).forEach { grey.setSpan(ForegroundColorSpan(colour), it.range.first, it.range.last + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
+        big.text(R.id.body, grey)
+        return Pair(small, big)
+    }
+
+    /** A kind without a layout of its own that carries a rule's note. */
+    fun noted(title: String, body: String, note: String): Pair {
+        val small = views(R.layout.n_text)
+        small.text(R.id.title, note)
+        small.text(R.id.sub, body)
+        val big = views(R.layout.n_text_big)
+        big.note(note)
+        big.text(R.id.title, title)
+        big.text(R.id.body, body)
+        return Pair(small, big)
+    }
+
+    companion object {
+        private val STEPS = intArrayOf(R.id.step0, R.id.step1, R.id.step2, R.id.step3, R.id.step4, R.id.step5)
+        private val LINK = Regex("(?:https?://|www\\.)\\S+")
+
+        /** An arrow and a sign: colour never says it alone. */
+        fun signed(m: MoneyLine) = (if (m.incoming) "+" else "−") + m.amount
+    }
+}

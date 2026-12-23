@@ -111,7 +111,7 @@ class _SimSheetState extends State<SimSheet> {
   }
 }
 
-enum MessageChoice { copy, copyCode, selectText, star, info, retry, delete }
+enum MessageChoice { copy, copyCode, selectText, forward, share, save, star, select, move, info, report, retry, delete }
 
 /// Board MessageMenu, with the options that work today.
 class MessageSheet extends StatelessWidget {
@@ -132,6 +132,8 @@ class MessageSheet extends StatelessWidget {
         (Icons.text_fields_rounded, 'Copy a part', MessageChoice.selectText),
       ],
       if (row.otpCode != null) (Icons.password_rounded, 'Copy code', MessageChoice.copyCode),
+      (Icons.shortcut_rounded, 'Forward', MessageChoice.forward),
+      if (row.otpCode == null) (Icons.share_outlined, 'Share', MessageChoice.share),
     ];
     Widget line(IconData icon, String label, MessageChoice c, {Color? color}) => ListTile(
       minTileHeight: MsgSpace.tapTarget,
@@ -142,6 +144,7 @@ class MessageSheet extends StatelessWidget {
     return MsgBottomSheet(
       showClose: false,
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: MsgSpace.md,
         children: [
@@ -198,17 +201,22 @@ class MessageSheet extends StatelessWidget {
                 row.starred ? 'Remove star' : 'Star',
                 MessageChoice.star,
               ),
+              if (row.attachments.any((a) => a.mime != 'text/plain' && a.mime != 'application/smil'))
+                line(Icons.download_rounded, 'Save to phone', MessageChoice.save),
+              line(Icons.check_circle_outline_rounded, 'Select more messages', MessageChoice.select),
+              if (row.incoming) line(Icons.drive_file_move_outline, 'Move to another category', MessageChoice.move),
               line(Icons.info_outline_rounded, 'Message info', MessageChoice.info),
+              line(Icons.flag_outlined, 'Report a problem', MessageChoice.report),
             ],
           ),
-          if (failed) SheetCard(children: [line(Icons.delete_outline_rounded, 'Delete message', MessageChoice.delete, color: cs.error)]),
+          SheetCard(children: [line(Icons.delete_outline_rounded, 'Delete message', MessageChoice.delete, color: cs.error)]),
         ],
       ),
     );
   }
 }
 
-const _chipNames = {
+const chipNames = {
   Chip.personal: 'Personal',
   Chip.transactions: 'Transactions',
   Chip.delivery: 'Delivery',
@@ -233,7 +241,7 @@ class MessageInfoSheet extends StatelessWidget {
     String when(int ms) => ms == 0 ? 'not known' : '${longDay(ms)}, ${formatClock(ms, h24: h24)}';
     final lines = [
       (row.incoming ? 'From' : 'To', from),
-      ('Category', _chipNames[row.chip] ?? 'Others'),
+      ('Category', chipNames[row.chip] ?? 'Others'),
       if (row.incoming) ...[('Sent', when(row.sentMs)), ('Received', when(row.timeMs))] else ('Sent', when(row.timeMs)),
       if (row.simSlot != null) ('SIM', 'SIM ${row.simSlot}'),
       ('Type', row.mms ? 'MMS' : (parts == null ? 'SMS' : 'SMS, ${countWord(parts!, 'part')}')),

@@ -1,16 +1,19 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Chip;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/routes.dart';
+import '../../core/channel/api.g.dart' hide ChatPage;
 import '../../core/data/apis.dart';
+import '../../core/settings/settings_store.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/app_button.dart';
 import '../../shared/widgets/app_icon_button.dart';
+import '../../shared/widgets/person_avatar.dart';
 import 'widgets/chat_tokens.dart';
 import 'widgets/sheets.dart';
 
-/// New message: pick people. Contact search needs a channel command that comes later.
+/// New message, and the chat picker of a share: pick people, or a recent chat (board Recipients).
 class RecipientsPage extends ConsumerStatefulWidget {
   const RecipientsPage({this.text, super.key});
 
@@ -32,7 +35,48 @@ String? phoneNumberFrom(String typed) {
 class _RecipientsPageState extends ConsumerState<RecipientsPage> {
   final _field = TextEditingController();
   final _numbers = <String>[];
+
+  /// Names of the picked numbers that are contacts.
+  final _names = <String, String>{};
+  List<ContactHit> _hits = [];
+  List<ChatRow> _recent = [];
   bool _busy = false;
+  int _asked = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadRecent();
+  }
+
+  Future<void> _loadRecent() async {
+    try {
+      final page = await ref.read(chatsApiProvider).page(Chip.all, false, null, 20);
+      if (mounted) setState(() => _recent = [for (final r in page.rows) if (r.kind != SenderKind.letters) r]);
+    } catch (_) {
+      // Typing a number still works.
+    }
+  }
+
+  Future<void> _find(String typed) async {
+    final asked = ++_asked;
+    var hits = const <ContactHit>[];
+    if (typed.trim().isNotEmpty) {
+      try {
+        hits = await ref.read(threadApiProvider).searchContacts(typed.trim());
+      } catch (_) {}
+    }
+    if (mounted && asked == _asked) setState(() => _hits = hits);
+  }
+
+  void _pick(ContactHit hit) {
+    setState(() {
+      if (!_numbers.contains(hit.number)) _numbers.add(hit.number);
+      _names[hit.number] = hit.name;
+      _hits = [];
+      _field.clear();
+    });
+  }
 
   @override
   void dispose() {
@@ -95,10 +139,10 @@ class _RecipientsPageState extends ConsumerState<RecipientsPage> {
                       TextField(
                         controller: _field,
                         autofocus: true,
-                        keyboardType: TextInputType.phone,
                         textInputAction: TextInputAction.done,
+                        onChanged: _find,
                         onEditingComplete: _add,
-                        decoration: const InputDecoration(hintText: 'Phone number'),
+                        decoration: const InputDecoration(hintText: 'Name or phone number'),
                       ),
                       if (_numbers.isNotEmpty)
                         Padding(
@@ -108,14 +152,45 @@ class _RecipientsPageState extends ConsumerState<RecipientsPage> {
                             children: [
                               for (final n in _numbers)
                                 InputChip(
-                                  label: Text(n),
-                                  deleteButtonTooltipMessage: 'Remove $n',
+                                  label: Text(_names[n] ?? n),
+                                  deleteButtonTooltipMessage: 'Remove ${_names[n] ?? n}',
                                   materialTapTargetSize: MaterialTapTargetSize.padded,
                                   onDeleted: () => setState(() => _numbers.remove(n)),
                                 ),
                             ],
                           ),
                         ),
+                      if (_hits.isNotEmpty) ...[
+                        const SizedBox(height: MsgSpace.lg),
+                        SheetCard(
+                          children: [
+                            for (final h in _hits.take(20))
+                              ListTile(
+                                minTileHeight: 64,
+                                leading: PersonAvatar(senderKey: h.number, name: h.name, size: ChatSize.avatar),
+                                title: Text(h.name, style: theme.textTheme.titleMedium),
+                                subtitle: Text(h.number, style: muted),
+                                onTap: () => _pick(h),
+                              ),
+                          ],
+                        ),
+                      ],
+                      if (typed.isEmpty && _numbers.isEmpty && _recent.isNotEmpty) ...[
+                        const SizedBox(height: 20),
+                        Text('RECENT', style: theme.textTheme.labelMedium!.copyWith(color: cs.onSurfaceVariant, letterSpacing: 0.8, fontWeight: FontWeight.w600)),
+                        const SizedBox(height: MsgSpace.sm),
+                        SheetCard(
+                          children: [
+                            for (final r in _recent)
+                              ListTile(
+                                minTileHeight: 64,
+                                leading: PersonAvatar(senderKey: r.title, name: r.title, size: ChatSize.avatar, icon: r.kind == SenderKind.group ? Icons.group_outlined : null),
+                                title: Text(r.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.titleMedium),
+                                onTap: () => context.pushReplacement(Routes.chat(r.chatId), extra: widget.text),
+                              ),
+                          ],
+                        ),
+                      ],
                       if (typed.isNotEmpty) ...[
                         const SizedBox(height: 20),
                         SheetCard(
@@ -143,7 +218,15 @@ class _RecipientsPageState extends ConsumerState<RecipientsPage> {
                               minTileHeight: 64,
                               leading: const Icon(Icons.group_outlined),
                               title: Text('Send as a group', style: theme.textTheme.titleMedium),
-                              subtitle: Text('Everyone sees each other. Sent as MMS', style: muted),
+                              subtitle: Text(
+                                ref.watch(settingProvider('mms.group')) == 'sms' ? 'A separate SMS to each' : 'Everyone sees each other. Sent as MMS',
+                                style: muted,
+                              ),
+                              // The same switch as Settings, Group messages.
+                              trailing: Switch(
+                                value: ref.watch(settingProvider('mms.group')) != 'sms',
+                                onChanged: (v) => ref.read(settingsProvider.notifier).setSetting('mms.group', v ? 'mms' : 'sms'),
+                              ),
                             ),
                           ],
                         ),

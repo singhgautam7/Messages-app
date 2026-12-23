@@ -57,7 +57,7 @@ class NotifierTest {
 
     @Test fun buttonsAndChannels() {
         h.notifier.post(Post(Category.OTP, "VM-HDFCBK", "VM-HDFCBK", body, 1, ref = 2, chatId = 3, isOtp = true))
-        assertEquals(listOf("Copy code", "Mark as read"), h.only.actions.map { it.title.toString() })
+        assertEquals(listOf("Copy code", "Delete"), h.only.actions.map { it.title.toString() })
         assertTrue(h.only.actions[0].isAuthenticationRequired)
         h.notifier.withdraw(h.shown.single().tag)
         h.notifier.post(Post(Category.PERSONAL, "Asha", "+919800000001", "hi", 1, ref = 4, chatId = 3))
@@ -66,7 +66,7 @@ class NotifierTest {
         h.notifier.post(Post(Category.PROMOTIONAL, "VM-SHOPPY", "VM-SHOPPY", "sale", 1, ref = 6, chatId = 4))
         h.notifier.post(Post(Category.PROMOTIONAL, "VM-SHOPPY", "VM-SHOPPY", "more", 2, ref = 8, chatId = 4))
         assertEquals("promotional", h.only.channelId)
-        assertEquals("2 from VM-SHOPPY", h.text(h.only))
+        assertEquals("2 offers from VM-SHOPPY", h.text(h.only))
     }
 
     @Test fun readingWorksAfterTheProcessDied() {

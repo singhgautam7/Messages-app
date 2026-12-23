@@ -60,6 +60,9 @@ class ThreadController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The page around a message found by search.
+  Future<void> openAt(int id) => _openPage(id);
+
   /// Back to the newest page, from a chat opened in the middle.
   Future<void> openNewest() => _openPage(null);
 

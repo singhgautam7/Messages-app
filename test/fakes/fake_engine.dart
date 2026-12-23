@@ -24,6 +24,7 @@ class FakeEngine {
     registerFallbackValue(Chip.all);
     registerFallbackValue(Permission.contacts);
     registerFallbackValue(SystemPage.app);
+    registerFallbackValue(SearchQuery(text: '', unread: false, starred: false, hasLink: false, hasAttachment: false));
     when(events.events).thenAnswer((_) => _events.stream);
     when(system.status).thenAnswer((_) async => status);
     when(system.takeLaunch).thenAnswer((_) async => null);
@@ -39,6 +40,7 @@ class FakeEngine {
     when(() => chats.setArchived(any(), any())).thenAnswer((_) async => ok);
     when(() => chats.setMuted(any(), any())).thenAnswer((_) async => ok);
     when(() => chats.setRead(any(), any(), any())).thenAnswer((_) async => ok);
+    _library();
     when(() => thread.info(any())).thenAnswer((_) async => null);
     when(() => thread.page(any(), any(), any(), any())).thenAnswer((_) async => ThreadPage(rows: []));
     when(() => thread.rows(any())).thenAnswer((_) async => []);
@@ -46,6 +48,45 @@ class FakeEngine {
     when(() => thread.setStarred(any(), any())).thenAnswer((_) async => ok);
     when(send.sims).thenAnswer((_) async => []);
     when(() => send.count(any())).thenAnswer((_) async => PartCount(parts: 1, left: 160, unicode: false));
+  }
+
+  /// Delete, the bin, block, move, the lists, search and analytics.
+  void _library() {
+    when(() => chats.otherMessages(any(), any())).thenAnswer((_) async => 0);
+    when(() => chats.deleteChats(any(), any())).thenAnswer((_) async => Result(ok: true, id: 1));
+    when(() => chats.undoDelete(any())).thenAnswer((_) async => ok);
+    when(() => chats.binPage(any(), any())).thenAnswer((_) async => BinPage(rows: [], total: 0));
+    when(() => chats.restore(any())).thenAnswer((_) async => ok);
+    when(() => chats.binDelete(any())).thenAnswer((_) async => ok);
+    when(chats.emptyBin).thenAnswer((_) async => ok);
+    when(() => chats.markAllRead(any())).thenAnswer((_) async => Result(ok: true, id: 1, args: ['0']));
+    when(() => chats.undoMarkRead(any())).thenAnswer((_) async => ok);
+    when(() => chats.setBlocked(any(), any())).thenAnswer((_) async => ok);
+    when(() => chats.blockAddress(any())).thenAnswer((_) async => ok);
+    when(chats.blockedSenders).thenAnswer((_) async => []);
+    when(() => chats.setNotScam(any())).thenAnswer((_) async => ok);
+    when(() => chats.moveChats(any(), any())).thenAnswer((_) async => Result(ok: true, id: 1));
+    when(() => chats.undoMove(any())).thenAnswer((_) async => ok);
+    when(chats.senderRules).thenAnswer((_) async => []);
+    when(() => chats.removeSenderRule(any())).thenAnswer((_) async => ok);
+    when(chats.sortAgain).thenAnswer((_) async => ok);
+    when(() => chats.listed(any(), any(), any())).thenAnswer((_) async => ChatPage(rows: []));
+    when(chats.libraryCounts)
+        .thenAnswer((_) async => LibraryCounts(scheduled: 0, starred: 0, archived: 0, blocked: 0, bin: 0));
+    when(() => chats.analytics(any(), any()))
+        .thenAnswer((_) async => Analytics(days: [], chips: [], codes: 0, parcels: 0, top: []));
+    when(() => chats.senders(any())).thenAnswer((_) async => []);
+    when(chats.searchHistory).thenAnswer((_) async => []);
+    when(() => chats.addSearch(any())).thenAnswer((_) async {});
+    when(() => chats.removeSearch(any())).thenAnswer((_) async {});
+    when(() => thread.deleteMessages(any())).thenAnswer((_) async => Result(ok: true, id: 1));
+    when(() => thread.moveMessage(any(), any(), any())).thenAnswer((_) async => Result(ok: true, id: 1));
+    when(() => thread.scamReasons(any())).thenAnswer((_) async => []);
+    when(() => thread.searchContacts(any())).thenAnswer((_) async => []);
+    when(() => thread.starred(any(), any())).thenAnswer((_) async => FoundPage(rows: []));
+    when(() => thread.moved(any(), any())).thenAnswer((_) async => FoundPage(rows: []));
+    when(() => thread.undoMoved(any())).thenAnswer((_) async => ok);
+    when(() => thread.search(any(), any(), any())).thenAnswer((_) async => FoundPage(rows: [], total: 0));
   }
 
   final chats = MockChatsApi();

@@ -23,6 +23,9 @@ class MessageList extends StatefulWidget {
     required this.liftFrom,
     required this.scrollable,
     this.header,
+    this.footer,
+    this.selected,
+    this.onToggle,
     super.key,
   });
 
@@ -41,6 +44,13 @@ class MessageList extends StatefulWidget {
 
   /// Above the oldest message (the scam box).
   final Widget? header;
+
+  /// Under the newest message (what is scheduled).
+  final Widget? footer;
+
+  /// Not null while messages are being selected.
+  final Set<int>? selected;
+  final void Function(int id)? onToggle;
 
   @override
   State<MessageList> createState() => _MessageListState();
@@ -127,7 +137,8 @@ class _MessageListState extends State<MessageList> {
     final gap = older != null && !newDay && !joins;
     final highlight = row.id == widget.highlightId;
     final lift = n == widget.lift;
-    final flags = (layout, day, gap, highlight, lift);
+    final chosen = widget.selected?.contains(row.id);
+    final flags = (layout, day, gap, highlight, lift, chosen);
     final cached = _tiles[n];
     if (cached != null && cached.$1 == flags) return cached.$2;
 
@@ -137,6 +148,7 @@ class _MessageListState extends State<MessageList> {
     );
     if (highlight) bubble = HighlightFade(key: _target, child: bubble);
     if (lift) bubble = _Lift(from: widget.liftFrom, child: bubble);
+    if (chosen != null) bubble = _Selectable(chosen: chosen, onTap: () => widget.onToggle?.call(row.id), child: bubble);
     final tile = Padding(
       key: ObjectKey(n),
       padding: const EdgeInsets.fromLTRB(MsgSpace.lg, MsgSpace.xs, MsgSpace.lg, 0),
@@ -180,11 +192,44 @@ class _MessageListState extends State<MessageList> {
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.manual,
       slivers: [
         const SliverToBoxAdapter(child: SizedBox(height: ChatSize.padV)),
+        SliverToBoxAdapter(child: widget.footer),
         // Before the centre: grows towards the bottom, index 0 at the centre.
         sliver(count: newerCount, index: (i) => newerCount - 1 - i, childOf: (i) => i < newerCount ? newerCount - 1 - i : null),
         sliver(key: _centre, count: c.older.length, index: (i) => newerCount + i, childOf: (i) => i >= newerCount ? i - newerCount : null),
         if (widget.header != null && c.olderCursor == null) SliverToBoxAdapter(child: widget.header),
       ],
+    );
+  }
+}
+
+/// A bubble while selecting: a tap anywhere on the row ticks it (board SelectMessages).
+class _Selectable extends StatelessWidget {
+  const _Selectable({required this.chosen, required this.onTap, required this.child});
+  final bool chosen;
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Semantics(
+      checked: chosen,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Container(
+          decoration: BoxDecoration(color: chosen ? cs.secondaryContainer : cs.secondaryContainer.withValues(alpha: 0), borderRadius: MsgShape.largeR),
+          child: Row(
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: MsgSpace.xs),
+                child: Icon(chosen ? Icons.check_circle_rounded : Icons.circle_outlined, color: chosen ? cs.primary : cs.outline),
+              ),
+              Expanded(child: AbsorbPointer(child: child)),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

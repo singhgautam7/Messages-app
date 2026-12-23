@@ -3,6 +3,9 @@ package com.grs.sms.channel
 import com.grs.sms.data.Db
 import com.grs.sms.data.Index
 import com.grs.sms.data.ListRow
+import com.grs.sms.data.Place
+import com.grs.sms.library.Library
+import com.grs.sms.library.LibraryFeature
 import com.grs.sms.data.SendState
 import com.grs.sms.data.SenderType
 import com.grs.sms.sorting.Otp
@@ -25,6 +28,7 @@ class ChatsApiImpl(
     private val now: () -> Long = System::currentTimeMillis,
     /** Checkpoints of a cold start. */
     private val mark: (String) -> Unit = {},
+    private val library: () -> Library = { LibraryFeature.library },
 ) : ChatsApi {
     override suspend fun page(chip: Chip, unreadOnly: Boolean, cursor: String?, limit: Long): ChatPage = withContext(io) {
         mark("start 1, list asked")
@@ -97,6 +101,62 @@ class ChatsApiImpl(
         }
         Result(true)
     }
+
+    override suspend fun otherMessages(chatIds: List<Long>, chip: Chip) = withContext(io) { library().otherMessages(chatIds, chip.raw) }
+
+    override suspend fun deleteChats(chatIds: List<Long>, chip: Chip) = withContext(io) { library().deleteChats(chatIds, chip.raw) }
+
+    override suspend fun undoDelete(batch: Long) = withContext(io) { library().undoDelete(batch) }
+
+    override suspend fun binPage(cursor: String?, limit: Long) = withContext(io) { library().binPage(cursor, limit.toInt()) }
+
+    override suspend fun restore(binIds: List<Long>) = withContext(io) { library().restore(binIds) }
+
+    override suspend fun binDelete(binIds: List<Long>) = withContext(io) { library().binDelete(binIds) }
+
+    override suspend fun emptyBin() = withContext(io) { library().emptyBin() }
+
+    override suspend fun markAllRead(chip: Chip) = withContext(io) { library().markAllRead(chip.raw) }
+
+    override suspend fun undoMarkRead(token: Long) = withContext(io) { library().undoMarkRead(token) }
+
+    override suspend fun setBlocked(chatIds: List<Long>, blocked: Boolean) = withContext(io) { library().setBlocked(chatIds, blocked) }
+
+    override suspend fun blockAddress(address: String) = withContext(io) { library().blockAddress(address) }
+
+    override suspend fun blockedSenders() = withContext(io) { library().blockedSenders() }
+
+    override suspend fun setNotScam(chatId: Long) = withContext(io) { library().setNotScam(chatId) }
+
+    override suspend fun moveChats(chatIds: List<Long>, to: Chip) = withContext(io) { library().moveChats(chatIds, to.raw) }
+
+    override suspend fun undoMove(token: Long) = withContext(io) { library().undoMove(token) }
+
+    override suspend fun senderRules() = withContext(io) { library().senderRules() }
+
+    override suspend fun removeSenderRule(senderKey: String) = withContext(io) { library().removeSenderRule(senderKey) }
+
+    override suspend fun sortAgain() = withContext(io) { library().sortAgain() }
+
+    override suspend fun listed(blocked: Boolean, cursor: String?, limit: Long): ChatPage = withContext(io) {
+        val size = limit.coerceIn(1, 100).toInt()
+        val after = parseCursor(cursor)
+        val rows = db.chats().listed(if (blocked) Place.BLOCKED else Place.ARCHIVED, after?.first ?: Long.MAX_VALUE, after?.second ?: Long.MAX_VALUE, size)
+        val sims = slots()
+        ChatPage(rows.map { row(it, sims) }, rows.lastOrNull()?.takeIf { rows.size == size }?.let { "${it.lastDate}:${it.chatId}" })
+    }
+
+    override suspend fun libraryCounts() = withContext(io) { library().counts() }
+
+    override suspend fun analytics(fromMs: Long, bucket: String) = withContext(io) { library().analytics(fromMs, bucket) }
+
+    override suspend fun senders(query: String) = withContext(io) { library().senders(query) }
+
+    override suspend fun searchHistory() = withContext(io) { library().searchHistory() }
+
+    override suspend fun addSearch(query: String) = withContext(io) { library().addSearch(query) }
+
+    override suspend fun removeSearch(query: String?) = withContext(io) { library().removeSearch(query) }
 }
 
 /** Rows A and E of the study's `07`: role lost, no SMS permission, write failed. */

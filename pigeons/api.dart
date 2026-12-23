@@ -98,6 +98,170 @@ class ChipCount {
   int totalChats;
 }
 
+// ── Library ──────────────────────────────────────────────────────────────
+
+/// One sender, for the lists that name senders.
+class SenderEntry {
+  SenderEntry({
+    required this.chatId,
+    required this.senderKey,
+    required this.title,
+    required this.kind,
+    required this.colorSeed,
+    this.photoUri,
+    required this.isContact,
+    required this.address,
+    this.chip,
+    required this.count,
+  });
+
+  /// 0 when there is no chat yet.
+  int chatId;
+  String senderKey;
+  String title;
+  SenderKind kind;
+  int colorSeed;
+  String? photoUri;
+  bool isContact;
+  String address;
+
+  /// The chip of a sender rule.
+  Chip? chip;
+
+  /// Messages, for the top senders.
+  int count;
+}
+
+/// A message found outside its chat.
+class Found {
+  Found({required this.message, required this.from});
+  MessageRow message;
+  SenderEntry from;
+}
+
+class FoundPage {
+  FoundPage({required this.rows, this.cursor, this.total});
+  List<Found> rows;
+  String? cursor;
+
+  /// Matches in all, with the first page of a search.
+  int? total;
+}
+
+class BinRow {
+  BinRow({
+    required this.binId,
+    required this.title,
+    required this.kind,
+    required this.colorSeed,
+    this.photoUri,
+    required this.isContact,
+    required this.text,
+    required this.otp,
+    required this.timeMs,
+    this.daysLeft,
+  });
+  int binId;
+  String title;
+  SenderKind kind;
+  int colorSeed;
+  String? photoUri;
+  bool isContact;
+  String text;
+  bool otp;
+  int timeMs;
+
+  /// Null while the bin is off.
+  int? daysLeft;
+}
+
+class BinPage {
+  BinPage({required this.rows, this.cursor, required this.total});
+  List<BinRow> rows;
+  String? cursor;
+  int total;
+}
+
+class LibraryCounts {
+  LibraryCounts({required this.scheduled, required this.starred, required this.archived, required this.blocked, required this.bin});
+  int scheduled;
+  int starred;
+  int archived;
+  int blocked;
+  int bin;
+}
+
+class SearchQuery {
+  SearchQuery({
+    required this.text,
+    this.chatId,
+    this.fromMs,
+    this.toMs,
+    this.amountFrom,
+    this.amountTo,
+    this.simSlot,
+    this.chip,
+    this.incoming,
+    required this.unread,
+    required this.starred,
+    required this.hasLink,
+    required this.hasAttachment,
+  });
+  String text;
+  int? chatId;
+  int? fromMs;
+
+  /// Before this.
+  int? toMs;
+  double? amountFrom;
+  double? amountTo;
+  int? simSlot;
+  Chip? chip;
+  bool? incoming;
+  bool unread;
+  bool starred;
+  bool hasLink;
+  bool hasAttachment;
+}
+
+/// `number`, `link`, `pressure` or `secret`, with the words that did it.
+class ScamReason {
+  ScamReason({required this.id, this.quote});
+  String id;
+  String? quote;
+}
+
+class ContactHit {
+  ContactHit({required this.name, required this.number, this.photoUri});
+  String name;
+  String number;
+  String? photoUri;
+}
+
+/// One bar of "Messages each day": the start of its day, week or month.
+class DayCount {
+  DayCount({required this.startMs, required this.count});
+  int startMs;
+  int count;
+}
+
+class ChipTotal {
+  ChipTotal({required this.chip, required this.count});
+  Chip chip;
+  int count;
+}
+
+class Analytics {
+  Analytics({required this.days, required this.chips, required this.codes, required this.parcels, required this.top});
+  List<DayCount> days;
+  List<ChipTotal> chips;
+  int codes;
+
+  /// Delivery messages.
+  int parcels;
+  List<SenderEntry> top;
+}
+
 @HostApi()
 abstract class ChatsApi {
   /// Pinned chats come with the first page only.
@@ -120,6 +284,90 @@ abstract class ChatsApi {
   /// Only messages of [chip] change, `all` means every one.
   @async
   Result setRead(List<int> chatIds, Chip chip, bool read);
+
+  /// Messages of these chats that are not under [chip], to ask before deleting.
+  @async
+  int otherMessages(List<int> chatIds, Chip chip);
+
+  /// The messages of [chip] in these chats, `all` means the whole chats. `id` undoes it, null when the bin is off.
+  @async
+  Result deleteChats(List<int> chatIds, Chip chip);
+
+  @async
+  Result undoDelete(int batch);
+
+  @async
+  BinPage binPage(String? cursor, int limit);
+
+  @async
+  Result restore(List<int> binIds);
+
+  @async
+  Result binDelete(List<int> binIds);
+
+  @async
+  Result emptyBin();
+
+  /// Every unread message of [chip]. `id` undoes it, `args` is the number of chats.
+  @async
+  Result markAllRead(Chip chip);
+
+  @async
+  Result undoMarkRead(int token);
+
+  @async
+  Result setBlocked(List<int> chatIds, bool blocked);
+
+  @async
+  Result blockAddress(String address);
+
+  @async
+  List<SenderEntry> blockedSenders();
+
+  @async
+  Result setNotScam(int chatId);
+
+  /// A sender rule for each chat. `id` undoes it.
+  @async
+  Result moveChats(List<int> chatIds, Chip to);
+
+  @async
+  Result undoMove(int token);
+
+  @async
+  List<SenderEntry> senderRules();
+
+  @async
+  Result removeSenderRule(String senderKey);
+
+  /// Runs on after this returns.
+  @async
+  Result sortAgain();
+
+  /// Archived chats, or those of blocked senders.
+  @async
+  ChatPage listed(bool blocked, String? cursor, int limit);
+
+  @async
+  LibraryCounts libraryCounts();
+
+  /// `bucket` is `day`, `week` or `month`.
+  @async
+  Analytics analytics(int fromMs, String bucket);
+
+  /// Senders whose name or address holds [query].
+  @async
+  List<SenderEntry> senders(String query);
+
+  @async
+  List<String> searchHistory();
+
+  @async
+  void addSearch(String query);
+
+  /// Null removes all.
+  @async
+  void removeSearch(String? query);
 }
 
 // ── One chat ─────────────────────────────────────────────────────────────
@@ -262,6 +510,33 @@ abstract class ThreadApi {
 
   @async
   Result download(int messageId);
+
+  /// `id` undoes it, null when the bin is off.
+  @async
+  Result deleteMessages(List<int> messageIds);
+
+  /// Only this message, or with [always] its sender. `id` undoes it with `ChatsApi.undoMove`.
+  @async
+  Result moveMessage(int messageId, Chip to, bool always);
+
+  @async
+  List<ScamReason> scamReasons(int messageId);
+
+  @async
+  List<ContactHit> searchContacts(String query);
+
+  @async
+  FoundPage starred(String? cursor, int limit);
+
+  /// "Only this message" moves.
+  @async
+  FoundPage moved(String? cursor, int limit);
+
+  @async
+  Result undoMoved(List<int> messageIds);
+
+  @async
+  FoundPage search(SearchQuery query, String? cursor, int limit);
 }
 
 // ── Sending ──────────────────────────────────────────────────────────────

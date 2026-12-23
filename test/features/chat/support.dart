@@ -11,14 +11,17 @@ import 'package:messages/core/settings/settings_store.dart';
 import 'package:messages/core/theme/app_theme.dart';
 import 'package:messages/features/chat/chat_page.dart';
 import 'package:messages/features/chat/widgets/chat_tokens.dart';
+import 'package:messages/features/compose/compose_api.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../fakes/fake_engine.dart';
+import 'compose_fake.dart';
 import '../../helpers/golden_fonts.dart';
 
 export 'package:mocktail/mocktail.dart';
 export '../../fakes/fake_engine.dart';
+export 'compose_fake.dart';
 
 /// The boards' "now": Fri 8 Jan 2027, 6:40 PM.
 final boardNow = DateTime(2027, 1, 8, 18, 40);
@@ -104,6 +107,7 @@ final twoSims = [
 FakeEngine engineWith(List<MessageRow> rows, {ChatInfo? info, List<Sim>? sims}) {
   final e = FakeEngine();
   registerFallbackValue(<int>[]);
+  e.compose = fakeCompose();
   when(() => e.thread.info(any())).thenAnswer((_) async => info ?? chat());
   when(() => e.thread.page(any(), any(), any(), any())).thenAnswer((_) async => ThreadPage(rows: rows.reversed.toList()));
   when(() => e.thread.rows(any())).thenAnswer((i) async {
@@ -156,6 +160,7 @@ Future<void> pumpChat(
     ProviderScope(
       overrides: [
         ...engine.overrides,
+        composeApiProvider.overrideWithValue(engine.compose),
         catalogProvider.overrideWithValue(_catalog),
         prefsProvider.overrideWithValue(store),
         chatNowProvider.overrideWithValue(() => boardNow),

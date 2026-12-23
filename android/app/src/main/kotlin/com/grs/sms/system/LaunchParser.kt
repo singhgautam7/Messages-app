@@ -9,7 +9,11 @@ import kotlin.coroutines.cancellation.CancellationException
  * What an intent asks the app to open. Any app can send one, so everything is checked and nothing throws.
  * Text from a link only fills the composer.
  */
-class LaunchParser(private val chatFor: suspend (List<String>) -> Long) {
+class LaunchParser(
+    /** Files another app shared, kept for the chat the user picks. */
+    private val shared: (List<Uri>) -> Unit = { com.grs.sms.compose.Shared.uris = it },
+    private val chatFor: suspend (List<String>) -> Long,
+) {
     suspend fun parse(intent: Intent?): Launch? = try {
         intent?.let { read(it) }
     } catch (e: CancellationException) {
@@ -19,10 +23,27 @@ class LaunchParser(private val chatFor: suspend (List<String>) -> Long) {
     }
 
     private suspend fun read(intent: Intent): Launch? {
+        if (intent.action == Intent.ACTION_SEND || intent.action == Intent.ACTION_SEND_MULTIPLE) return share(intent)
         val uri = intent.data
         if (uri?.scheme?.lowercase() in SCHEMES) return link(uri!!, intent.getStringExtra("sms_body"))
         val chatId = intent.getLongExtra(EXTRA_CHAT_ID, 0).takeIf { it > 0 } ?: return null
         return Launch(chatId = chatId, messageId = intent.getLongExtra(EXTRA_MESSAGE_ID, 0).takeIf { it > 0 })
+    }
+
+    /** No chat: the user picks one. Empty text still says "a share". */
+    private fun share(intent: Intent): Launch? {
+        @Suppress("DEPRECATION")
+        val streams: List<Uri> = if (intent.action == Intent.ACTION_SEND_MULTIPLE) {
+            intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM).orEmpty()
+        } else {
+            listOfNotNull(intent.getParcelableExtra(Intent.EXTRA_STREAM) as? Uri)
+        }
+        // Only content another app hands out: a file path or our own provider would let it send our private files.
+        val files = streams.filter { it.scheme == "content" && it.authority?.substringAfterLast('@')?.startsWith("com.grs.sms") != true }.take(MAX_FILES)
+        val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.take(MAX_TEXT)
+        if (files.isEmpty() && text.isNullOrEmpty()) return null
+        shared(files)
+        return Launch(text = text.orEmpty())
     }
 
     private suspend fun link(uri: Uri, extraBody: String?): Launch? {
@@ -45,6 +66,7 @@ class LaunchParser(private val chatFor: suspend (List<String>) -> Long) {
         const val EXTRA_CHAT_ID = "chatId"
         const val EXTRA_MESSAGE_ID = "messageId"
         private val SCHEMES = setOf("sms", "smsto", "mms", "mmsto")
+        private const val MAX_FILES = 10
         private const val MAX_LINK = 20_000
         private const val MAX_TEXT = 5_000
         private const val MAX_ADDRESS = 64

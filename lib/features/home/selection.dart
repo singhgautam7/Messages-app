@@ -7,7 +7,7 @@ import '../../shared/widgets/msg_app_bar.dart';
 import '../../shared/widgets/msg_menu.dart';
 import 'home_providers.dart';
 
-/// The header while selecting (board HomeSelect). Delete joins it when the channel can.
+/// The header while selecting (boards HomeSelect, HomeSelectMenu).
 MsgAppBar selectionHeader(
   BuildContext context, {
   required int count,
@@ -15,6 +15,7 @@ MsgAppBar selectionHeader(
   required VoidCallback onClose,
   required ValueChanged<RowAction> onAction,
   required VoidCallback onSelectAll,
+  required VoidCallback onBlock,
 }) => MsgAppBar(
   title: '$count selected',
   showBack: true,
@@ -23,6 +24,12 @@ MsgAppBar selectionHeader(
   onBack: onClose,
   background: Theme.of(context).colorScheme.surfaceContainer,
   actions: [
+    AppIconButton(
+      icon: Icons.delete_rounded,
+      semanticLabel: 'Delete',
+      kind: AppIconButtonKind.danger,
+      onPressed: () => onAction(RowAction.delete),
+    ),
     Builder(
       builder: (anchor) => AppIconButton(
         icon: Icons.more_vert_rounded,
@@ -37,10 +44,14 @@ MsgAppBar selectionHeader(
                 label: muted ? 'Unmute' : 'Mute',
                 icon: muted ? Icons.notifications_rounded : Icons.notifications_off_rounded,
               ),
+              const MsgMenuEntry(value: 'move', label: 'Move to', icon: Icons.drive_file_move_rounded),
+              const MsgMenuEntry(value: 'block', label: 'Block', icon: Icons.block_rounded),
               const MsgMenuEntry(value: 'all', label: 'Select all', icon: Icons.select_all_rounded),
             ],
           );
           if (picked == 'mute') onAction(RowAction.mute);
+          if (picked == 'move') onAction(RowAction.move);
+          if (picked == 'block') onBlock();
           if (picked == 'all') onSelectAll();
         },
       ),

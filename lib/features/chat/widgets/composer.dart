@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/motion/motion.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../shared/widgets/app_icon_button.dart';
 import 'chat_tokens.dart';
 
 /// The pill's colour change (HANDOFF section 9).
@@ -79,6 +80,15 @@ class Composer extends StatelessWidget {
     required this.maxFieldHeight,
     this.simLine,
     this.counter,
+    this.above,
+    this.replace,
+    this.hasFiles = false,
+    this.onAttach,
+    this.onSchedule,
+    this.onMic,
+    this.onHoldMic,
+    this.onSlideMic,
+    this.onReleaseMic,
     super.key,
   });
 
@@ -92,6 +102,27 @@ class Composer extends StatelessWidget {
   final double maxFieldHeight;
   final Widget? simLine;
   final String? counter;
+
+  /// Over the SIM line: the tray, or the dictating bar.
+  final Widget? above;
+
+  /// Takes the place of the field, keeping the microphone under the finger.
+  final Widget? replace;
+
+  /// Attachments alone can be sent.
+  final bool hasFiles;
+  final VoidCallback? onAttach;
+
+  /// Holding Send.
+  final VoidCallback? onSchedule;
+  final VoidCallback? onMic;
+  final VoidCallback? onHoldMic;
+
+  /// How far left the held finger has slid.
+  final void Function(bool cancel)? onSlideMic;
+  final VoidCallback? onReleaseMic;
+
+  static const double _cancelAt = 80;
 
   @override
   Widget build(BuildContext context) {
@@ -107,6 +138,7 @@ class Composer extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            ?above,
             simLine ?? const SizedBox(height: MsgSpace.sm),
             if (counter != null)
               Padding(
@@ -125,9 +157,20 @@ class Composer extends StatelessWidget {
                   child: Container(
                     key: fieldKey,
                     constraints: BoxConstraints(minHeight: ChatSize.composer, maxHeight: maxFieldHeight.clamp(ChatSize.composer, double.infinity)),
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    padding: EdgeInsets.only(left: onAttach == null ? 20 : MsgSpace.xs, right: onMic == null ? 20 : MsgSpace.xs),
                     decoration: BoxDecoration(color: cs.surfaceContainerHigh, borderRadius: BorderRadius.circular(ChatSize.composer / 2)),
-                    child: TextField(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        if (onAttach != null && replace == null)
+                          AppIconButton(icon: Icons.add_circle_outline_rounded, semanticLabel: 'Attach', onPressed: onAttach),
+                        Expanded(
+                          child: replace != null
+                              ? ConstrainedBox(
+                                  constraints: const BoxConstraints(minHeight: ChatSize.composer),
+                                  child: Padding(padding: const EdgeInsets.only(left: MsgSpace.md), child: replace),
+                                )
+                              : TextField(
                       controller: controller,
                       minLines: 1,
                       maxLines: ChatSize.composerLines,
@@ -148,24 +191,31 @@ class Composer extends StatelessWidget {
                         contentPadding: const EdgeInsets.symmetric(vertical: MsgSpace.lg),
                       ),
                     ),
+                        ),
+                        if (onMic != null) _mic(context),
+                      ],
+                    ),
                   ),
                 ),
                 ValueListenableBuilder(
                   valueListenable: controller,
                   builder: (context, value, _) {
-                    final on = canSend && value.text.trim().isNotEmpty;
+                    final on = canSend && (value.text.trim().isNotEmpty || hasFiles);
                     return Semantics(
                       button: true,
                       enabled: on,
                       label: 'Send',
                       excludeSemantics: true,
                       onTap: on ? onSend : null,
+                      onLongPressHint: onSchedule == null ? null : 'Send later',
+                      onLongPress: on ? onSchedule : null,
                       child: Material(
                         color: on ? cs.primary : cs.surfaceContainerHigh,
                         shape: const CircleBorder(),
                         clipBehavior: Clip.antiAlias,
                         child: InkWell(
                           onTap: on ? onSend : null,
+                          onLongPress: on ? onSchedule : null,
                           child: SizedBox.square(
                             dimension: ChatSize.composer,
                             child: Icon(Icons.send_rounded, color: on ? cs.onPrimary : cs.onSurfaceVariant),
@@ -182,4 +232,25 @@ class Composer extends StatelessWidget {
       ),
     );
   }
+
+  /// Tap to dictate, hold to record, slide left to throw it away.
+  Widget _mic(BuildContext context) => Semantics(
+    button: true,
+    label: 'Microphone. Tap to dictate, hold to record',
+    excludeSemantics: true,
+    onTap: onMic,
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onMic,
+      onLongPressStart: onHoldMic == null ? null : (_) => onHoldMic!(),
+      onLongPressMoveUpdate: (d) => onSlideMic?.call(d.offsetFromOrigin.dx < -_cancelAt),
+      onLongPressEnd: (_) => onReleaseMic?.call(),
+      onLongPressCancel: onReleaseMic,
+      child: SizedBox(
+        width: MsgSpace.tapTarget,
+        height: ChatSize.composer,
+        child: Icon(Icons.mic_none_rounded, color: Theme.of(context).colorScheme.onSurfaceVariant),
+      ),
+    ),
+  );
 }

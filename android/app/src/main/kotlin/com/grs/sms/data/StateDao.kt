@@ -31,6 +31,12 @@ interface StateDao {
     @Upsert
     fun put(value: SyncStateEntity)
 
+    @Query("DELETE FROM sender_rule WHERE sender_key = :key")
+    fun deleteRule(key: String)
+
+    @Query("SELECT * FROM user_state")
+    fun allUserStates(): List<UserStateEntity>
+
     // ── sending ──
 
     @Query("DELETE FROM sync_state WHERE name = :name")

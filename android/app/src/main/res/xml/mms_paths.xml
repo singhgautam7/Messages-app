@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Only the PDUs of picture messages on their way in or out. -->
+<!-- The PDUs of picture messages on their way in or out, and attachments on their way to another app. -->
 <paths>
     <cache-path name="mms" path="mms/" />
+    <cache-path name="compose" path="compose/" />
 </paths>

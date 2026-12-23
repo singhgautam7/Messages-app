@@ -8,36 +8,39 @@ import '../../../shared/widgets/msg_menu.dart';
 import '../../../shared/widgets/person_avatar.dart';
 import 'chat_tokens.dart';
 
-enum _Menu { pin, mute, archive }
+enum ChatMenu { search, starred, media, details, move, pin, mute, archive, addContact, block, report, delete }
 
 /// Back, who, Call and the overflow.
 class ChatHeader extends StatelessWidget {
-  const ChatHeader({required this.info, required this.chats, required this.onDial, super.key});
+  const ChatHeader({required this.info, required this.onMenu, required this.onDial, super.key});
 
   /// Null until it arrives.
   final ChatInfo? info;
-  final ChatsApi chats;
+  final void Function(ChatMenu) onMenu;
   final VoidCallback onDial;
 
   Future<void> _menu(BuildContext context, ChatInfo i) async {
     final muted = i.mutedUntilMs != 0;
-    final choice = await showMsgMenu<_Menu>(
+    MsgMenuEntry<ChatMenu> e(ChatMenu v, String label, IconData icon, {bool destructive = false}) =>
+        MsgMenuEntry(value: v, label: label, icon: icon, destructive: destructive);
+    final choice = await showMsgMenu<ChatMenu>(
       context: context,
       entries: [
-        MsgMenuEntry(value: _Menu.pin, label: i.pinned ? 'Unpin' : 'Pin', icon: Icons.push_pin_outlined),
-        MsgMenuEntry(value: _Menu.mute, label: muted ? 'Unmute' : 'Mute', icon: muted ? Icons.notifications_outlined : Icons.notifications_off_outlined),
-        MsgMenuEntry(value: _Menu.archive, label: i.archived ? 'Unarchive' : 'Archive', icon: Icons.archive_outlined),
+        e(ChatMenu.search, 'Search in chat', Icons.search_rounded),
+        e(ChatMenu.starred, 'Starred in this chat', Icons.star_border_rounded),
+        e(ChatMenu.media, 'Media and links', Icons.perm_media_outlined),
+        e(ChatMenu.details, 'Chat details', Icons.info_outline_rounded),
+        if (i.kind != SenderKind.group) e(ChatMenu.move, 'Move to', Icons.drive_file_move_outline),
+        e(ChatMenu.pin, i.pinned ? 'Unpin' : 'Pin', Icons.push_pin_outlined),
+        e(ChatMenu.mute, muted ? 'Unmute' : 'Mute', muted ? Icons.notifications_outlined : Icons.notifications_off_outlined),
+        e(ChatMenu.archive, i.archived ? 'Unarchive' : 'Archive', Icons.archive_outlined),
+        if (i.kind == SenderKind.number && !i.isContact) e(ChatMenu.addContact, 'Add to contacts', Icons.person_add_alt_outlined),
+        if (i.kind != SenderKind.group) e(ChatMenu.block, i.blocked ? 'Unblock' : 'Block', Icons.block_rounded),
+        e(ChatMenu.report, 'Report a problem', Icons.flag_outlined),
+        e(ChatMenu.delete, 'Delete chat', Icons.delete_outline_rounded, destructive: true),
       ],
     );
-    switch (choice) {
-      case _Menu.pin:
-        await chats.setPinned([i.chatId], !i.pinned);
-      case _Menu.mute:
-        await chats.setMuted([i.chatId], muted ? 0 : -1);
-      case _Menu.archive:
-        await chats.setArchived([i.chatId], !i.archived);
-      case null:
-    }
+    if (choice != null) onMenu(choice);
   }
 
   @override
@@ -65,20 +68,35 @@ class ChatHeader extends StatelessWidget {
               _Avatar(i),
               const SizedBox(width: ChatSize.tail),
               Expanded(
-                child: Semantics(
-                  header: true,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      // A number is shown whole.
-                      if (i.title.startsWith('+'))
-                        FittedBox(fit: BoxFit.scaleDown, child: Text(i.title, style: title.copyWith(fontSize: 14)))
-                      else
-                        Text(i.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: title),
-                      if (sub != null)
-                        Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodySmall!.copyWith(color: cs.onSurfaceVariant)),
-                    ],
+                child: InkWell(
+                  onTap: () => onMenu(ChatMenu.details),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: MsgSpace.tapTarget),
+                    child: Semantics(
+                      header: true,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          // A number is shown whole.
+                          if (i.title.startsWith('+'))
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(i.title, style: title.copyWith(fontSize: 14)),
+                            )
+                          else
+                            Text(i.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: title),
+                          if (sub != null)
+                            Text(
+                              sub,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall!.copyWith(color: cs.onSurfaceVariant),
+                            ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ),

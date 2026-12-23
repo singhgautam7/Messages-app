@@ -41,6 +41,15 @@ class Actions(
         notifier.withdraw(tag)
     }
 
+    /** To the recycle bin, so it can be undone in the app. */
+    suspend fun delete(tag: String) {
+        val bin = binMessages ?: return
+        val ids = notifier.refs(tag).mapNotNull { db.messages().byProvider((it and 1).toInt(), it shr 1)?.id }
+        if (ids.isEmpty()) return
+        bin(ids)
+        notifier.withdraw(tag)
+    }
+
     private suspend fun read(refs: List<Long>) {
         for ((kind, group) in refs.groupBy { (it and 1).toInt() }) {
             val ids = group.map { it shr 1 }
@@ -67,14 +76,7 @@ class Actions(
         } else {
             // The sender has kept the text, as the chat's draft or as a failed message.
             // Allowed from a button before Android 12. Later, the notification below is the way in.
-            runCatching {
-                context.startActivity(
-                    Intent(context, MainActivity::class.java)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                        .setData(Uri.fromParts("open", "$chatId", null))
-                        .putExtra(LaunchParser.EXTRA_CHAT_ID, chatId),
-                )
-            }
+            runCatching { context.startActivity(openChat(context, chatId)) }
             failed(chatId, text, R.string.notify_not_sent)
         }
     }
@@ -106,19 +108,7 @@ class ActionReceiver : BroadcastReceiver() {
         }
         val pending = goAsync()
         val work = Graph.scope.launch {
-            runCatching {
-                val actions = Actions(context.applicationContext, Graph.store, Graph.db, Graph.index, Graph.notifier) { chatId, text ->
-                    Graph.sender.reply(chatId, text)
-                }
-                when (intent.action) {
-                    READ -> actions.markRead(tag)
-                    REPLY -> actions.reply(
-                        tag,
-                        intent.getLongExtra(LaunchParser.EXTRA_CHAT_ID, 0),
-                        RemoteInput.getResultsFromIntent(intent)?.getCharSequence(TEXT)?.toString().orEmpty(),
-                    )
-                }
-            }
+            runCatching { act(context.applicationContext, intent, tag) }
         }
         // Android gives a receiver 10 s. The work is never cancelled: a send must not be cut in half.
         Graph.scope.launch {
@@ -127,35 +117,82 @@ class ActionReceiver : BroadcastReceiver() {
         }
     }
 
+    private suspend fun act(context: Context, intent: Intent, tag: String) {
+        val notifier = Graph.notifier
+        val actions = Actions(context, Graph.store, Graph.db, Graph.index, notifier) { chatId, text -> Graph.sender.reply(chatId, text) }
+        val parcel = intent.getStringExtra(PARCEL)?.toLongOrNull()
+        when (intent.action) {
+            READ -> actions.markRead(tag)
+            REPLY -> actions.reply(
+                tag,
+                intent.getLongExtra(LaunchParser.EXTRA_CHAT_ID, 0),
+                RemoteInput.getResultsFromIntent(intent)?.getCharSequence(TEXT)?.toString().orEmpty(),
+            )
+            DELETE -> actions.delete(tag)
+            BLOCK -> intent.getStringExtra(ADDRESS)?.let { blockSender?.invoke(it) }.also { notifier.withdraw(tag) }
+            DELIVERED -> parcel?.let { markDelivered(it) }.also { notifier.withdraw(tag) }
+            NOT_YET -> parcel?.let { notArrivedYet(it) }.also { notifier.withdraw(tag) }
+            CLOSE -> parcel?.let { closeParcel(it) }.also { notifier.withdraw(tag) }
+            DISMISS -> notifier.withdraw(tag)
+            // The one send a button does, asked for by a tap. The sender refuses a second.
+            RETRY -> intent.getStringExtra(MESSAGE)?.toLongOrNull()?.let {
+                if (Graph.sender.retry(it, -1).ok) notifier.withdraw(tag)
+            }
+        }
+    }
+
     companion object {
         const val READ = "com.grs.sms.READ"
         const val REPLY = "com.grs.sms.REPLY"
         const val COPY = "com.grs.sms.COPY"
+        const val DELETE = "com.grs.sms.DELETE"
+        const val BLOCK = "com.grs.sms.BLOCK"
+        const val DELIVERED = "com.grs.sms.DELIVERED"
+        const val NOT_YET = "com.grs.sms.NOT_YET"
+        const val CLOSE = "com.grs.sms.CLOSE"
+        const val DISMISS = "com.grs.sms.DISMISS"
+        const val RETRY = "com.grs.sms.RETRY"
+        /** Only for [CopyActivity]: opens a chat. */
+        const val OPEN = "com.grs.sms.OPEN"
         const val TAG = "tag"
         const val CODE = "code"
         const val TEXT = "text"
+        const val WHAT = "what"
+        const val CHAT = "chat"
+        const val PARCEL = "parcel"
+        const val MESSAGE = "message"
+        const val ADDRESS = "address"
     }
 }
 
-/** Android 10 and 11: the code is copied only once the phone is unlocked. */
+/** Android 10 and 11: a button that needs an unlock asks here, then does its work. */
 class CopyActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val code = intent.getStringExtra(ActionReceiver.CODE) ?: return finish()
+        val what = intent.getStringExtra(ActionReceiver.WHAT) ?: return finish()
         val keyguard = getSystemService(KeyguardManager::class.java)
-        if (!keyguard.isKeyguardLocked) return done(code)
+        if (!keyguard.isKeyguardLocked) return done(what)
         keyguard.requestDismissKeyguard(
             this,
             object : KeyguardManager.KeyguardDismissCallback() {
-                override fun onDismissSucceeded() = done(code)
+                override fun onDismissSucceeded() = done(what)
                 override fun onDismissCancelled() = finish()
                 override fun onDismissError() = finish()
             },
         )
     }
 
-    private fun done(code: String) {
-        copyCode(this, code)
+    private fun done(what: String) {
+        if (what == ActionReceiver.OPEN) {
+            val chat = intent.getStringExtra(ActionReceiver.CHAT)?.toLongOrNull() ?: 0
+            startActivity(openChat(this, chat))
+        } else {
+            sendBroadcast(Intent(this, ActionReceiver::class.java).setAction(what).putExtras(intent))
+        }
         finish()
     }
 }
+
+fun openChat(context: Context, chatId: Long): Intent = Intent(context, MainActivity::class.java)
+    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+    .apply { if (chatId > 0) putExtra(LaunchParser.EXTRA_CHAT_ID, chatId).data = Uri.fromParts("open", "$chatId", null) }

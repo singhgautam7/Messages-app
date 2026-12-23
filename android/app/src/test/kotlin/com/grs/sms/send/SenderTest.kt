@@ -408,9 +408,8 @@ class SenderTest {
     }
 
     @Test
-    fun aGroupNeedsSeparateSms() = runBlocking {
+    fun aGroupSetToSeparateTextsSendsOneEach() = runBlocking {
         chat = f.index.chatFor(listOf(person, "+919800010001"))
-        assertEquals("E-41", send().errorId)
         settings.set("mms.group", "sms")
         val id = send().id
         assertEquals(id, send().id)

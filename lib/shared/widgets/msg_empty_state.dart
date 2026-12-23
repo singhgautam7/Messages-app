@@ -8,6 +8,9 @@ class MsgEmptyState extends StatelessWidget {
   final String title;
   final String description;
   final String? actionLabel;
+
+  /// Null for an action that adds nothing.
+  final IconData? actionIcon;
   final VoidCallback? onAction;
 
   const MsgEmptyState({
@@ -16,6 +19,7 @@ class MsgEmptyState extends StatelessWidget {
     required this.title,
     required this.description,
     this.actionLabel,
+    this.actionIcon = Icons.add_rounded,
     this.onAction,
   });
 
@@ -102,7 +106,7 @@ class MsgEmptyState extends StatelessWidget {
               const SizedBox(height: MsgSpace.md),
               FilledButton.icon(
                 onPressed: onAction,
-                icon: const Icon(Icons.add_rounded, size: 20),
+                icon: actionIcon == null ? null : Icon(actionIcon, size: 20),
                 label: Text(
                   actionLabel!,
                   style: localeFont(

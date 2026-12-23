@@ -13,6 +13,10 @@ class IndexStats(val count: Int, val maxId: Long, val newestMs: Long, val unread
 
 class ReadTarget(val id: Long, val kind: Int, val providerId: Long)
 
+class BucketCount(val startMs: Long, val count: Int)
+
+class ChatTotal(val chatId: Long, val count: Int)
+
 class Body(val id: Long, val body: String) {
     override fun toString() = "Body"
 }
@@ -96,6 +100,62 @@ interface MessageDao {
     /** Oldest first. */
     @Query(Sql.NEWER)
     fun newer(chatId: Long, date: Long, id: Long, limit: Int): List<MessageEntity>
+
+    // ── lists, clean-up and analytics ──
+
+    @Query("SELECT id FROM message WHERE chat_id IN (:chatIds) AND (:category = 0 OR category = :category)")
+    fun idsOf(chatIds: List<Long>, category: Int): List<Long>
+
+    @Query("SELECT COUNT(*) FROM message WHERE chat_id IN (:chatIds) AND category != :category")
+    fun countOutside(chatIds: List<Long>, category: Int): Int
+
+    @Query("SELECT id FROM message WHERE id > :after ORDER BY id LIMIT :limit")
+    fun idsAfter(after: Long, limit: Int): List<Long>
+
+    @Query("SELECT * FROM message WHERE fingerprint IN (:fingerprints)")
+    fun byPrints(fingerprints: List<Long>): List<MessageEntity>
+
+    @Query("SELECT * FROM message WHERE starred = 1 AND date_ms <= :date AND (date_ms < :date OR id < :id) ORDER BY date_ms DESC, id DESC LIMIT :limit")
+    fun starred(date: Long, id: Long, limit: Int): List<MessageEntity>
+
+    @Query(
+        "SELECT m.* FROM user_state u CROSS JOIN message m ON m.fingerprint = u.fingerprint " +
+            "WHERE u.category IS NOT NULL AND m.date_ms <= :date AND (m.date_ms < :date OR m.id < :id) ORDER BY m.date_ms DESC, m.id DESC LIMIT :limit",
+    )
+    fun moved(date: Long, id: Long, limit: Int): List<MessageEntity>
+
+    @Query("SELECT COUNT(*) FROM message WHERE starred = 1")
+    fun starredCount(): Int
+
+    @Query("SELECT COUNT(*) FROM message WHERE state = 1 AND send_at > :now")
+    fun scheduledCount(now: Long): Int
+
+    @Query("SELECT id FROM message WHERE category = :category AND date_ms < :before AND starred = 0 AND state != 1 LIMIT :limit")
+    fun oldIds(category: Int, before: Long, limit: Int): List<Long>
+
+    @Query("SELECT MIN(date_ms) FROM message WHERE category = :category AND starred = 0 AND state != 1")
+    fun oldest(category: Int): Long?
+
+    @Query(
+        "SELECT m.id FROM chat c CROSS JOIN message m ON m.chat_id = c.id " +
+            "WHERE c.place = 2 AND m.date_ms < :before AND m.starred = 0 AND m.state != 1 LIMIT :limit",
+    )
+    fun oldBlockedIds(before: Long, limit: Int): List<Long>
+
+    @Query("SELECT MIN(m.date_ms) FROM chat c CROSS JOIN message m ON m.chat_id = c.id WHERE c.place = 2 AND m.starred = 0 AND m.state != 1")
+    fun oldestBlocked(): Long?
+
+    @Query(
+        "SELECT MIN(date_ms) AS startMs, COUNT(*) AS count FROM message WHERE incoming = 1 AND date_ms >= :from " +
+            "GROUP BY strftime(:format, date_ms / 1000, 'unixepoch', 'localtime') ORDER BY startMs",
+    )
+    fun perBucket(from: Long, format: String): List<BucketCount>
+
+    @Query("SELECT category, COUNT(*) AS total, SUM(is_otp) AS unread FROM message WHERE incoming = 1 AND date_ms >= :from GROUP BY category")
+    fun perCategory(from: Long): List<CategoryCount>
+
+    @Query("SELECT chat_id AS chatId, COUNT(*) AS count FROM message WHERE incoming = 1 AND date_ms >= :from GROUP BY chat_id ORDER BY count DESC, chat_id LIMIT :limit")
+    fun topChats(from: Long, limit: Int): List<ChatTotal>
 
     // ── deriving ──
 

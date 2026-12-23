@@ -22,6 +22,13 @@ class FakeTelephony : ContentProvider() {
 
     lateinit var db: SQLiteDatabase
 
+    /** What Android's MMS tables also have, for tests that write picture messages. */
+    fun addSendColumns() {
+        for (column in listOf("tr_id TEXT", "m_cls TEXT", "v INTEGER", "ct_t TEXT")) db.execSQL("ALTER TABLE mms ADD $column")
+        for (column in listOf("seq INTEGER", "cid TEXT", "chset INTEGER")) db.execSQL("ALTER TABLE part ADD $column")
+        db.execSQL("ALTER TABLE addr ADD charset INTEGER")
+    }
+
     override fun onCreate(): Boolean {
         db = SQLiteDatabase.create(null)
         // As Android: no AUTOINCREMENT, so the id of the newest row is used again.
@@ -90,9 +97,23 @@ class FakeTelephony : ContentProvider() {
 
     override fun insert(uri: Uri, values: ContentValues?): Uri? {
         fail?.let { throw it }
+        if (uri.authority == "mms") return insertMms(uri, ContentValues(values))
         if (refuseSubId && values!!.containsKey("sub_id")) return null
         val id = db.insert("sms", null, ContentValues(values).apply { put("thread_id", getAsString("address").hashCode()) })
         return if (id < 0) null else Uri.parse("content://sms/$id")
+    }
+
+    private fun insertMms(uri: Uri, values: ContentValues): Uri {
+        val path = uri.pathSegments
+        return when (path.getOrNull(1)) {
+            "addr" -> uri.also { db.insertOrThrow("addr", null, values.apply { put("msg_id", path[0].toLong()) }) }
+            "part" -> {
+                val id = db.insertOrThrow("part", null, values.apply { put("mid", path[0].toLong()) })
+                files[id] = File.createTempFile("part", null)
+                Uri.parse("content://mms/part/$id")
+            }
+            else -> Uri.parse("content://mms/${db.insertOrThrow("mms", null, values)}")
+        }
     }
 
     override fun update(uri: Uri, values: ContentValues?, selection: String?, args: Array<String>?): Int {
@@ -108,7 +129,7 @@ class FakeTelephony : ContentProvider() {
     }
 
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor =
-        ParcelFileDescriptor.open(files[uri.lastPathSegment!!.toLong()] ?: throw SQLiteException(), ParcelFileDescriptor.MODE_READ_ONLY)
+        ParcelFileDescriptor.open(files[uri.lastPathSegment!!.toLong()] ?: throw SQLiteException(), ParcelFileDescriptor.parseMode(mode))
 
     override fun getType(uri: Uri): String? = null
 

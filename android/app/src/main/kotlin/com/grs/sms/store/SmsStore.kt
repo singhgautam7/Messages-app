@@ -130,6 +130,58 @@ class SmsStore(
         check(resolver.update(Uri.withAppendedPath(Sms.CONTENT_URI, "$id"), values, null, null) > 0)
     }
 
+    // ── picture messages going out ──
+
+    /** Into the MMS outbox with its addresses and parts, before the radio hears of it. Nothing is left on failure. */
+    fun insertOutgoingMms(recipients: List<String>, text: String, files: List<Pdu.Part>, dateMs: Long, subId: Int): Stored<Long> = write {
+        val values = ContentValues().apply {
+            put("msg_box", Sms.MESSAGE_TYPE_OUTBOX)
+            put("m_type", SEND_REQ)
+            put("date", dateMs / 1000)
+            put("read", 1)
+            put("seen", 1)
+            put("v", PduHeaders.CURRENT_MMS_VERSION)
+            put("ct_t", "application/vnd.wap.multipart.mixed")
+            put("tr_id", "T$dateMs")
+            put("m_cls", "personal")
+            put("m_size", files.sumOf { it.bytes.size.toLong() } + text.toByteArray().size)
+            thread(recipients)?.let { put("thread_id", it) }
+            if (subId >= 0) put(Sms.SUBSCRIPTION_ID, subId)
+        }
+        val id = insert(Uri.parse("content://mms/outbox"), values)?.lastPathSegment?.toLongOrNull() ?: error("not saved")
+        try {
+            insertAddress(id, "insert-address-token", FROM)
+            recipients.forEach { insertAddress(id, it, PduHeaders.TO) }
+            val parts = Uri.parse("content://mms/$id/part")
+            val words = if (text.isEmpty()) emptyList() else listOf(Pdu.Part("text/plain", "text_0.txt", "UTF-8", text.toByteArray()))
+            (words + files).forEachIndexed { i, part -> insertPart(parts, i, part) }
+        } catch (e: Exception) {
+            resolver.delete(Uri.parse("content://mms/$id"), null, null)
+            throw e
+        }
+        id
+    }
+
+    /** Who a stored MMS goes to and what is in it, to compose the PDU. Null when a part can't be read. */
+    fun outgoingMms(id: Long): Pair<List<String>, List<Pdu.Part>>? = read {
+        val to = mutableListOf<String>()
+        query(Uri.parse("content://mms/$id/addr"), arrayOf("address", "type"), null, null, null) { a ->
+            while (a.moveToNext()) if (a.long("type").toInt() == PduHeaders.TO) a.string("address")?.let(to::add)
+        }
+        to.distinct() to allParts(id).map { p ->
+            val name = p.part.name ?: "text_0.txt"
+            val text = p.text
+            val bytes = text?.toByteArray()
+                ?: checkNotNull(resolver.openInputStream(Uri.withAppendedPath(PARTS, "${p.part.partId}"))).use { it.readBytes() }
+            Pdu.Part(p.part.mime, name, if (text != null) "UTF-8" else null, bytes)
+        }
+    }.orNull()
+
+    fun setMmsBox(id: Long, box: Int): Stored<Unit> = write {
+        val values = ContentValues().apply { put("msg_box", box) }
+        check(resolver.update(Uri.parse("content://mms/$id"), values, null, null) > 0)
+    }
+
     fun setRead(kind: Int, ids: List<Long>, read: Boolean): Stored<Int> = write {
         val values = ContentValues().apply {
             put(Sms.READ, if (read) 1 else 0)
@@ -445,6 +497,7 @@ class SmsStore(
         const val CHUNK = 500
         const val FROM = 137
         const val NOTIFICATION = 130
+        const val SEND_REQ = 128
         val PARTS: Uri = Uri.parse("content://mms/part")
     }
 }

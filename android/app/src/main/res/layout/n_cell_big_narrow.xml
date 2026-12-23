@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TextView android:id="@+id/cell" xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="30dp" android:layout_height="52dp" android:layout_marginEnd="3dp" android:background="@drawable/n_cell" android:gravity="center" android:includeFontPadding="false" android:textSize="26dp" android:textStyle="bold" android:textColor="@color/n_on_otp"/>

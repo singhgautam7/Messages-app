@@ -1,0 +1,103 @@
+import 'package:messages/core/channel/api.g.dart';
+import 'package:mocktail/mocktail.dart';
+
+import '../home/support.dart';
+
+export '../home/support.dart';
+
+SenderEntry entry(ChatRow r, {String? address, Chip? chip, int count = 0}) => SenderEntry(
+  chatId: r.chatId,
+  senderKey: r.title,
+  title: r.title,
+  kind: r.kind,
+  colorSeed: r.colorSeed,
+  isContact: r.isContact,
+  address: address ?? r.title,
+  chip: chip,
+  count: count,
+);
+
+Found found(ChatRow from, int id, String text, int time, {Chip chip = Chip.others}) => Found(
+  from: entry(from),
+  message: MessageRow(
+    id: id,
+    incoming: true,
+    text: text,
+    timeMs: time,
+    sentMs: time,
+    chip: chip,
+    state: MessageState.values.first,
+    starred: true,
+    scam: false,
+    mms: false,
+    picture: PictureState.values.first,
+    attachments: [],
+  ),
+);
+
+final _results = [
+  found(otp, 1, '482913 is your OTP to pay Rs.1,299 at BlueKart. Do not share it.', at(18, 38)),
+  found(swift, 2, 'Your BlueKart order is out for delivery today', at(14, 10)),
+  found(bank, 3, 'Rs.2,450.00 debited from A/c XX4821 at BlueKart', at(13, 12)),
+];
+
+BinRow _binned(ChatRow r, int days, {bool code = false}) => BinRow(
+  binId: r.chatId,
+  title: r.title,
+  kind: r.kind,
+  colorSeed: r.colorSeed,
+  isContact: r.isContact,
+  text: code ? 'OTP message' : r.preview,
+  otp: code,
+  timeMs: r.timeMs,
+  daysLeft: days,
+);
+
+/// The boards' sample world with something on every page of the library.
+FakeEngine libraryEngine() {
+  final e = sampleEngine();
+  when(e.chats.libraryCounts)
+      .thenAnswer((_) async => LibraryCounts(scheduled: 1, starred: 4, archived: 2, blocked: 1, bin: 4));
+  when(() => e.chats.otherMessages(any(), any())).thenAnswer((_) async => 3);
+  when(() => e.chats.listed(any(), any(), any())).thenAnswer((i) async => ChatPage(
+    rows: i.positionalArguments[0] == true ? [scam] : [amma, trek],
+  ));
+  when(() => e.chats.binPage(any(), any())).thenAnswer((_) async => BinPage(
+    rows: [_binned(shop, 29), _binned(otp, 29, code: true), _binned(gate, 22), _binned(swift, 3)],
+    total: 4,
+  ));
+  when(e.chats.senderRules).thenAnswer((_) async => [
+    entry(shop, chip: Chip.promotional),
+    entry(swift, chip: Chip.delivery),
+  ]);
+  when(e.chats.blockedSenders).thenAnswer((_) async => [entry(scam)]);
+  when(e.chats.searchHistory).thenAnswer((_) async => ['bluekart', 'electricity bill', 'gate code']);
+  when(() => e.chats.senders(any())).thenAnswer((i) async => i.positionalArguments[0] == 'bluekart'
+      ? [entry(otp, address: 'VM-BLUKRT-S and 1 more')]
+      : <SenderEntry>[]);
+  when(() => e.thread.search(any(), any(), any())).thenAnswer((i) async {
+    final q = i.positionalArguments[0] as SearchQuery;
+    final rows = q.text == 'zzz' ? <Found>[] : _results;
+    return FoundPage(rows: rows, total: rows.length);
+  });
+  when(() => e.thread.starred(any(), any())).thenAnswer((_) async => FoundPage(rows: _results));
+  when(() => e.thread.moved(any(), any())).thenAnswer((_) async => FoundPage(rows: [
+    found(swift, 7, 'Your parcel reaches the hub tonight', at(14, 10), chip: Chip.delivery),
+    found(shop, 8, 'Your order has been packed', at(11, 0), chip: Chip.delivery),
+  ]));
+  when(() => e.chats.analytics(any(), any())).thenAnswer((_) async => Analytics(
+    days: [for (var d = 1; d <= 8; d++) DayCount(startMs: at(0, 0, d), count: [9, 14, 11, 22, 8, 17, 12, 14][d - 1])],
+    chips: [
+      ChipTotal(chip: Chip.promotional, count: 41),
+      ChipTotal(chip: Chip.personal, count: 28),
+      ChipTotal(chip: Chip.transactions, count: 19),
+      ChipTotal(chip: Chip.otp, count: 7),
+      ChipTotal(chip: Chip.delivery, count: 6),
+    ],
+    codes: 7,
+    parcels: 6,
+    top: [entry(shop, count: 11), entry(meera, count: 9), entry(bank, count: 8)],
+  ));
+  return e;
+}
+

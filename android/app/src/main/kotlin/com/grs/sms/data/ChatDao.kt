@@ -27,6 +27,13 @@ object Sql {
         "AND c.place = 0 AND c.pinned = 0 AND (:unreadOnly = 0 OR s.unread > 0) " +
         "ORDER BY s.last_date DESC, s.chat_id DESC LIMIT :limit"
 
+    /** Archived or blocked chats, newest first. */
+    const val LISTED = LIST +
+        "FROM chat c CROSS JOIN chat_summary s ON s.chat_id = c.id AND s.category = 0 " +
+        "CROSS JOIN message m ON m.id = s.last_message_id " +
+        "WHERE c.place = :place AND s.last_date <= :date AND (s.last_date < :date OR s.chat_id < :chatId) " +
+        "ORDER BY s.last_date DESC, s.chat_id DESC LIMIT :limit"
+
     const val COUNTS =
         "SELECT s.category, COUNT(*) AS total, SUM(s.unread > 0) AS unread " +
             "FROM chat_summary s CROSS JOIN chat c ON c.id = s.chat_id " +
@@ -88,6 +95,20 @@ interface ChatDao {
 
     @Query(Sql.PAGE)
     fun page(category: Int, unreadOnly: Boolean, date: Long, chatId: Long, limit: Int): List<ListRow>
+
+    @Query(Sql.LISTED)
+    fun listed(place: Int, date: Long, chatId: Long, limit: Int): List<ListRow>
+
+    /** [like] is a LIKE pattern with `\` as its escape. */
+    @Query(
+        "SELECT c.* FROM chat c CROSS JOIN chat_summary s ON s.chat_id = c.id AND s.category = 0 " +
+            "WHERE c.contact_name LIKE :like ESCAPE '\\' OR c.address LIKE :like ESCAPE '\\' " +
+            "ORDER BY s.last_date DESC LIMIT :limit",
+    )
+    fun matching(like: String, limit: Int): List<ChatEntity>
+
+    @Query("SELECT COUNT(*) FROM chat c CROSS JOIN chat_summary s ON s.chat_id = c.id AND s.category = 0 WHERE c.place = :place")
+    fun inPlace(place: Int): Int
 
     @Query(Sql.COUNTS)
     fun counts(): List<CategoryCount>

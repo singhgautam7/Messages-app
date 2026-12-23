@@ -1,0 +1,226 @@
+import 'package:flutter/material.dart' hide Chip;
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:messages/app/routes.dart';
+import 'package:messages/core/channel/parcels.g.dart';
+import 'package:messages/features/home/home_page.dart';
+import 'package:messages/features/parcels/delivery_stack.dart';
+import 'package:messages/features/parcels/parcel_card.dart';
+import 'package:messages/features/parcels/parcels_data.dart';
+import 'package:mocktail/mocktail.dart';
+
+import '../home/support.dart';
+
+class MockParcelsApi extends Mock implements ParcelsApi {}
+
+ParcelsCard lamp() => ParcelsCard(
+  id: 1,
+  title: 'Desk lamp',
+  subtitle: 'BlueKart by SwiftEx',
+  state: ParcelsState.open,
+  status: 5,
+  statusText: 'Out for delivery',
+  statusMs: at(14, 10),
+  lastMs: at(14, 10),
+  done: 5,
+  steps: 6,
+  expectedDay: DateTime.utc(2027, 1, 8).millisecondsSinceEpoch ~/ Duration.millisecondsPerDay,
+  code: '7314',
+  cashMinor: 34900,
+  currency: 'INR',
+  tracking: 'SW00098811',
+  order: 'OD00012398',
+  shop: 'BlueKart',
+  link: 'https://track.swiftex.example.com/SW00098811',
+  senders: 'BlueKart and SwiftEx',
+  texts: 4,
+  senderCount: 2,
+  chatId: 1,
+  messageId: 1,
+);
+
+ParcelsCard kurta() => ParcelsCard(
+  id: 2,
+  title: 'Return pickup: Kurta',
+  subtitle: 'BlueKart',
+  state: ParcelsState.open,
+  status: 14,
+  statusText: 'Pickup booked',
+  statusMs: at(11, 0, 7),
+  lastMs: at(11, 0, 7),
+  done: 1,
+  steps: 3,
+  expectedDay: DateTime.utc(2027, 1, 9).millisecondsSinceEpoch ~/ Duration.millisecondsPerDay,
+  order: 'OD00012207',
+  shop: 'BlueKart',
+);
+
+ParcelsCard quiet() => ParcelsCard(
+  id: 3,
+  title: 'Parcel from Willow Crafts',
+  subtitle: 'Willow Crafts',
+  state: ParcelsState.asking,
+  status: 3,
+  statusText: 'Shipped',
+  statusMs: at(10, 0, 0),
+  lastMs: at(10, 0, 0),
+  done: 3,
+  steps: 6,
+);
+
+ParcelsCard maybe() => ParcelsCard(
+  id: 4,
+  title: 'Pressure cooker',
+  subtitle: 'BlueKart',
+  state: ParcelsState.open,
+  status: 3,
+  statusText: 'Shipped',
+  statusMs: at(9, 5),
+  lastMs: at(9, 5),
+  done: 3,
+  steps: 6,
+  order: 'OD00012345',
+  maybeId: 1,
+  maybeText: 'SwiftEx also has a parcel for you, SW00098811.',
+);
+
+ParcelsCard closed(int id, String title, String status, int day, {ParcelsState state = ParcelsState.closed}) => ParcelsCard(
+  id: id,
+  title: title,
+  subtitle: 'BlueKart',
+  shop: 'BlueKart',
+  state: state,
+  status: 7,
+  statusText: status,
+  statusMs: at(10, 0, day),
+  lastMs: at(10, 0, day),
+  closedMs: at(10, 0, day),
+  done: 6,
+  steps: 6,
+);
+
+MockParcelsApi api(List<ParcelsCard> cards) {
+  registerFallbackValue(ParcelsAction.delivered);
+  final a = MockParcelsApi();
+  when(a.open).thenAnswer((_) async => cards);
+  when(() => a.closed(any(), any(), any())).thenAnswer(
+    (_) async => [closed(9, 'Bedsheet set', 'Delivered', 2), closed(8, 'Phone case', 'Delivered', -2), closed(7, 'Water bottle', 'Cancelled', -4)],
+  );
+  when(() => a.details(any())).thenAnswer(
+    (_) async => ParcelsDetails(
+      card: lamp(),
+      timeline: [
+        ParcelsStep(statusText: 'Out for delivery', atMs: at(14, 10), body: 'Out for delivery today before 8 PM. Code 7314. Pay Rs.349', sender: 'VM-SWFTEX-S', chatId: 1, messageId: 3),
+        ParcelsStep(statusText: 'In transit', atMs: at(6, 20), body: 'Your parcel SW00098811 reached the city hub', sender: 'VM-SWFTEX-S', chatId: 1, messageId: 2),
+        ParcelsStep(statusText: 'Shipped', atMs: at(12, 0, 6), body: 'Your Desk lamp has shipped with SwiftEx', sender: 'JD-BLUKRT-S', chatId: 2, messageId: 1),
+      ],
+    ),
+  );
+  when(() => a.candidates(any())).thenAnswer((_) async => [kurta()]);
+  return a;
+}
+
+Future<void> openApp(WidgetTester t, MockParcelsApi a, {String mode = 'light', double scale = 1, double height = 780, String? path, String motion = 'off'}) async {
+  await pumpApp(
+    t,
+    sampleEngine(),
+    prefs: {'ui.theme': mode, 'ui.header': 'normal', 'home.openChip': 'delivery', 'home.firstCardSeen': true, 'ui.motion': motion},
+    height: height,
+    textScale: scale,
+    overrides: [parcelsApiProvider.overrideWithValue(a)],
+  );
+  if (path != null) {
+    GoRouter.of(t.element(find.byType(HomePage))).push(path);
+  }
+  await settle(t);
+}
+
+void board(
+  String name,
+  List<ParcelsCard> Function() cards, {
+  String? path,
+  double scale = 1,
+  double height = 780,
+  String motion = 'off',
+  Future<void> Function(WidgetTester)? open,
+}) {
+  for (final mode in ['light', 'dark']) {
+    testWidgets('$name $mode', (t) async {
+      await openApp(t, api(cards()), mode: mode, path: path, scale: scale, height: height, motion: motion);
+      await open?.call(t);
+      await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/$name.$mode.png'));
+    });
+  }
+}
+
+void main() {
+  // The tracking and order numbers are set in the bundled mono font.
+  setUpAll(() => (FontLoader('JetBrainsMono')..addFont(rootBundle.load('assets/fonts/JetBrainsMono-Regular.ttf'))).load());
+  List<ParcelsCard> all() => [lamp(), kurta(), maybe(), quiet()];
+  board('delivery', all);
+  board('delivery_one', () => [lamp()]);
+  board('delivery_list', all, height: 1472, open: (t) async {
+    await t.tap(find.text('Show all'));
+    await settle(t);
+  });
+  board('delivery_swipe', all, motion: 'expressive', open: (t) async {
+    final g = await t.startGesture(t.getCenter(find.byType(DeliveryCard).last));
+    await g.moveBy(const Offset(-20, 0));
+    await g.moveBy(const Offset(-130, 0));
+    await t.pump();
+  });
+  board('delivery_states', () => [maybe()]);
+  board('delivery_asking', () => [quiet()]);
+  board('delivery_menu', all, open: (t) async {
+    await t.tap(find.bySemanticsLabel('Card actions').first);
+    await settle(t);
+  });
+  board('delivery_link', all, open: (t) async {
+    await t.tap(find.bySemanticsLabel('Card actions').first);
+    await settle(t);
+    await t.tap(find.text('Open tracking link'));
+    await settle(t);
+  });
+  board('delivery_details', all, path: '/deliveries/parcel/1', height: 864);
+  board('delivery_closed', all, path: Routes.closedDeliveries);
+  board('delivery_large', () => [lamp()], scale: 2);
+
+  testWidgets('a swipe past 40% moves to the next card', (t) async {
+    await openApp(t, api(all()));
+    expect(find.text('1 of 4'), findsOneWidget);
+    await t.drag(find.byType(DeliveryStack), const Offset(-60, 0));
+    await settle(t);
+    expect(find.text('1 of 4'), findsOneWidget);
+    await t.drag(find.byType(DeliveryCard).last, const Offset(-250, 0));
+    await settle(t);
+    expect(find.text('2 of 4'), findsOneWidget);
+    await t.drag(find.byType(DeliveryCard).last, const Offset(250, 0));
+    await settle(t);
+    expect(find.text('1 of 4'), findsOneWidget);
+  });
+
+  testWidgets('mark as delivered offers Undo', (t) async {
+    final a = api(all());
+    when(() => a.act(1, ParcelsAction.delivered)).thenAnswer((_) async => 5);
+    when(() => a.undo(5)).thenAnswer((_) async {});
+    await openApp(t, a);
+    await t.tap(find.bySemanticsLabel('Card actions').first);
+    await settle(t);
+    await t.tap(find.text('Mark as delivered'));
+    await settle(t);
+    expect(find.text('Desk lamp marked as delivered'), findsOneWidget);
+    await t.tap(find.text('Undo'));
+    await settle(t);
+    verify(() => a.undo(5)).called(1);
+    await drainSnack(t);
+  });
+
+  test('expected and status times', () {
+    final c = lamp();
+    expect(expectedLine(c, now: now, h24: false), 'Arrives today');
+    expect(expectedLine(kurta(), now: now, h24: false), 'Tomorrow, Sat 9 Jan');
+    expect(statusTime(at(19, 42, 7), now: now, h24: false), 'yesterday, 7:42 PM');
+    expect(cashText(34900, 'INR'), '₹349');
+  });
+}

@@ -2,7 +2,7 @@
 /// link than turn an amount, an account number, a code or a date into one.
 library;
 
-enum LinkKind { web, email, phone }
+enum LinkKind { web, email, phone, upi }
 
 class TextLink {
   const TextLink(this.start, this.end, this.kind, this.value);
@@ -19,6 +19,8 @@ const _tlds = 'com|in|net|org|co|io|gov|edu|info|biz|app|dev|xyz|online|site|sho
 
 final _pattern = RegExp(
   r'(?<email>[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,})'
+  // A UPI ID has no dot after the @.
+  r'|(?<upi>(?<![\w.@-])[A-Za-z0-9._-]{2,}@[A-Za-z]{2,}(?![\w-]|\.[A-Za-z]))'
   r'|(?<url>(?:[Hh][Tt][Tt][Pp][Ss]?://|[Ww][Ww][Ww]\.)[^\s<>"]+)'
   r'|(?<domain>(?<![\w@.-])(?:[A-Za-z0-9-]+\.)*[A-Za-z0-9-]*[A-Za-z][A-Za-z0-9-]+\.(?:' '$_tlds' r')(?![\w-])(?:[/?#][^\s<>"]*)?)'
   r'|(?<phone>(?<![\w.,/+*#₹$-])\+?\d(?:[ -]?\d){6,14}(?![\w/*#]|[.,:-]\d))',
@@ -39,6 +41,8 @@ List<TextLink> findLinks(String text) {
     var found = m[0]!;
     if (m.namedGroup('email') != null) {
       out.add(TextLink(m.start, m.end, LinkKind.email, 'mailto:$found'));
+    } else if (m.namedGroup('upi') != null) {
+      out.add(TextLink(m.start, m.end, LinkKind.upi, found));
     } else if (m.namedGroup('phone') != null) {
       final digits = found.replaceAll(RegExp(r'[^\d+]'), '');
       if (!_isPhone(digits) || _notPhone.hasMatch(text.substring(0, m.start))) continue;

@@ -17,6 +17,8 @@ import androidx.core.app.RemoteInput
 import com.grs.sms.Category
 import com.grs.sms.MainActivity
 import com.grs.sms.R
+import com.grs.sms.rules.Outcome
+import com.grs.sms.rules.Style
 import com.grs.sms.sorting.Otp
 import com.grs.sms.sorting.Senders
 import com.grs.sms.store.IncomingSms
@@ -43,6 +45,9 @@ class Post(
     val notSaved: Boolean = false,
     /** The line is about the user's own reply. */
     val mine: Boolean = false,
+    /** What the matching rule said, or null. */
+    val rule: Outcome? = null,
+    val subId: Int = -1,
 ) {
     override fun toString() = "Post"
 }
@@ -52,7 +57,11 @@ class Post(
  * after the process has died.
  */
 @SuppressLint("MissingPermission") // Without the permission Android drops it and the message is still stored.
-class Notifier(private val context: Context, private val settings: Settings = Settings(context)) {
+class Notifier(
+    private val context: Context,
+    private val settings: Settings = Settings(context),
+    private val money: (String, String, Long) -> MoneyLine? = ::moneyLine,
+) {
     private val manager = context.getSystemService(NotificationManager::class.java)
 
     /** One message inside a notification. [who] is null for the user's own reply. */
@@ -94,25 +103,116 @@ class Notifier(private val context: Context, private val settings: Settings = Se
         channels()
         when {
             p.category == Category.PERSONAL && p.chatId > 0 -> chat(p, plain, silent)
-            p.category == Category.PROMOTIONAL -> promo(p, plain, silent)
+            // A promotion a rule wants heard stands on its own.
+            p.category == Category.PROMOTIONAL && !loud(p) -> promo(p, plain, silent)
             else -> single(p, plain, silent)
         }
     }
 
+    private fun loud(p: Post) = p.rule?.style == Style.LOUD || p.rule?.style == Style.FULL_SCREEN
+
+    /** The rule's own channel when it has one. A rule never takes a message off its kind's channel by failing. */
+    private fun channelFor(p: Post): String =
+        p.rule?.let { runCatching { RuleChannels.ensure(context, it, null) }.getOrNull() } ?: channel(p.category)
+
     private fun single(p: Post, plain: () -> String?, silent: Boolean) {
-        val title = if (p.scam) string(R.string.notify_scam) else p.title
-        val builder = base(p, channel(p.category), title, p.body)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(p.body))
+        val code = if (p.isOtp && !p.scam) Otp.code(p.body) else null
+        val line = if (!p.scam && (code != null || p.category == Category.TRANSACTIONS)) {
+            runCatching { money(p.address, p.body, p.timeMs) }.getOrNull()
+        } else {
+            null
+        }
+        val moneyCard = code == null && line != null
+        val title = when {
+            p.scam -> string(R.string.notify_scam)
+            code != null && line?.party != null -> context.getString(R.string.notify_otp_title, code, line.amount, line.party)
+            moneyCard -> listOfNotNull(Layouts.signed(line!!), line.party?.let { context.getString(if (line.incoming) R.string.notify_from_party else R.string.notify_to, it) }).joinToString(" ")
+            else -> p.title
+        }
+        val text = if (moneyCard) listOfNotNull(listOfNotNull(line!!.bank, line.account).joinToString(" ").ifEmpty { null }, line.means).joinToString(", ").ifEmpty { p.body } else p.body
+        val builder = base(p, channelFor(p), title, text).setStyle(NotificationCompat.BigTextStyle().bigText(p.body))
+        // Any failure here leaves the plain template.
+        runCatching {
+            val layouts = Layouts(context)
+            val note = p.rule?.note
+            when {
+                p.scam -> layouts.scam(p.title, p.body, note)
+                code != null && code.length <= MAX_CELLS -> layouts.otp(code, line, p.title, p.body, note)
+                moneyCard -> layouts.money(line!!, p.body, note)
+                note != null -> layouts.noted(p.title, p.body, note)
+                else -> null
+            }
+        }.getOrNull()?.let { custom(builder, p, it) }
         if (p.chatId > 0) builder.setGroup("chat:${p.chatId}")
         val old = plain()
         // In place when a plain one is up: one notification, one sound.
         val tag = old ?: "msg:${if (p.ref != 0L) p.ref else -unique.incrementAndGet()}"
-        if (old != null) builder.setOnlyAlertOnce(true)
+        if (old != null && p.rule?.style != Style.FULL_SCREEN) builder.setOnlyAlertOnce(true)
         if (silent) builder.setSilent(true)
-        val code = if (p.isOtp && !p.scam) Otp.code(p.body) else null
-        if (code != null) builder.addAction(copy(tag, code))
-        if (p.ref != 0L) builder.addAction(read(tag, R.string.notify_mark_read))
+        val read = if (p.ref != 0L) read(tag, R.string.notify_mark_read) else null
+        val delete = if (p.ref != 0L && binMessages != null) guarded(R.string.notify_delete, tag, ActionReceiver.DELETE) else null
+        when {
+            p.scam -> {
+                (delete ?: read)?.let { builder.addAction(it) }
+                if (blockSender != null) builder.addAction(guarded(R.string.notify_block, tag, ActionReceiver.BLOCK, ActionReceiver.ADDRESS to p.address))
+            }
+            code != null -> {
+                builder.addAction(copy(tag, code))
+                (delete ?: read)?.let { builder.addAction(it) }
+            }
+            moneyCard -> {
+                if (p.chatId > 0) builder.addAction(details(tag, p.chatId))
+                read?.let { builder.addAction(it) }
+            }
+            else -> read?.let { builder.addAction(it) }
+        }
+        alert(p, tag, builder, silent)
         put(tag, builder, p, listOf(Line(p.ref, p.title, p.body, p.timeMs)))
+        if (p.chatId > 0) runCatching { summary(p) }
+    }
+
+    private fun custom(builder: NotificationCompat.Builder, p: Post, views: Layouts.Pair) {
+        builder.setStyle(NotificationCompat.DecoratedCustomViewStyle())
+            .setCustomContentView(views.small)
+            .setCustomBigContentView(views.big)
+            .setSubText(if (p.notSaved) string(R.string.notify_not_saved) else null)
+    }
+
+    /** "Grouped by chat": one summary once a chat has two of these up. Children do the alerting. */
+    private fun summary(p: Post) {
+        val group = "chat:${p.chatId}"
+        val children = active().filter { it.notification.group == group && !it.tag.startsWith(GROUP) }.associate {
+            it.tag to (it.notification.extras.getStringArray(TEXTS)?.lastOrNull().orEmpty())
+        } + recent.filter { fresh(it.value) && it.value.post.chatId == p.chatId && it.key.startsWith("msg:") }
+            .mapValues { it.value.lines.last().text }
+        if (children.size < 2) return
+        val style = NotificationCompat.InboxStyle()
+        children.values.take(5).forEach(style::addLine)
+        val builder = NotificationCompat.Builder(context, channel(p.category))
+            .setSmallIcon(R.drawable.ic_stat_messages)
+            .setContentTitle(p.title)
+            .setStyle(style)
+            .setGroup(group)
+            .setGroupSummary(true)
+            .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(locked(p, channel(p.category)))
+            .setContentIntent(open(p.chatId))
+        manager.notify(GROUP + group, ID, builder.build())
+    }
+
+    /** A rule set to full screen. Never over a call. Without the permission Android shows a pop-up instead. */
+    private fun alert(p: Post, tag: String, builder: NotificationCompat.Builder, silent: Boolean) {
+        if (silent || p.rule?.style != Style.FULL_SCREEN) return
+        runCatching {
+            if (inCall(context)) return
+            val line = runCatching { money(p.address, p.body, p.timeMs) }.getOrNull()
+            val intent = AlertActivity.intent(context, p, tag, line?.let(Layouts::signed))
+            builder.setCategory(NotificationCompat.CATEGORY_MESSAGE).setPriority(NotificationCompat.PRIORITY_HIGH).setFullScreenIntent(
+                PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT), true,
+            )
+            AlertActivity.update(intent)
+        }
     }
 
     @Synchronized
@@ -129,7 +229,7 @@ class Notifier(private val context: Context, private val settings: Settings = Se
             val person = line.who?.let { Person.Builder().setName(it).setKey("chat:${p.chatId}").build() }
             style.addMessage(line.text, line.time, person)
         }
-        val builder = base(p, channel(p.category), p.title, lines.last().text)
+        val builder = base(p, channelFor(p), p.title, lines.last().text)
             .setStyle(style)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
         // A letters sender can't be answered, and a group (one address a line) isn't answered from here.
@@ -138,6 +238,7 @@ class Notifier(private val context: Context, private val settings: Settings = Se
         }
         lines.lastOrNull { it.who != null && it.ref != 0L }?.let { builder.addAction(read(tag, R.string.notify_mark_read)) }
         if (p.isOtp) Otp.code(p.body)?.let { builder.addAction(copy(tag, it)) }
+        alert(p, tag, builder, silent)
         moved(tag, builder, p, lines, plain, silent)
     }
 
@@ -146,11 +247,13 @@ class Notifier(private val context: Context, private val settings: Settings = Se
         grouped(p, add(current(PROMO), Line(p.ref, p.title, p.body, p.timeMs)), plain, silent)
 
     private fun grouped(p: Post, lines: List<Line>, plain: () -> String?, silent: Boolean) {
-        val counts = lines.groupingBy { it.who.orEmpty() }.eachCount()
-            .map { (who, n) -> context.getString(R.string.notify_promo_count, n, who) }
+        val counts = lines.groupingBy { it.who.orEmpty() }.eachCount().entries.sortedByDescending { it.value }
+        val top = counts.first()
+        var text = context.resources.getQuantityString(R.plurals.notify_offers, top.value, top.value, top.key)
+        if (counts.size > 1) text = context.getString(R.string.notify_offers_more, text, counts.size - 1)
         val style = NotificationCompat.InboxStyle()
-        counts.forEach(style::addLine)
-        val builder = base(p, PROMOTIONAL, string(R.string.notify_promo), counts.joinToString(", ")).setStyle(style)
+        counts.forEach { style.addLine(context.getString(R.string.notify_promo_count, it.key, it.value)) }
+        val builder = base(p, channelFor(p), string(R.string.notify_promo), text).setStyle(style)
         builder.addAction(read(PROMO, R.string.notify_mark_all_read))
         moved(PROMO, builder, p, lines, plain, silent)
     }
@@ -158,7 +261,7 @@ class Notifier(private val context: Context, private val settings: Settings = Se
     /** Under a shared tag: any plain one for the message is taken down after this one is up. */
     private fun moved(tag: String, builder: NotificationCompat.Builder, p: Post, lines: List<Line>, plain: () -> String?, silent: Boolean) {
         val old = plain()
-        if (old != null || silent) builder.setSilent(true)
+        if ((old != null || silent) && p.rule?.style != Style.FULL_SCREEN) builder.setSilent(true)
         put(tag, builder, p, lines)
         if (old != null) withdraw(old)
     }
@@ -181,7 +284,8 @@ class Notifier(private val context: Context, private val settings: Settings = Se
             .setContentIntent(open(p.chatId))
             // It may be the only copy of an unsaved message, so a tap doesn't clear that one.
             .setAutoCancel(!p.notSaved)
-        if (p.notSaved) builder.setSubText(string(R.string.notify_not_saved))
+        val sub = if (p.notSaved) string(R.string.notify_not_saved) else p.rule?.note
+        if (sub != null) builder.setSubText(sub)
         return builder
     }
 
@@ -196,6 +300,7 @@ class Notifier(private val context: Context, private val settings: Settings = Se
                 putString(TITLE, p.title)
                 putLong(CHAT, p.chatId)
                 putInt(CATEGORY, p.category?.id ?: 0)
+                p.rule?.let { putString(NOTE, it.note) }
             },
         )
         recent.values.removeAll { !fresh(it) }
@@ -210,15 +315,23 @@ class Notifier(private val context: Context, private val settings: Settings = Se
         val mode = runCatching { settings.string("notify.lockScreen") }.getOrDefault("nothing")
         val showCode = runCatching { settings.bool("notify.lockCode") }.getOrDefault(false)
         val code = if (p.isOtp && showCode && mode != "nothing") runCatching { Otp.code(p.body) }.getOrNull() else null
-        val hidden = string(R.string.notify_new_message)
         val text = when {
             mode == "full" -> mask(p.body, code)
             code != null -> context.getString(R.string.notify_code, code)
-            else -> hidden
+            mode == "sender" -> string(R.string.notify_unlock)
+            else -> string(R.string.notify_new_message)
+        }
+        val title = when {
+            mode == "full" -> p.title
+            mode != "sender" -> string(R.string.notify_app)
+            p.isOtp -> context.getString(R.string.notify_new_code, p.title)
+            p.category == Category.DELIVERY -> context.getString(R.string.notify_new_delivery, p.title)
+            p.category == Category.TRANSACTIONS -> string(R.string.notify_new_bank)
+            else -> p.title
         }
         return NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_stat_messages)
-            .setContentTitle(if (mode == "sender" || mode == "full") p.title else string(R.string.notify_app))
+            .setContentTitle(title)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setWhen(p.timeMs)
@@ -228,9 +341,18 @@ class Notifier(private val context: Context, private val settings: Settings = Se
     // ── taking down ──
 
     fun withdraw(tag: String) {
+        val group = active().firstOrNull { it.tag == tag }?.notification?.group ?: recent[tag]?.post?.chatId?.takeIf { it > 0 }?.let { "chat:$it" }
         recent.remove(tag)
         manager.cancel(tag, ID)
+        // A summary left alone goes too. Cancelled with children under it, it would take them along.
+        if (group != null && !tag.startsWith(GROUP)) {
+            val others = active().any { it.tag != tag && it.notification.group == group && !it.tag.startsWith(GROUP) } ||
+                recent.any { fresh(it.value) && "chat:${it.value.post.chatId}" == group && it.key.startsWith("msg:") }
+            if (!others) manager.cancel(GROUP + group, ID)
+        }
     }
+
+    private fun active() = runCatching { manager.activeNotifications.filter { it.id == ID && it.tag != null } }.getOrDefault(emptyList())
 
     /** These messages were read or deleted: they leave their notifications. Never alerts. */
     @Synchronized
@@ -341,19 +463,145 @@ class Notifier(private val context: Context, private val settings: Settings = Se
             .build()
     }
 
-    private fun copy(tag: String, code: String): NotificationCompat.Action {
+    private fun copy(tag: String, code: String, label: Int = R.string.notify_copy_code) =
+        guarded(label, tag, ActionReceiver.COPY, ActionReceiver.CODE to code)
+
+    /** A button that asks for an unlock on a locked phone. */
+    private fun guarded(label: Int, tag: String, what: String, vararg extras: kotlin.Pair<String, String>): NotificationCompat.Action {
         // Before Android 12 a button can't require an unlock itself, so an activity asks.
         val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            broadcast(action(tag, ActionReceiver.COPY).putExtra(ActionReceiver.CODE, code))
+            broadcast(action(tag, what).also { i -> extras.forEach { i.putExtra(it.first, it.second) } })
         } else {
             val activity = Intent(context, CopyActivity::class.java)
-                .setData(Uri.fromParts("notify", tag, ActionReceiver.COPY))
-                .putExtra(ActionReceiver.CODE, code)
+                .setData(Uri.fromParts("notify", tag, what))
+                .putExtra(ActionReceiver.WHAT, what)
+                .putExtra(ActionReceiver.TAG, tag)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            extras.forEach { activity.putExtra(it.first, it.second) }
             PendingIntent.getActivity(context, 0, activity, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         }
-        return NotificationCompat.Action.Builder(0, string(R.string.notify_copy_code), intent)
+        return NotificationCompat.Action.Builder(0, string(label), intent)
             .setAuthenticationRequired(true).setShowsUserInterface(false).build()
+    }
+
+    /** Opens the chat, after an unlock. */
+    private fun details(tag: String, chatId: Long): NotificationCompat.Action {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            return guarded(R.string.notify_details, tag, ActionReceiver.OPEN, ActionReceiver.CHAT to "$chatId")
+        }
+        return NotificationCompat.Action.Builder(0, string(R.string.notify_details), open(chatId))
+            .setAuthenticationRequired(true).build()
+    }
+
+    private fun button(label: Int, tag: String, what: String, vararg extras: kotlin.Pair<String, String>): NotificationCompat.Action {
+        val intent = action(tag, what).also { i -> extras.forEach { i.putExtra(it.first, it.second) } }
+        return NotificationCompat.Action.Builder(0, string(label), broadcast(intent)).setShowsUserInterface(false).build()
+    }
+
+    private fun opens(label: Int, chatId: Long) = NotificationCompat.Action.Builder(0, string(label), open(chatId)).build()
+
+    // ── parcels, reminders, sending ──
+
+    /**
+     * One notification per parcel, updated in place. It takes over from the plain one of the same message without a
+     * second sound, and keeps a rule's channel and note.
+     */
+    fun parcel(parcelId: Long, line: ParcelLine, silent: Boolean) {
+        if (!settings.bool("notify.delivery")) return
+        channels()
+        val tag = "parcel:$parcelId"
+        val showing = active()
+        val before = showing.filter { n -> n.tag == tag || (line.ref != 0L && n.notification.extras.getLongArray(REFS)?.contains(line.ref) == true) }
+        val old = before.firstOrNull()?.notification
+        val note = old?.extras?.getString(NOTE)
+        val quiet = silent || before.any { it.tag != tag }
+        val p = Post(Category.DELIVERY, line.address, line.address, line.body, line.timeMs, line.ref, line.chatId)
+        val title = "${line.title}, ${line.status.replaceFirstChar(Char::lowercase)}"
+        val text = listOfNotNull(line.expected, line.code?.let { context.getString(R.string.notify_code, it) }).joinToString(". ")
+        val builder = base(p, old?.channelId ?: channel(Category.DELIVERY), title, text).setStyle(NotificationCompat.BigTextStyle().bigText(line.body))
+        if (note != null) builder.setSubText(note)
+        runCatching { Layouts(context).parcel(line, note) }.getOrNull()?.let { custom(builder, p, it) }
+        if (quiet) builder.setSilent(true)
+        line.tracking?.let { builder.addAction(copy(tag, it, R.string.notify_copy_tracking)) }
+        builder.addAction(guarded(R.string.notify_delivered, tag, ActionReceiver.DELIVERED, ActionReceiver.PARCEL to "$parcelId"))
+        put(tag, builder, p, listOf(Line(line.ref, line.address, line.body, line.timeMs)))
+        before.filter { it.tag != tag }.forEach { withdraw(it.tag) }
+    }
+
+    /** "Did this arrive?" (D10): one silent notification under the Delivery switch. */
+    fun askArrived(parcelId: Long, title: String) {
+        if (!settings.bool("notify.delivery")) return
+        val tag = "ask:$parcelId"
+        val id = ActionReceiver.PARCEL to "$parcelId"
+        val builder = simple(channel(Category.DELIVERY), string(R.string.notify_arrived_title), title, 0).setSilent(true)
+            .addAction(guarded(R.string.notify_arrived_yes, tag, ActionReceiver.DELIVERED, id))
+            .addAction(button(R.string.notify_arrived_not_yet, tag, ActionReceiver.NOT_YET, id))
+            .addAction(button(R.string.notify_close, tag, ActionReceiver.CLOSE, id))
+        manager.notify(tag, ID, builder.build())
+    }
+
+    /** A bill or travel reminder (N9). */
+    fun reminder(id: String, title: String, text: String, chatId: Long? = null) {
+        val tag = "due:$id"
+        val builder = simple(REMINDERS, title, text, chatId ?: 0)
+            .addAction(opens(R.string.notify_view, chatId ?: 0))
+            .addAction(button(R.string.notify_dismiss, tag, ActionReceiver.DISMISS))
+        manager.notify(tag, ID, builder.build())
+    }
+
+    /** [reason] is a whole sentence from the error catalogue: "Not sent. No signal." */
+    fun failed(messageId: Long, chatId: Long, to: String, body: String, reason: String) {
+        val tag = "fail:$messageId"
+        val builder = simple(SENDING, reason, context.getString(R.string.notify_to_line, to, body), chatId)
+            .addAction(button(R.string.notify_retry, tag, ActionReceiver.RETRY, ActionReceiver.MESSAGE to "$messageId"))
+            .addAction(opens(R.string.notify_open, chatId))
+        manager.notify(tag, ID, builder.build())
+    }
+
+    /** A scheduled message that missed its time. */
+    fun late(messageId: Long, chatId: Long, to: String, body: String) {
+        val tag = "fail:$messageId"
+        val builder = simple(SENDING, string(R.string.notify_late), context.getString(R.string.notify_to_line, to, body), chatId)
+            .addAction(button(R.string.notify_send_now, tag, ActionReceiver.RETRY, ActionReceiver.MESSAGE to "$messageId"))
+            .addAction(opens(R.string.notify_reschedule, chatId))
+        manager.notify(tag, ID, builder.build())
+    }
+
+    /** The rule editor's test: an invented bank message in the rule's style, marked as a test. */
+    fun test(rule: Outcome) {
+        channels()
+        val body = "Rs.12,480.00 debited from A/c XX4821 towards credit card XX2291."
+        val p = Post(
+            Category.TRANSACTIONS, "Northway Bank", "Northway Bank", body, System.currentTimeMillis(),
+            rule = rule.takeIf { it.style != Style.NONE },
+        )
+        if (rule.style == Style.NONE) return
+        val line = MoneyLine("₹12,480", false, "Northway Bank", "XX4821", null, 1_248_000, "INR")
+        val builder = base(p, channelFor(p), "${Layouts.signed(line)} Northway Bank XX4821", body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+        runCatching { Layouts(context).money(line, body, rule.note) }.getOrNull()?.let { custom(builder, p, it) }
+        builder.setSubText(string(R.string.notify_test))
+        alert(p, TEST, builder, false)
+        manager.notify(TEST, ID, builder.build())
+    }
+
+    /** Not a message: nothing of it shows on a locked phone. */
+    private fun simple(channel: String, title: String, text: String, chatId: Long): NotificationCompat.Builder {
+        channels()
+        val hidden = NotificationCompat.Builder(context, channel)
+            .setSmallIcon(R.drawable.ic_stat_messages)
+            .setContentTitle(string(R.string.notify_app))
+            .setContentText(string(R.string.notify_unlock))
+            .build()
+        return NotificationCompat.Builder(context, channel)
+            .setSmallIcon(R.drawable.ic_stat_messages)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(hidden)
+            .setContentIntent(open(chatId))
+            .setAutoCancel(true)
     }
 
     // ── channels ──
@@ -370,8 +618,9 @@ class Notifier(private val context: Context, private val settings: Settings = Se
                 NotificationChannel("government", string(R.string.channel_government), high),
                 NotificationChannel("others", string(R.string.channel_others), high),
                 NotificationChannel(PROMOTIONAL, string(R.string.channel_promotional), NotificationManager.IMPORTANCE_LOW),
-                NotificationChannel("reminders", string(R.string.channel_reminders), high),
-                NotificationChannel("sending", string(R.string.channel_sending), high),
+                NotificationChannel(REMINDERS, string(R.string.channel_reminders), high),
+                NotificationChannel(SENDING, string(R.string.channel_sending), high),
+                NotificationChannel(RuleChannels.FULL_SCREEN, string(R.string.channel_full_screen), high),
             ),
         )
     }
@@ -382,6 +631,12 @@ class Notifier(private val context: Context, private val settings: Settings = Se
         private const val PERSONAL = "personal"
         private const val PROMOTIONAL = "promotional"
         private const val PROMO = "promo"
+        private const val REMINDERS = "reminders"
+        private const val SENDING = "sending"
+        private const val GROUP = "group:"
+        private const val TEST = "test"
+        private const val MAX_CELLS = 8
+        private const val NOTE = "msg.note"
         private const val ID = 1
         private const val MAX_LINES = 25
         private const val RECENT_MS = 2000L

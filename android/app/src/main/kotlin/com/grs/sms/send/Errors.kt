@@ -19,7 +19,14 @@ internal const val NOT_SENT = 33
 internal const val PARTLY_SENT = 34
 internal const val NOT_CONFIRMED = 35
 internal const val NOT_DELIVERED_ERROR = 36
+internal const val MMS_NO_NETWORK = 38
+internal const val MMS_FAILED = 39
+internal const val MMS_NOT_ALLOWED = 40
 internal const val MMS_NOT_READY = 41
+internal const val MMS_DATA_OFF = 37
+internal const val MMS_SIM = 42
+internal const val MMS_TOO_BIG = 43
+internal const val MMS_REFUSED = 44
 
 private fun row(error: Int, vararg codes: Int) = codes.map { it to error }
 

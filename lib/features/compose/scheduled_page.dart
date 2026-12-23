@@ -1,0 +1,255 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../app/routes.dart';
+import '../../core/channel/api.g.dart' show DataEvent, Sim, StatusEvent, SystemPage;
+import '../../core/channel/compose.g.dart';
+import '../../core/data/apis.dart';
+import '../../core/data/events.dart';
+import '../../core/errors/error_table.dart';
+import '../../core/format/format.dart';
+import '../../core/settings/settings_store.dart';
+import '../../core/theme/app_theme.dart';
+import '../../shared/widgets/app_button.dart';
+import '../../shared/widgets/msg_app_bar.dart';
+import '../../shared/widgets/msg_bottom_sheet.dart';
+import '../../shared/widgets/msg_empty_state.dart';
+import '../../shared/widgets/person_avatar.dart';
+import '../../shared/widgets/timed_snackbar.dart';
+import 'compose_api.dart';
+import 'schedule_sheet.dart';
+
+enum _Do { send, time, text, sim, copy, delete }
+
+/// Boards Scheduled, ScheduledEmpty and ScheduledMenu.
+class ScheduledPage extends ConsumerStatefulWidget {
+  const ScheduledPage({this.now = DateTime.now, super.key});
+  final DateTime Function() now;
+
+  @override
+  ConsumerState<ScheduledPage> createState() => _ScheduledPageState();
+}
+
+class _ScheduledPageState extends ConsumerState<ScheduledPage> {
+  late final ComposeApi _api = ref.read(composeApiProvider);
+  StreamSubscription<Object>? _events;
+  List<ComposeScheduled>? _rows;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _events = ref.read(engineEventsProvider).listen((e) {
+      if (e is DataEvent && e.what == 'scheduled' || e is StatusEvent) _load();
+    });
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _events?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    try {
+      final rows = await _api.scheduled(0);
+      if (!mounted) return;
+      setState(() {
+        _rows = rows;
+        _failed = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _failed = true);
+    }
+  }
+
+  bool get _h24 => switch (ref.read(settingProvider('ui.timeFormat'))) {
+    'h24' => true,
+    'h12' => false,
+    _ => MediaQuery.alwaysUse24HourFormatOf(context),
+  };
+
+  Future<void> _report(ComposeResult r) async {
+    if (!r.ok && mounted) showMsgSnackBar(context, errorFor(r.errorId, r.args).message, isError: true);
+    await _load();
+  }
+
+  Future<void> _edit(ComposeScheduled s, {String? text, int? atMs, int? subId}) async =>
+      _report(await _api.schedule(s.id, s.chatId, text ?? s.text, atMs ?? s.atMs, subId ?? s.subId ?? -1));
+
+  Future<void> _newTime(ComposeScheduled s) async {
+    final status = await ref.read(systemApiProvider).status();
+    if (!mounted) return;
+    final at = await showScheduleSheet(
+      context,
+      text: s.text,
+      to: 'To ${s.title}${s.simSlot == null ? '' : ', from SIM ${s.simSlot}'}',
+      now: widget.now,
+      h24: _h24,
+      exactAllowed: status.exactAlarms,
+      allowAlarms: () => ref.read(systemApiProvider).openPage(SystemPage.exactAlarms, null),
+      initial: s.missed ? null : DateTime.fromMillisecondsSinceEpoch(s.atMs),
+    );
+    if (at != null) await _edit(s, atMs: at.millisecondsSinceEpoch);
+  }
+
+  Future<void> _menu(ComposeScheduled s) async {
+    final sims = await ref.read(sendApiProvider).sims();
+    if (!mounted) return;
+    final choice = await showMsgSheet<_Do>(context, builder: (_) => _Menu(sims: sims));
+    if (choice == null || !mounted) return;
+    switch (choice) {
+      case _Do.send:
+        await _report(await _api.sendScheduledNow(s.id));
+      case _Do.time:
+        await _newTime(s);
+      case _Do.text:
+        final text = await showMsgSheet<String>(context, builder: (_) => _EditText(s.text));
+        if (text != null && text.trim().isNotEmpty) await _edit(s, text: text);
+      case _Do.sim:
+        final other = sims.where((x) => x.subId != s.subId).firstOrNull;
+        if (other != null) await _edit(s, subId: other.subId);
+      case _Do.copy:
+        await ref.read(systemApiProvider).copy(s.text, false);
+      case _Do.delete:
+        final r = await _api.deleteScheduled(s.id);
+        if (!mounted) return;
+        if (r.ok) {
+          showMsgSnackBar(
+            context,
+            'Scheduled message deleted',
+            actionLabel: 'Undo',
+            onAction: () async => _report(await _api.restoreScheduled(s.id)),
+          );
+        }
+        await _report(r);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    ref.watch(settingProvider('ui.timeFormat'));
+    final rows = _rows;
+    final muted = theme.textTheme.bodyMedium!.copyWith(color: cs.onSurfaceVariant);
+    return Scaffold(
+      backgroundColor: cs.surface,
+      body: MsgHeaderPage(
+        header: MsgAppBar(showBack: true, title: 'Scheduled'),
+        body: CustomScrollView(
+          slivers: [
+            MsgHeaderPage.sliverGap(),
+            if (_failed)
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: MsgEmptyState(
+                  icon: Icons.error_outline_rounded,
+                  title: "Couldn't load",
+                  description: 'Scheduled messages are kept.',
+                  actionLabel: 'Try again',
+                  onAction: _load,
+                ),
+              )
+            else if (rows != null && rows.isEmpty)
+              const SliverFillRemaining(
+                hasScrollBody: false,
+                child: MsgEmptyState(icon: Icons.schedule_rounded, title: 'Nothing scheduled', description: 'Hold Send in any chat to pick a time.'),
+              )
+            else if (rows != null) ...[
+              SliverList.builder(
+                itemCount: rows.length,
+                itemBuilder: (context, i) {
+                  final s = rows[i];
+                  final when = '${formatScheduled(s.atMs, h24: _h24)}${s.simSlot == null ? '' : ', SIM ${s.simSlot}'}';
+                  final problem = s.errorId != null
+                      ? errorFor(s.errorId).message
+                      : (s.missed ? errorFor('E-58').message : null);
+                  return ListTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: MsgSpace.screenMargin, vertical: MsgSpace.xs),
+                    leading: PersonAvatar(senderKey: s.title, name: s.title, size: 40),
+                    title: Text(s.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.titleMedium),
+                    subtitle: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(s.text, maxLines: 2, overflow: TextOverflow.ellipsis, style: muted),
+                        Text(when, style: theme.textTheme.bodySmall!.copyWith(color: cs.onSurfaceVariant)),
+                        if (problem != null) Text(problem, style: theme.textTheme.bodySmall!.copyWith(color: cs.error, fontWeight: FontWeight.w600)),
+                      ],
+                    ),
+                    onTap: () => context.push(Routes.chat(s.chatId)),
+                    onLongPress: () => _menu(s),
+                    trailing: IconButton(tooltip: 'Options', icon: const Icon(Icons.more_vert_rounded), onPressed: () => _menu(s)),
+                  );
+                },
+              ),
+              SliverPadding(
+                padding: const EdgeInsets.all(MsgSpace.screenMargin),
+                sliver: SliverToBoxAdapter(child: Text('The phone must be on and have signal at that time.', style: muted)),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Menu extends StatelessWidget {
+  const _Menu({required this.sims});
+  final List<Sim> sims;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    Widget line(IconData icon, String label, _Do v, {Color? color}) => ListTile(
+      minTileHeight: MsgSpace.tapTarget,
+      leading: Icon(icon, color: color ?? cs.onSurfaceVariant),
+      title: Text(label, style: Theme.of(context).textTheme.titleMedium!.copyWith(color: color)),
+      onTap: () => Navigator.of(context).pop(v),
+    );
+    return MsgBottomSheet(
+      showClose: false,
+      child: Column(
+        children: [
+          line(Icons.send_rounded, 'Send now', _Do.send),
+          line(Icons.schedule_rounded, 'Change time', _Do.time),
+          line(Icons.edit_outlined, 'Edit text', _Do.text),
+          if (sims.length > 1) line(Icons.sim_card_outlined, 'Change SIM', _Do.sim),
+          line(Icons.content_copy_rounded, 'Copy', _Do.copy),
+          line(Icons.delete_outline_rounded, 'Delete', _Do.delete, color: cs.error),
+        ],
+      ),
+    );
+  }
+}
+
+class _EditText extends StatefulWidget {
+  const _EditText(this.text);
+  final String text;
+
+  @override
+  State<_EditText> createState() => _EditTextState();
+}
+
+class _EditTextState extends State<_EditText> {
+  late final _field = TextEditingController(text: widget.text);
+
+  @override
+  void dispose() {
+    _field.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => MsgBottomSheet(
+    title: 'Edit text',
+    showClose: false,
+    actions: AppButton(label: 'Save', type: AppButtonType.primary, fullWidth: true, onPressed: () => Navigator.of(context).pop(_field.text)),
+    child: TextField(controller: _field, autofocus: true, minLines: 1, maxLines: 5, textCapitalization: TextCapitalization.sentences),
+  );
+}

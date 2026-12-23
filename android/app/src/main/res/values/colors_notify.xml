@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- specs/design tokens, light. -->
+<resources>
+    <color name="n_on_surface">#11161F</color>
+    <color name="n_variant">#5D646F</color>
+    <color name="n_outline">#CED6E3</color>
+    <color name="n_primary">#1F5DC2</color>
+    <color name="n_on_primary">#FFFFFF</color>
+    <color name="n_otp">#E7E2FF</color>
+    <color name="n_on_otp">#452B8A</color>
+    <color name="n_out">#FFD9D4</color>
+    <color name="n_on_out">#800613</color>
+    <color name="n_in">#D3F2D3</color>
+    <color name="n_on_in">#005307</color>
+    <color name="n_delivery">#007475</color>
+    <color name="n_delivery_box">#CAF1F0</color>
+    <color name="n_on_delivery_box">#005153</color>
+    <color name="n_note">#FDE3C6</color>
+    <color name="n_on_note">#693200</color>
+    <color name="n_scam">#AF2843</color>
+    <color name="n_scam_box">#FFD6D9</color>
+    <color name="n_on_scam_box">#850023</color>
+    <color name="n_surface">#F7FAFF</color>
+    <color name="n_alert">#D2E6FF</color>
+    <color name="n_on_alert">#00389A</color>
+</resources>

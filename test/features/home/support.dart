@@ -152,7 +152,7 @@ Future<void> pumpApp(
   addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
   await t.pumpWidget(await scope(
     const MsgApp(),
-    prefs: {'ui.motion': 'off', 'ui.theme': 'light', ...prefs},
+    prefs: {'ui.motion': 'off', 'ui.theme': 'light', 'home.firstCardSeen': true, ...prefs},
     overrides: [
       ...engine.overrides,
       clockProvider.overrideWithValue(() => now),

@@ -77,7 +77,8 @@ class HomeState {
   );
 }
 
-enum RowAction { read, archive, pin, mute }
+/// [delete] and [move] ask first, so the page does them.
+enum RowAction { read, archive, pin, mute, delete, move }
 
 /// What was done, in words, and how to take it back. [errorId] when it was refused.
 typedef Done = ({String message, Future<void> Function()? undo, String? errorId});
@@ -242,7 +243,7 @@ class HomeController extends Notifier<HomeState> {
     RowAction.read => rows.every((r) => r.unread == 0),
     RowAction.pin => rows.every((r) => r.pinned),
     RowAction.mute => rows.every((r) => r.muted),
-    RowAction.archive => false,
+    RowAction.archive || RowAction.delete || RowAction.move => false,
   };
 
   Future<Done> apply(RowAction action, List<ChatRow> rows) async {
@@ -254,7 +255,7 @@ class HomeController extends Notifier<HomeState> {
           RowAction.read => back || r.unread > 0,
           RowAction.pin => r.pinned == back,
           RowAction.mute => r.muted == back,
-          RowAction.archive => true,
+          RowAction.archive || RowAction.delete || RowAction.move => true,
         })
           r,
     ];
@@ -277,6 +278,7 @@ class HomeController extends Notifier<HomeState> {
         () => _api.setPinned(ids, back),
       ),
       RowAction.mute => await _mute(who, ids, back),
+      RowAction.delete || RowAction.move => throw ArgumentError.value(action),
     };
     if (action == RowAction.archive) _hide(ids);
     clearSelection();
@@ -317,6 +319,18 @@ class HomeController extends Notifier<HomeState> {
         }
       },
     );
+  }
+
+  /// Takes the rows away while [run] deletes them; a read already on its way may still hold them.
+  Future<Result> removing(List<int> ids, Future<Result> Function() run) async {
+    _hide(ids);
+    clearSelection();
+    try {
+      return await run();
+    } finally {
+      _hidden.removeAll(ids);
+      reload();
+    }
   }
 
   void _hide(List<int> ids) {

@@ -7,6 +7,7 @@ import '../core/motion/motion.dart';
 import '../core/settings/settings_store.dart';
 import '../core/theme/app_theme.dart';
 import '../core/theme/theme_settings.dart';
+import '../features/safety/lock_gate.dart';
 import '../shared/widgets/msg_app_bar.dart';
 import 'router.dart';
 
@@ -86,7 +87,7 @@ class _MsgAppState extends ConsumerState<MsgApp> {
                 onNotification: _trackScrollForHaptics,
                 // Edge-to-edge: only the icon brightness is set; the bars are
                 // transparent in edge-to-edge mode.
-                child: _SystemBars(child: child!),
+                child: _SystemBars(child: LockGate(child: child!)),
               ),
             ),
           ),

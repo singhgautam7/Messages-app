@@ -12,6 +12,10 @@ import com.grs.sms.data.Arrival
 import com.grs.sms.data.Kind
 import com.grs.sms.notify.Notifier
 import com.grs.sms.notify.Post
+import com.grs.sms.rules.Decision
+import com.grs.sms.rules.Outcome
+import com.grs.sms.rules.RulesFeature
+import com.grs.sms.rules.Style
 import com.grs.sms.store.IncomingSms
 import com.grs.sms.store.StoreRow
 import java.util.concurrent.CountDownLatch
@@ -45,6 +49,10 @@ class Receiver(
     private val plainAfterMs: Long = 300,
     /** Android ends a receiver at 10 s. */
     private val giveUpMs: Long = 8_000,
+    /** What the first matching notification rule says. */
+    private val rule: (IncomingSms, Arrival) -> Outcome? = { m, arrival -> RulesFeature.store.outcome(m, arrival) },
+    /** After indexing: what an announced message's notification can say more about it, such as its parcel. */
+    private val enrich: (ref: Long) -> Unit = { runBlocking { RulesFeature.enrich(it) } },
 ) {
     /**
      * Returns at once. [finish] is called exactly once, also when a step hangs. [after] runs after the last step,
@@ -100,19 +108,24 @@ class Receiver(
 
         if (id != null && saved != null) runCatching { index(saved) }
         if (id != null) runCatching { derive() }
+        if (id != null && run.shown) runCatching { enrich(run.ref) }
         if (BuildConfig.DEBUG) runCatching { Log.d(TAG, "id=$id ms=${SystemClock.elapsedRealtime() - started}") }
         id?.let(after)
     }
 
     private fun announce(run: Run, arrival: Arrival) {
-        // A message the store didn't take has no other copy, so it is always shown.
-        if (!run.notSaved) {
-            if (arrival.blocked) return run.quiet()
-            // Phase 5: the first matching notification rule decides here, before the muted chat and the kind's switch.
-            if (arrival.mutedUntil == -1L || arrival.mutedUntil > now()) return run.quiet()
-            if (!on(arrival.category)) return run.quiet()
-        }
+        // A blocked sender comes first, so a failing rule can't announce one. A message the store didn't take has no
+        // other copy, so it is always shown.
+        if (!run.notSaved && arrival.blocked) return run.quiet()
         val message = run.message
+        var outcome = rule(message, arrival)
+        if (run.notSaved) {
+            outcome = outcome?.takeIf { it.style != Style.NONE }
+        } else {
+            val muted = arrival.mutedUntil == -1L || arrival.mutedUntil > now()
+            val decided = Decision.of(false, outcome, muted, on(arrival.category))
+            if (!decided.announce) return run.quiet()
+        }
         var used: String? = null
         val post = Post(
             category = arrival.category,
@@ -125,7 +138,10 @@ class Receiver(
             isOtp = arrival.isOtp,
             scam = arrival.scam,
             notSaved = run.notSaved,
+            rule = outcome,
+            subId = message.subId,
         )
+        run.shown = true
         try {
             notify(post) { run.replace().also { used = it } }
         } catch (e: Throwable) {
@@ -147,6 +163,7 @@ class Receiver(
         @Volatile var ref = 0L
         @Volatile var notSaved = false
         @Volatile var tag: String? = null
+        var shown = false
         private var settled = false
 
         /** Posts the plain notification once, unless the answer is already known. */

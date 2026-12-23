@@ -13,6 +13,8 @@ import com.grs.sms.data.MmsState
 import com.grs.sms.data.Place
 import com.grs.sms.data.SendState
 import com.grs.sms.data.SenderType
+import com.grs.sms.library.Library
+import com.grs.sms.library.LibraryFeature
 import com.grs.sms.sorting.Otp
 import com.grs.sms.store.SmsStore
 import java.io.File
@@ -32,6 +34,7 @@ class ThreadApiImpl(
     private val slots: () -> Map<Int, Int>,
     private val codeOf: (String) -> String? = Otp::code,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val library: () -> Library = { LibraryFeature.library },
 ) : ThreadApi {
     private val messages = db.messages()
     private val keyOf = contacts.keyOf
@@ -116,7 +119,7 @@ class ThreadApiImpl(
         rows(found, group)
     }
 
-    private fun rows(list: List<MessageEntity>, group: Boolean): List<MessageRow> {
+    internal fun rows(list: List<MessageEntity>, group: Boolean): List<MessageRow> {
         val bodies = list.map { it.id }.chunked(500).flatMap(messages::bodies).associate { it.id to it.body }
         val names = if (group) contacts.find(list.mapNotNull { it.author }) else emptyMap()
         val sims = slots()
@@ -188,6 +191,30 @@ class ThreadApiImpl(
     }
 
     override suspend fun download(messageId: Long): Result = download.invoke(messageId)
+
+    override suspend fun deleteMessages(messageIds: List<Long>) = withContext(io) { library().deleteMessages(messageIds) }
+
+    override suspend fun moveMessage(messageId: Long, to: Chip, always: Boolean) = withContext(io) { library().moveMessage(messageId, to.raw, always) }
+
+    override suspend fun scamReasons(messageId: Long) = withContext(io) { library().scamReasons(messageId) }
+
+    override suspend fun searchContacts(query: String) = withContext(io) { library().searchContacts(query) }
+
+    override suspend fun starred(cursor: String?, limit: Long) = withContext(io) { found(library().starred(cursor, limit.toInt())) }
+
+    override suspend fun moved(cursor: String?, limit: Long) = withContext(io) { found(library().moved(cursor, limit.toInt())) }
+
+    override suspend fun undoMoved(messageIds: List<Long>) = withContext(io) { library().undoMoved(messageIds) }
+
+    override suspend fun search(query: SearchQuery, cursor: String?, limit: Long) =
+        withContext(io) { found(library().search(query, cursor, limit.toInt())) }
+
+    private fun found(page: Library.Hits): FoundPage {
+        val senders = page.messages.map { it.chatId }.distinct().associateWith { library().sender(it) }
+        val rows = page.messages.groupBy { senders.getValue(it.chatId).kind == SenderKind.GROUP }
+            .flatMap { (group, list) -> rows(list, group) }.associateBy { it.id }
+        return FoundPage(page.messages.map { Found(rows.getValue(it.id), senders.getValue(it.chatId)) }, page.cursor, page.total)
+    }
 
     private companion object {
         const val MAX_PIXELS = 100_000_000L

@@ -3,20 +3,24 @@ import 'dart:io';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
+import '../../../app/feature_ui.dart';
 import '../../../core/channel/api.g.dart';
 import '../../../core/errors/error_table.dart';
 import '../../../core/format/format.dart';
 import '../../../core/motion/motion.dart';
 import '../../../core/theme/app_theme.dart';
+import 'attachments.dart';
 import 'chat_tokens.dart';
 import 'links.dart';
 import 'smart_header.dart';
 
 /// What a bubble can ask of the page. One object for the life of the page.
-abstract interface class BubbleActions {
+abstract interface class BubbleActions implements AttachmentActions {
   void hold(MessageRow row);
   void link(MessageRow row, TextLink link);
+  void holdLink(MessageRow row, TextLink link);
   void errorButton(MessageRow row, AppError error);
   void cancelSend(MessageRow row);
   void copyCode(String code);
@@ -69,6 +73,7 @@ class MessageBubble extends StatelessWidget {
               ? textStyle.copyWith(color: cs.onSurfaceVariant)
               : textStyle.copyWith(decoration: TextDecoration.underline, decorationColor: fg),
           onTap: (l) => actions.link(row, l),
+          onHold: (l) => l == null ? actions.hold(row) : actions.holdLink(row, l),
         ),
       );
     }
@@ -76,28 +81,24 @@ class MessageBubble extends StatelessWidget {
     final attachments = [
       for (final a in row.attachments)
         if (a.mime.startsWith('image/'))
-          _Picture(messageId: row.id, part: a, actions: actions)
+          GestureDetector(
+            onTap: () => actions.openAttachment(row, a),
+            child: _Picture(messageId: row.id, part: a, actions: actions),
+          )
         else if (a.mime != 'text/plain' && a.mime != 'application/smil')
-          Padding(
-            padding: const EdgeInsets.fromLTRB(ChatSize.padH, ChatSize.padV, ChatSize.padH, 0),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: MsgSpace.sm,
-              children: [
-                Icon(Icons.attach_file_rounded, size: 20, color: fg),
-                Flexible(child: Text('${a.name ?? 'File'}, ${formatBytes(a.bytes)}', style: textStyle)),
-              ],
-            ),
-          ),
+          AttachmentTile(row: row, part: a, actions: actions, color: fg),
     ];
+
+    // Under the words of what was received (a transaction's details and the like).
+    final extra = row.incoming ? messageExtra(row) : null;
 
     final maxWidth = header != null ? ChatSize.headed : ChatSize.bubble;
     Widget? body;
-    if (header != null || text != null || attachments.isNotEmpty) {
+    if (header != null || text != null || attachments.isNotEmpty || extra != null) {
       body = Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: header != null ? CrossAxisAlignment.stretch : CrossAxisAlignment.start,
-        children: [?header, ...attachments, ?text],
+        children: [?header, ...attachments, ?text, ?extra],
       );
       body = Material(
         color: fill,
@@ -148,7 +149,10 @@ class MessageBubble extends StatelessWidget {
 
 /// The message text with its links tappable.
 class LinkText extends StatefulWidget {
-  const LinkText({required this.text, required this.style, required this.linkStyle, required this.onTap, super.key});
+  const LinkText({required this.text, required this.style, required this.linkStyle, required this.onTap, required this.onHold, super.key});
+
+  /// Held: the link under the finger, or null.
+  final void Function(TextLink?) onHold;
   final String text;
   final TextStyle style;
   final TextStyle linkStyle;
@@ -161,6 +165,18 @@ class LinkText extends StatefulWidget {
 class _LinkTextState extends State<LinkText> {
   late List<TextLink> _links = findLinks(widget.text);
   final _taps = <TapGestureRecognizer>[];
+  final _paragraph = GlobalKey();
+
+  void _held(LongPressStartDetails d) {
+    final box = _paragraph.currentContext?.findRenderObject();
+    TextLink? link;
+    if (box is RenderParagraph) {
+      final at = box.getPositionForOffset(box.globalToLocal(d.globalPosition)).offset;
+      link = _links.where((l) => at >= l.start && at < l.end).firstOrNull;
+    }
+    MsgHaptics.longPress();
+    widget.onHold(link);
+  }
 
   @override
   void didUpdateWidget(LinkText old) {
@@ -195,7 +211,9 @@ class _LinkTextState extends State<LinkText> {
       at = l.end;
     }
     spans.add(TextSpan(text: widget.text.substring(at)));
-    return Text.rich(TextSpan(children: spans), style: widget.style);
+    final text = Text.rich(key: _paragraph, TextSpan(children: spans), style: widget.style);
+    // Only where there is a link: else the bubble's own long press does it.
+    return _links.isEmpty ? text : GestureDetector(onLongPressStart: _held, child: text);
   }
 }
 

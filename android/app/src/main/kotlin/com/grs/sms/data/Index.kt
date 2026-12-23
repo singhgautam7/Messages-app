@@ -358,11 +358,67 @@ class Index(
         if (draft == it.draft) it else it.copy(draft = draft, draftAt = now())
     }
 
-    /** After contacts change, or the permission arrives. */
+    /** After contacts change, or the permission arrives. A sender who became a contact is sorted again. */
     suspend fun refreshContacts() {
         val all = db.withTransaction { chats.all() }
         val found = contacts.find(all.flatMap { it.address.lines() })
         chats(all.map { it.id }) { it.named(found) }
+        val new = all.filter { it.contactName == null && it.type != SenderType.GROUP && it.senderKey in found }.map { it.id }
+        new.chunked(50).forEach { ids -> messages.idsOf(ids, Category.ALL).chunked(RESORT).forEach { resort(it) } }
+    }
+
+    /**
+     * Sorts these again with the rules, blocks and corrections of today. A correction stays, as it is one of them.
+     * Only a changed category or code is derived again.
+     */
+    suspend fun resort(ids: List<Long>) = write { tx ->
+        val rows = ids.chunked(500).flatMap(messages::byIds).asReversed()
+        val rules = state.rules().associate { it.senderKey to it.category }
+        val flags = state.flags().associateBy { it.senderKey }
+        val user = rows.map { it.fingerprint }.chunked(500).flatMap(state::userStates).associateBy { it.fingerprint }
+        val byId = rows.map { it.chatId }.distinct().mapNotNull(chats::byId).associateBy { it.id }
+        val bodies = rows.map { it.id }.chunked(500).flatMap(messages::bodies).associate { it.id to it.body }
+        // Who is a contact now, not what the chat last said.
+        val known = contacts.find(byId.values.filter { it.type != SenderType.GROUP }.map { it.address }.toSet())
+        for (m in rows) {
+            val chat = byId[m.chatId] ?: continue
+            val flag = flags[chat.senderKey]
+            val group = chat.type == SenderType.GROUP
+            val sorted = sort(
+                SortInput(
+                    address = if (group) m.author.orEmpty() else chat.address,
+                    body = bodies[m.id].orEmpty(),
+                    incoming = m.incoming,
+                    dateMs = m.dateMs,
+                    country = country(m.subId),
+                    isContact = !group && chat.senderKey in known,
+                    isGroup = group,
+                    blocked = flag?.blocked == true,
+                    notScam = flag?.notScam == true,
+                    correction = user[m.fingerprint]?.category?.let(Category::of),
+                    senderRule = rules[chat.senderKey]?.let(Category::of),
+                    chatCategory = if (m.incoming) null else messages.receivedCategory(chat.id, m.dateMs)?.let(Category::of),
+                ),
+            )
+            update(
+                tx, m,
+                m.copy(category = sorted.category.id, rule = sorted.rule, isOtp = sorted.isOtp, scam = sorted.scam, sortVersion = SORT_VERSION),
+            )
+        }
+    }
+
+    /** Blocked senders' chats leave the lists and stay readable. */
+    suspend fun setBlocked(senderKeys: List<String>, blocked: Boolean) {
+        db.withTransaction {
+            val flags = state.flags().associateBy { it.senderKey }
+            for (key in senderKeys) {
+                val old = flags[key] ?: SenderFlagEntity(key, changedAt = 0)
+                state.put(old.copy(blocked = blocked, changedAt = now()))
+            }
+        }
+        chats(senderKeys.mapNotNull { chats.byKey(it)?.id }) {
+            it.copy(place = if (blocked) Place.BLOCKED else if (it.place == Place.BLOCKED) Place.NORMAL else it.place)
+        }
     }
 
     private suspend fun chats(ids: List<Long>, block: (ChatEntity) -> ChatEntity) {
@@ -468,6 +524,9 @@ class Index(
     companion object {
         /** Rows sorted by an older version are sorted again. */
         const val SORT_VERSION = Sorter.VERSION
+
+        /** Rows sorted again in one transaction. */
+        const val RESORT = 300
 
         /** Row 2 of the sorting order in specs/engine.md. */
         private const val CORRECTION = 2

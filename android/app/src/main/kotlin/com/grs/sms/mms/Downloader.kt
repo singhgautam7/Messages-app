@@ -335,6 +335,7 @@ class Downloader(
 
 class MmsResultReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        if (intent.data?.scheme == "mms-send") return mmsSent(context, intent)
         val id = intent.getLongExtra(Downloader.ID, -1).takeIf { it >= 0 } ?: return
         val result = resultCode
         val http = intent.getIntExtra(SmsManager.EXTRA_MMS_HTTP_STATUS, 0)

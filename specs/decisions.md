@@ -4,6 +4,8 @@ Newest first. This file wins over every other spec. "User" means decided in chat
 
 | # | Decision | By | Notes |
 |---|---|---|---|
+| D37 | A shop's text that only names the courier no longer links by itself, it asks "Same parcel?". Stricter than row 4 of `delivery.md`, because linking there merged different parcels in tests | Claude, owner to confirm | A courier's text that names the shop still links |
+| D36 | Parcel gates on the sealed set, 24 Dec 2026: links 91.9% and no junk cards pass. **Kept apart 85 of 86 (must be all) and status 86.4% (must be 95%) fail.** Another round is needed before release | Claude | First score of the rewrite on batch C: status 91.1%, links 96.7%, 2 wrong merges, since fixed |
 | D35 | The remaining features are built before the phone speed gate, because the owner asked on 24 Dec 2026 for everything left in one pass. The emulator numbers are checked at each step, and the gate on the owner's phone still decides the release | User | Kickoff §10 wanted the gate first |
 | D34 | Each remaining feature plugs in through `Feature` (Kotlin), `FeatureUi` (Dart) and its own file in `pigeons/`. `Deriver` feeds money and parcels from messages, `Alarms` owns the one alarm | Claude | Features never edit each other's files |
 | D33 | Sorting meets its targets on the sealed set (153 messages): Transactions 97%, Delivery 96%, OTP 100%, 10 of 10 scams, no false warning. First scores on two unseen batches from other writers were lower for Delivery (86% and 80%), so expect some parcels under Others at first. An order that is cancelled is Delivery; a booking that has not moved is Others; a code from a government sender is OTP | Claude | Follows the order of the 12 rules and prompt 7.1 |

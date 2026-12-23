@@ -23,6 +23,10 @@ import com.grs.sms.data.SendPartEntity
 import com.grs.sms.data.SendState
 import com.grs.sms.data.SenderType
 import com.grs.sms.data.SyncStateEntity
+import com.grs.sms.mms.MmsSender
+import com.grs.sms.mms.Pdu
+import com.grs.sms.mms.PduReader
+import com.grs.sms.mms.pdu.PduHeaders
 import com.grs.sms.sim.SimInfo
 import com.grs.sms.sim.SimPick
 import com.grs.sms.sim.SimSetting
@@ -68,6 +72,7 @@ class Sender(
             manager.sendMultipartTextMessage(to, null, ArrayList(parts), ArrayList(sent), delivered?.let { ArrayList(it) })
         }
     },
+    private val mms: MmsRadio = MmsRadio { subId, id, providerId, attempt -> MmsSender.transmit(context, store, Graph.sims, subId, id, providerId, attempt) },
     private val scope: CoroutineScope = Graph.scope,
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val now: () -> Long = System::currentTimeMillis,
@@ -77,6 +82,11 @@ class Sender(
 ) {
     fun interface Radio {
         fun send(subId: Int, to: String, parts: List<String>, sent: List<PendingIntent>, delivered: List<PendingIntent>?)
+    }
+
+    /** Composes the stored MMS and hands it to Android, which answers [mmsSent]. */
+    fun interface MmsRadio {
+        fun send(subId: Int, id: Long, providerId: Long, attempt: Long)
     }
 
     private val messages = db.messages()
@@ -89,44 +99,59 @@ class Sender(
     // ── send ──
 
     suspend fun send(clientId: String, chatId: Long, text: String, subId: Long): Result = locked {
-        (messages.byClientId(clientId) ?: messages.byClientId("$clientId#0"))?.let { return@locked Result(true, id = it.id) }
-        if (text.isBlank()) return@locked error(BAD_CONTENT)
-        if (!held()) return@locked error(ROLE_LOST)
-        val chat = chats.byId(chatId) ?: return@locked error(NOT_SENT)
+        deliver(clientId, chatId, text, emptyList(), subId)
+    }
+
+    /** A picture message. [files] are already small enough for the carrier. */
+    suspend fun sendMms(clientId: String, chatId: Long, text: String, files: List<Pdu.Part>, subId: Long): Result = locked {
+        deliver(clientId, chatId, text, files, subId)
+    }
+
+    /** Under the lock. Row first, then radio. Text to a group goes as MMS unless the user chose separate texts. */
+    private suspend fun deliver(clientId: String, chatId: Long, text: String, files: List<Pdu.Part>, subId: Long): Result {
+        (messages.byClientId(clientId) ?: messages.byClientId("$clientId#0"))?.let { return Result(true, id = it.id) }
+        if (text.isBlank() && files.isEmpty()) return error(BAD_CONTENT)
+        if (!held()) return error(ROLE_LOST)
+        val chat = chats.byId(chatId) ?: return error(NOT_SENT)
         val group = chat.type == SenderType.GROUP
-        // Group MMS is sent from phase 6 on.
-        if (group && settings.string("mms.group") != "sms") return@locked error(MMS_NOT_READY)
-        if (chat.type == SenderType.LETTERS) return@locked error(BAD_NUMBER)
+        if (chat.type == SenderType.LETTERS) return error(BAD_NUMBER)
+        val together = group && settings.string("mms.group") != "sms"
+        val asMms = files.isNotEmpty() || together
 
         var sim = subId.toInt()
         if (sim < 0) {
             val choice = choose(chatId)
-            choice.errorId?.let { return@locked Result(false, it) }
-            sim = choice.subId?.toInt() ?: return@locked error(WHICH_SIM)
+            choice.errorId?.let { return Result(false, it) }
+            sim = choice.subId?.toInt() ?: return error(WHICH_SIM)
         }
-        simError(sim, chat.simLock).let { if (it != 0) return@locked error(it) }
+        simError(sim, chat.simLock).let { if (it != 0) return error(it) }
 
-        val body = outgoing(text)
+        // A signature belongs under words, not under a lone picture.
+        val body = if (text.isBlank()) "" else outgoing(text)
         val delayMs = settings.int("send.delay") * 1000L
         val people = if (group) chat.address.lines() else listOf(chat.address)
+        val batches = if (together) listOf(people) else people.map(::listOf)
         var first: MessageEntity? = null
-        for ((i, address) in people.withIndex()) {
+        for ((i, to) in batches.withIndex()) {
             val at = now()
             // Several people are spaced out, so the network's limit isn't hit.
             val wait = delayMs + i * SPACE_MS
-            val stored = store.insertOutgoing(address, body, at, sim)
-            if (stored is Stored.Failed) return@locked failed(stored.error)
+            val stored = if (asMms) store.insertOutgoingMms(to, body, files, at, sim) else store.insertOutgoing(to[0], body, at, sim)
+            if (stored is Stored.Failed) return failed(stored.error)
             step("stored")
-            val id = index.addOutgoing(
-                StoreRow(Kind.SMS, (stored as Stored.Ok).value, address, body, at, box = Sms.MESSAGE_TYPE_OUTBOX, read = true, subId = sim),
-                if (group) "$clientId#$i" else clientId,
-                if (wait > 0) at + wait else 0,
-            )
+            val providerId = (stored as Stored.Ok).value
+            val row = if (asMms) {
+                store.rows(Kind.MMS, listOf(providerId)).orNull()?.firstOrNull()?.copy(subId = sim)
+                    ?: StoreRow(Kind.MMS, providerId, to[0], body, at, box = Sms.MESSAGE_TYPE_OUTBOX, read = true, subId = sim, members = to.takeIf { it.size > 1 }.orEmpty())
+            } else {
+                StoreRow(Kind.SMS, providerId, to[0], body, at, box = Sms.MESSAGE_TYPE_OUTBOX, read = true, subId = sim)
+            }
+            val id = index.addOutgoing(row, if (batches.size > 1) "$clientId#$i" else clientId, if (wait > 0) at + wait else 0)
             step("indexed")
             if (wait > 0) later(id, wait) else dispatch(id)
             if (first == null) first = messages.byId(id)
         }
-        Result(true, errorId = errorId(first!!.error), id = first.id)
+        return Result(true, errorId = errorId(first!!.error), id = first.id)
     }
 
     private fun later(id: Long, ms: Long) {
@@ -154,6 +179,18 @@ class Sender(
             else -> simError(subId, chat.simLock)
         }
         if (error != 0) return finish(m, SendState.FAILED, error)
+        if (m.kind == Kind.MMS) {
+            try {
+                mms.send(subId, m.id, m.providerId, attempt)
+                step("radio")
+                watch(m.id, attempt, MMS_NO_RESULT_MS)
+            } catch (e: SecurityException) {
+                finish(m, SendState.FAILED, NO_PERMISSION)
+            } catch (e: Exception) {
+                finish(m, SendState.FAILED, MMS_FAILED)
+            }
+            return
+        }
         try {
             val all = divide(subId, messages.body(m.id).orEmpty())
             var old = state.parts(m.id)
@@ -207,6 +244,24 @@ class Sender(
         resolve(m)
     }
 
+    /**
+     * What Android said about a picture message. [response] is the carrier's answer. A success counts even when late;
+     * a failure that leaves it unsure whether it went is "not confirmed", and nothing is sent again by itself.
+     */
+    suspend fun mmsSent(id: Long, attempt: Long, resultCode: Int, httpStatus: Int, response: ByteArray?) = locked {
+        val m = messages.byId(id)?.takeIf { !it.incoming && it.kind == Kind.MMS } ?: return@locked
+        if (m.state != SendState.SENDING && m.state != SendState.NOT_CONFIRMED) return@locked
+        if (resultCode == Activity.RESULT_OK) {
+            val reply = response?.let(PduReader::parse) as? Pdu.SendResult
+            // A transfer can succeed and the carrier still refuse the message.
+            if (reply != null && reply.status != PduHeaders.RESPONSE_STATUS_OK) finish(m, SendState.FAILED, MMS_REFUSED) else finish(m, SendState.SENT, 0)
+            return@locked
+        }
+        if (attempt != attemptOf(id)) return@locked
+        val error = MmsSender.errorFor(resultCode, httpStatus)
+        if (error == NOT_CONFIRMED) index.setState(m.id, SendState.NOT_CONFIRMED, NOT_CONFIRMED) else finish(m, SendState.FAILED, error, resultCode)
+    }
+
     /** One part's delivery report. */
     suspend fun delivered(id: Long, part: Int, arrived: Boolean) = locked {
         val m = messages.byId(id)?.takeIf { !it.incoming && it.state != SendState.QUEUED } ?: return@locked
@@ -244,7 +299,7 @@ class Sender(
     private suspend fun finish(m: MessageEntity, newState: Int, error: Int, code: Int = 0) {
         val box = if (newState == SendState.FAILED) Sms.MESSAGE_TYPE_FAILED else Sms.MESSAGE_TYPE_SENT
         // Without the role the store refuses. The index still has the truth.
-        if (m.kind == Kind.SMS) store.setType(m.providerId, box, code)
+        if (m.kind == Kind.SMS) store.setType(m.providerId, box, code) else store.setMmsBox(m.providerId, box)
         index.setState(m.id, newState, error)
     }
 
@@ -277,7 +332,8 @@ class Sender(
                 }
             } else {
                 val since = attemptOf(m.id) ?: maxOf(m.dateMs, m.sendAt)
-                if (time - since >= NO_RESULT_MS) expire(m.id) else watch(m.id, since, NO_RESULT_MS - (time - since))
+                val limit = if (m.kind == Kind.MMS) MMS_NO_RESULT_MS else NO_RESULT_MS
+                if (time - since >= limit) expire(m.id) else watch(m.id, since, limit - (time - since))
             }
         }
     }
@@ -319,11 +375,10 @@ class Sender(
         val m = messages.byId(messageId) ?: return@locked error(NOT_SENT)
         // A second tap finds the first one's attempt.
         if (m.state != SendState.FAILED && m.state != SendState.NOT_CONFIRMED) return@locked Result(!m.incoming, id = m.id)
-        if (m.kind != Kind.SMS) return@locked error(MMS_NOT_READY)
         if (!held()) return@locked error(ROLE_LOST)
         val sim = if (subId >= 0) subId.toInt() else m.subId
         simError(sim, chats.byId(m.chatId)?.simLock).let { if (it != 0) return@locked error(it) }
-        val outbox = store.setType(m.providerId, Sms.MESSAGE_TYPE_OUTBOX)
+        val outbox = if (m.kind == Kind.SMS) store.setType(m.providerId, Sms.MESSAGE_TYPE_OUTBOX) else store.setMmsBox(m.providerId, Sms.MESSAGE_TYPE_OUTBOX)
         if (outbox is Stored.Failed && outbox.error != StoreError.FAILED) return@locked failed(outbox.error)
         val attempt = newAttempt(m.id)
         if (!index.claimRetry(m.id, sim)) return@locked Result(false, id = m.id)
@@ -421,6 +476,8 @@ class Sender(
         private val lock = Mutex()
 
         private const val NO_RESULT_MS = 120_000L
+        // An upload on a slow network takes minutes.
+        private const val MMS_NO_RESULT_MS = 600_000L
         private const val LATE_MS = 60_000L
         // ponytail: a fixed 30 a minute. Back off further if a phone still refuses.
         private const val SPACE_MS = 2_000L
