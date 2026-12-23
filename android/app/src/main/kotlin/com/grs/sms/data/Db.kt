@@ -7,7 +7,7 @@ import androidx.room.RoomDatabase
 
 @Database(
     entities = [
-        ChatEntity::class, MessageEntity::class, MessageText::class, ChatSummaryEntity::class, SendPartEntity::class,
+        ChatEntity::class, MessageEntity::class, MessageText::class, MessageAmountEntity::class, ChatSummaryEntity::class, SendPartEntity::class,
         UserStateEntity::class, SenderRuleEntity::class, SenderFlagEntity::class, SyncStateEntity::class,
         com.grs.sms.compose.ScheduledEntity::class,
         com.grs.sms.library.BinEntity::class, com.grs.sms.library.SearchEntity::class,
@@ -15,7 +15,7 @@ import androidx.room.RoomDatabase
         com.grs.sms.parcels.ParcelEntity::class, com.grs.sms.parcels.ParcelTextEntity::class, com.grs.sms.parcels.ParcelOverrideEntity::class,
         com.grs.sms.money.MoneyTxnEntity::class, com.grs.sms.money.MoneyTripEntity::class, com.grs.sms.money.MoneyEditEntity::class, com.grs.sms.money.MoneySetEntity::class,
     ],
-    version = 2,
+    version = 3,
 )
 abstract class Db : RoomDatabase() {
     abstract fun messages(): MessageDao

@@ -144,6 +144,21 @@ class LibraryTest {
         assertNull(scheduled.byId(row))
     }
 
+    @Test fun searchByAmountCoversEveryText() = runBlocking {
+        val ids = add(
+            "+919800000001" to "Send me Rs 500 for the cab", "+919800000002" to "I owe you 1,250 rupees",
+            "VM-SHOPZY-S" to "Flat ₹500 off today", "+919800000003" to "Room 500, call 98000 00500",
+            "VM-HDFCBK-S" to "Rs.300.00 debited from A/c XX4821 at BlueKart. Avl Bal Rs.500.00",
+        )
+        readMoney()
+        fun found(from: Double, to: Double = from) = runBlocking { library.search(query(from = from, to = to), null, 30).total }
+        assertEquals("a friend and an offer, not the room or the balance", 2L, found(500.0))
+        assertEquals(1L, found(1250.0))
+        assertEquals(1L, found(300.0))
+        library.deleteMessages(ids.take(1))
+        assertEquals("gone with its message", 1L, found(500.0))
+    }
+
     @Test fun searchByAmountKnowsEachCurrencysDecimals() = runBlocking {
         val (yen, dinar) = add("VM-HDFCBK-S" to "Rs.10.00 debited from A/c XX4821 at BlueKart", "VM-HDFCBK-S" to "Rs.20.00 debited from A/c XX4821 at BlueKart")
         readMoney()
@@ -371,6 +386,9 @@ class LibraryTest {
         }
         rows.chunked(2000).forEach { fx.index.add(it) }
         readMoney()
+        // The slowest mix: as many texts again that name an amount and are no transaction.
+        val chatter = (1..20_000).map { fx.row(100_000L + it, "+9198000${10_000 + it % 50}", "Send me Rs ${it % 9000} please", 1_600_000_000_000 + it * 1000L) }
+        chatter.chunked(2000).forEach { fx.index.add(it) }
         library.search(query("blue"), null, 30)
         for (q in listOf(query("blue"), query("mess 19999"), query(from = 100.0, to = 200.0))) {
             val start = System.nanoTime()

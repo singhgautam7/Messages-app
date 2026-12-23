@@ -54,6 +54,9 @@ interface MessageDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     fun putText(text: MessageText)
 
+    @Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
+    fun putAmounts(amounts: List<MessageAmountEntity>)
+
     @Query("DELETE FROM message_fts WHERE rowid = :id")
     fun deleteText(id: Long)
 

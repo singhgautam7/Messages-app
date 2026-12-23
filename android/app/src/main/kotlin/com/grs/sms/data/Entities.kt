@@ -127,6 +127,15 @@ data class MessageText(
     override fun toString() = "MessageText"
 }
 
+/** The sums of money a message names ([amountsIn]), so that search by amount never reads the texts. */
+@Entity(
+    tableName = "message_amount", primaryKeys = ["message_id", "hundredths"], indices = [Index("hundredths")],
+    foreignKeys = [androidx.room.ForeignKey(MessageEntity::class, ["id"], ["message_id"], onDelete = androidx.room.ForeignKey.CASCADE)],
+)
+data class MessageAmountEntity(@ColumnInfo(name = "message_id") val messageId: Long, val hundredths: Long) {
+    override fun toString() = "MessageAmountEntity"
+}
+
 /** The newest message of a chat in one category, plus category 0 for All. Lists read only this and `chat`. */
 @Entity(
     tableName = "chat_summary",

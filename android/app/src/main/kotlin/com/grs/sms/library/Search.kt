@@ -7,8 +7,8 @@ import com.grs.sms.data.MessageEntity
 import com.grs.sms.data.MmsState
 
 /**
- * FTS prefix match with the filters as SQL, newest first, by keyset. An amount matches transactions only, by the
- * `money_txn` table's parsed amount.
+ * FTS prefix match with the filters as SQL, newest first, by keyset. Amounts come from
+ * `money_txn` and `message_amount`.
  */
 class Search(private val db: Db) {
     private val messages = db.messages()
@@ -48,15 +48,18 @@ class Search(private val db: Db) {
         if (q.starred) add("m.starred = 1")
         if (q.hasAttachment) add("m.kind = 1 AND m.mms_state = ${MmsState.READY}")
         if (q.amountFrom != null || q.amountTo != null) {
-            // The amount the money reader found, or the user's correction of it.
+            // A transaction by the amount the money reader found, or the user's correction of it, so that a balance
+            // doesn't match. Any other text by every amount it names.
             val from = q.amountFrom?.let { Math.round(it * 100) } ?: 0L
             val to = q.amountTo?.let { Math.round(it * 100) } ?: Long.MAX_VALUE
             add(
                 "m.id IN (SELECT message_id FROM money_txn WHERE ${hundredths("amount", "currency")} BETWEEN ? AND ? " +
                     "AND fingerprint NOT IN (SELECT fingerprint FROM money_edit WHERE amount IS NOT NULL) " +
                     "UNION ALL SELECT t.message_id FROM money_edit e JOIN money_txn t ON t.fingerprint = e.fingerprint " +
-                    "WHERE ${hundredths("e.amount", "IFNULL(e.currency, t.currency)")} BETWEEN ? AND ?)",
-                from, to, from, to,
+                    "WHERE ${hundredths("e.amount", "IFNULL(e.currency, t.currency)")} BETWEEN ? AND ? " +
+                    "UNION ALL SELECT message_id FROM message_amount WHERE hundredths BETWEEN ? AND ? " +
+                    "AND message_id NOT IN (SELECT message_id FROM money_txn WHERE amount IS NOT NULL))",
+                from, to, from, to, from, to,
             )
         }
         if (q.hasLink) {

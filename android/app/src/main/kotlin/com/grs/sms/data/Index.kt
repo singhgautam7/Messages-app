@@ -211,6 +211,7 @@ class Index(
             ),
         )
         messages.putText(MessageText(id, row.body, extraTerms(row.body, row.members.ifEmpty { listOf(row.address) })))
+        amountsIn(row.body).takeIf { it.isNotEmpty() }?.let { all -> messages.putAmounts(all.map { MessageAmountEntity(id, it) }) }
         tx.touch(chat.id, sorted.category.id, id)
         return id
     }
