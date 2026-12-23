@@ -4,6 +4,7 @@ import 'package:flutter/material.dart' hide Chip;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/feature_ui.dart';
 import '../../app/routes.dart';
 import '../../core/channel/api.g.dart';
 import '../../core/data/apis.dart';
@@ -213,6 +214,7 @@ class _HomePageState extends ConsumerState<HomePage> {
       );
     }
 
+    final extra = chipUi(chip);
     return PopScope(
       canPop: !selecting,
       onPopInvokedWithResult: (popped, _) {
@@ -247,7 +249,8 @@ class _HomePageState extends ConsumerState<HomePage> {
                   ),
                 ),
                 if (line != null) SliverToBoxAdapter(child: line),
-                content,
+                ...?extra?.above?.call(context, ref),
+                ...extra?.instead?.call(context, ref) ?? [content],
                 const SliverToBoxAdapter(child: SizedBox(height: MsgExtendedFab.clearance)),
               ],
             ),

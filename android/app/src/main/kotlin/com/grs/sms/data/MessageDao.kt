@@ -96,4 +96,15 @@ interface MessageDao {
     /** Oldest first. */
     @Query(Sql.NEWER)
     fun newer(chatId: Long, date: Long, id: Long, limit: Int): List<MessageEntity>
+
+    // ── deriving ──
+
+    @Query("SELECT * FROM message WHERE derived = 0 ORDER BY date_ms DESC, id DESC LIMIT :limit")
+    fun underived(limit: Int): List<MessageEntity>
+
+    @Query("UPDATE message SET derived = 1 WHERE id IN (:ids)")
+    fun markDerived(ids: List<Long>)
+
+    @Query("UPDATE message SET derived = 0")
+    fun deriveAgain()
 }

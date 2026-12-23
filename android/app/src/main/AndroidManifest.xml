@@ -87,6 +87,18 @@
         <receiver
             android:name=".send.DeliveredReceiver"
             android:exported="false" />
+        <!-- The one alarm, and what can upset it. -->
+        <receiver
+            android:name=".system.AlarmReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
         <!-- Our own buttons and results. Nothing outside the app can reach them. -->
         <receiver
             android:name=".notify.ActionReceiver"

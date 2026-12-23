@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "c1de82eeffd6cc41d4bbc62866b0bd3c",
+    "identityHash": "0873aed9c7d20f56dba6177805616661",
     "entities": [
       {
         "tableName": "chat",
@@ -113,7 +113,7 @@
       },
       {
         "tableName": "message",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `kind` INTEGER NOT NULL, `provider_id` INTEGER NOT NULL, `chat_id` INTEGER NOT NULL, `date_ms` INTEGER NOT NULL, `sent_ms` INTEGER NOT NULL, `incoming` INTEGER NOT NULL, `sub_id` INTEGER NOT NULL, `read` INTEGER NOT NULL, `category` INTEGER NOT NULL, `rule` INTEGER NOT NULL, `sort_version` INTEGER NOT NULL, `is_otp` INTEGER NOT NULL, `scam` INTEGER NOT NULL, `starred` INTEGER NOT NULL, `fingerprint` INTEGER NOT NULL, `state` INTEGER NOT NULL, `error` INTEGER NOT NULL, `client_id` TEXT, `send_at` INTEGER NOT NULL, `author` TEXT, `mms_state` INTEGER NOT NULL, `mms_bytes` INTEGER NOT NULL, `mms_expires` INTEGER NOT NULL)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `kind` INTEGER NOT NULL, `provider_id` INTEGER NOT NULL, `chat_id` INTEGER NOT NULL, `date_ms` INTEGER NOT NULL, `sent_ms` INTEGER NOT NULL, `incoming` INTEGER NOT NULL, `sub_id` INTEGER NOT NULL, `read` INTEGER NOT NULL, `category` INTEGER NOT NULL, `rule` INTEGER NOT NULL, `sort_version` INTEGER NOT NULL, `is_otp` INTEGER NOT NULL, `scam` INTEGER NOT NULL, `starred` INTEGER NOT NULL, `fingerprint` INTEGER NOT NULL, `state` INTEGER NOT NULL, `error` INTEGER NOT NULL, `client_id` TEXT, `send_at` INTEGER NOT NULL, `author` TEXT, `mms_state` INTEGER NOT NULL, `mms_bytes` INTEGER NOT NULL, `mms_expires` INTEGER NOT NULL, `derived` INTEGER NOT NULL)",
         "fields": [
           {
             "fieldPath": "id",
@@ -256,6 +256,12 @@
             "columnName": "mms_expires",
             "affinity": "INTEGER",
             "notNull": true
+          },
+          {
+            "fieldPath": "derived",
+            "columnName": "derived",
+            "affinity": "INTEGER",
+            "notNull": true
           }
         ],
         "primaryKey": {
@@ -336,6 +342,16 @@
             ],
             "orders": [],
             "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_message_client_id` ON `${TABLE_NAME}` (`client_id`)"
+          },
+          {
+            "name": "index_message_derived_date_ms",
+            "unique": false,
+            "columnNames": [
+              "derived",
+              "date_ms"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_message_derived_date_ms` ON `${TABLE_NAME}` (`derived`, `date_ms`)"
           }
         ]
       },
@@ -604,7 +620,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'c1de82eeffd6cc41d4bbc62866b0bd3c')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '0873aed9c7d20f56dba6177805616661')"
     ]
   }
 }

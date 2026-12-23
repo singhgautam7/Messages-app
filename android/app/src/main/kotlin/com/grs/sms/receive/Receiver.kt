@@ -36,6 +36,7 @@ class Receiver(
     private val on: (Category) -> Boolean = { Graph.settings.bool("notify.${it.name.lowercase()}") },
     private val notify: (Post, () -> String?) -> Unit = { post, plain -> Graph.notifier.post(post, plain) },
     private val index: (StoreRow) -> Unit = { runBlocking { Graph.index.addReceived(it) } },
+    private val derive: () -> Unit = { runBlocking { Graph.derive(); Graph.alarms.plan() } },
     private val plain: (IncomingSms, Category?, Long, Boolean) -> String = { m, category, ref, notSaved ->
         Graph.notifier.plain(m, category, ref, notSaved)
     },
@@ -98,6 +99,7 @@ class Receiver(
         run.answered.countDown()
 
         if (id != null && saved != null) runCatching { index(saved) }
+        if (id != null) runCatching { derive() }
         if (BuildConfig.DEBUG) runCatching { Log.d(TAG, "id=$id ms=${SystemClock.elapsedRealtime() - started}") }
         id?.let(after)
     }

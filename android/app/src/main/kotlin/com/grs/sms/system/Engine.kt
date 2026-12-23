@@ -35,6 +35,8 @@ class Engine {
                 Graph.importer.run()
                 Graph.sync.quickCheck()
                 Graph.sender.settle()
+                Graph.derive()
+                Graph.alarms.run()
             } finally {
                 running.set(false)
             }

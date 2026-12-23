@@ -465,6 +465,12 @@ class StatusEvent extends EngineEvent {
   String reason;
 }
 
+/// Something of one feature changed: `money`, `parcels`, `rules`, `scheduled`, `library` or `backup`.
+class DataEvent extends EngineEvent {
+  DataEvent(this.what);
+  String what;
+}
+
 class LaunchEvent extends EngineEvent {
   LaunchEvent(this.atMs);
   int atMs;

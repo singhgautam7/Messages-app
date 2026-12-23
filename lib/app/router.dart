@@ -10,6 +10,7 @@ import '../features/settings/settings_pages.dart';
 import '../features/home/timings_page.dart';
 import '../features/settings/theme_page.dart';
 import '../features/setup/setup_gate.dart';
+import 'feature_ui.dart';
 import 'routes.dart';
 import 'transitions.dart';
 
@@ -44,6 +45,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           _ => SettingsGenericPage(name, highlight: key),
         };
       }),
+      for (final f in allFeatures) ...f.routes,
       page(Routes.settingsSoonPattern, (s) => SettingsSoonPage(s.pathParameters['key']!)),
     ],
   );

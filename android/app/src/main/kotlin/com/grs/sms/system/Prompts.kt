@@ -15,8 +15,17 @@ class Prompts(val activity: Activity) {
     private var intent: CompletableDeferred<Unit>? = null
     private var permission: CompletableDeferred<Unit>? = null
 
+    private var answer: Intent? = null
+
+    /** Null when the user backed out. */
+    suspend fun result(request: Intent): Intent? {
+        show(request)
+        return answer
+    }
+
     /** Returns when the screen closes. */
     suspend fun show(request: Intent) {
+        answer = null
         intent?.complete(Unit)
         val done = CompletableDeferred<Unit>().also { intent = it }
         activity.startActivityForResult(request, INTENT)
@@ -43,8 +52,10 @@ class Prompts(val activity: Activity) {
 
     private fun granted(name: String) = activity.checkSelfPermission(name) == PackageManager.PERMISSION_GRANTED
 
-    fun onActivityResult(requestCode: Int) {
-        if (requestCode == INTENT) intent?.complete(Unit)
+    fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode != INTENT) return
+        answer = if (resultCode == Activity.RESULT_OK) data ?: Intent() else null
+        intent?.complete(Unit)
     }
 
     fun onPermissionResult(requestCode: Int) {

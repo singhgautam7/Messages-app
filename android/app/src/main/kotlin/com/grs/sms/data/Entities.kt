@@ -63,6 +63,7 @@ data class ChatEntity(
         Index("fingerprint"),
         Index("chat_id", "read", "category"),
         Index("client_id", unique = true),
+        Index("derived", "date_ms"),
     ],
 )
 data class MessageEntity(
@@ -99,6 +100,8 @@ data class MessageEntity(
     @ColumnInfo(name = "mms_state") val mmsState: Int = MmsState.NONE,
     @ColumnInfo(name = "mms_bytes") val mmsBytes: Long = 0,
     @ColumnInfo(name = "mms_expires") val mmsExpires: Long = 0,
+    /** False until [Deriver] has shown it to every feature. */
+    val derived: Boolean = false,
 ) {
     override fun toString() = "MessageEntity"
 }

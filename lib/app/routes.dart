@@ -8,6 +8,26 @@ abstract final class Routes {
   static const settingsPagePattern = '/settings/page/:page';
   static const settingsSoonPattern = '/settings/soon/:key';
 
+  static const search = '/search';
+  static const scheduled = '/scheduled';
+  static const starred = '/starred';
+  static const archived = '/archived';
+  static const spam = '/spam';
+  static const bin = '/bin';
+  static const analytics = '/analytics';
+  static const permissions = '/permissions';
+  static const faq = '/faq';
+  static const about = '/about';
+  static const report = '/report';
+  static const backup = '/backup';
+  static const licences = '/licences';
+  static const rules = '/rules';
+  static const checkNotifications = '/notifications/check';
+  static const closedDeliveries = '/deliveries/closed';
+  static const hiddenMoney = '/money/hidden';
+  static const senderRules = '/sorting/senders';
+  static const movedMessages = '/sorting/moved';
+
   /// [highlight] is a settings key to scroll to and mark.
   static String settingsPage(String page, {String? highlight}) => Uri(
     path: '/settings/page/${Uri.encodeComponent(page)}',

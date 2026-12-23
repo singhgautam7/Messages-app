@@ -4,6 +4,8 @@ Newest first. This file wins over every other spec. "User" means decided in chat
 
 | # | Decision | By | Notes |
 |---|---|---|---|
+| D35 | The remaining features are built before the phone speed gate, because the owner asked on 24 Dec 2026 for everything left in one pass. The emulator numbers are checked at each step, and the gate on the owner's phone still decides the release | User | Kickoff §10 wanted the gate first |
+| D34 | Each remaining feature plugs in through `Feature` (Kotlin), `FeatureUi` (Dart) and its own file in `pigeons/`. `Deriver` feeds money and parcels from messages, `Alarms` owns the one alarm | Claude | Features never edit each other's files |
 | D33 | Sorting meets its targets on the sealed set (153 messages): Transactions 97%, Delivery 96%, OTP 100%, 10 of 10 scams, no false warning. First scores on two unseen batches from other writers were lower for Delivery (86% and 80%), so expect some parcels under Others at first. An order that is cancelled is Delivery; a booking that has not moved is Others; a code from a government sender is OTP | Claude | Follows the order of the 12 rules and prompt 7.1 |
 | D32 | Sorting stays ordered rules, without a trained model, as the study chose. After two passes that scored 100% on known messages and about 52% to 75% recall for Delivery, Transactions, OTP and Promotional on new ones, the rules are redesigned to weigh facts (amount, account, code shape, sender kind) instead of matching phrases. Each new batch is scored once before anybody reads it | Claude | Phrase lists memorise |
 | D31 | The first held-back sorting set is spent: it showed 69% recall for Transactions and 54% for Delivery, so it joined the design set. A new author writes the next one, and only that one decides the gate | Claude | A set used for tuning measures nothing |
@@ -29,7 +31,7 @@ Newest first. This file wins over every other spec. "User" means decided in chat
 | D11 | Out of v1: bubbles, widgets, two panes, custom bill reminders, automatic backups, blocking by number pattern, card-to-account links | Plan | As the study tags them |
 | D10 | "Did this arrive?" gets one silent standard notification under the Delivery switch, plus the card | Plan | |
 | D9 | Scheduling is for text only in v1. With a picture attached, Schedule is disabled and says so | Plan | |
-| D8 | Repo `github.com/singhgautam7/Sorted-SMS`, public before submission. Support email singhgautam.dev@gmail.com. Privacy link: `PRIVACY_POLICY.md` in the repo | Plan | |
+| D8 | Repo `github.com/singhgautam7/Messages-app`, made by the owner on 24 Dec 2026, public. Support email singhgautam.dev@gmail.com. Privacy link: `PRIVACY_POLICY.md` in the repo | User | Was planned as Sorted-SMS |
 | D7 | Android 10, 14 and 17 emulator images may be downloaded. One new emulator runs at a time | Plan | 18 GB was free on 23 Dec 2026 |
 | D6 | Add to Kuber uses its existing link with type, amount and name, and the sheet shows only those. The rest goes in `kuber-link.md` | Plan | Hidden for foreign currencies |
 | D5 | The user creates the release key before the speed gate | Plan | A later key change would mean uninstalling |

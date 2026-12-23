@@ -1633,6 +1633,50 @@ class StatusEvent extends EngineEvent {
   String toString() => 'StatusEvent';
 }
 
+/// Something of one feature changed: `money`, `parcels`, `rules`, `scheduled`, `library` or `backup`.
+class DataEvent extends EngineEvent {
+  DataEvent({
+    required this.what,
+  });
+
+  String what;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      what,
+    ];
+  }
+
+  Object encode() {
+    return _toList();  }
+
+  static DataEvent decode(Object result) {
+    result as List<Object?>;
+    return DataEvent(
+      what: result[0]! as String,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! DataEvent || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(what, other.what);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() => 'DataEvent';
+}
+
 class LaunchEvent extends EngineEvent {
   LaunchEvent({
     required this.atMs,
@@ -1756,8 +1800,11 @@ class _PigeonCodec extends StandardMessageCodec {
     }    else if (value is StatusEvent) {
       buffer.putUint8(152);
       writeValue(buffer, value.encode());
-    }    else if (value is LaunchEvent) {
+    }    else if (value is DataEvent) {
       buffer.putUint8(153);
+      writeValue(buffer, value.encode());
+    }    else if (value is LaunchEvent) {
+      buffer.putUint8(154);
       writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
@@ -1822,6 +1869,8 @@ class _PigeonCodec extends StandardMessageCodec {
       case 152:
         return StatusEvent.decode(readValue(buffer)!);
       case 153:
+        return DataEvent.decode(readValue(buffer)!);
+      case 154:
         return LaunchEvent.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);

@@ -1553,6 +1553,45 @@ data class StatusEvent (
   }
 }
 
+/**
+ * Something of one feature changed: `money`, `parcels`, `rules`, `scheduled`, `library` or `backup`.
+ *
+ * Generated class from Pigeon that represents data sent in messages.
+ */
+data class DataEvent (
+  val what: String
+) : EngineEvent()
+ {
+  override fun toString() = "DataEvent"
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): DataEvent {
+      val what = pigeonVar_list[0] as String
+      return DataEvent(what)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      what,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as DataEvent
+    return ApiPigeonUtils.deepEquals(this.what, other.what)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + ApiPigeonUtils.deepHash(this.what)
+    return result
+  }
+}
+
 /** Generated class from Pigeon that represents data sent in messages. */
 data class LaunchEvent (
   val atMs: Long
@@ -1712,6 +1751,11 @@ private open class ApiPigeonCodec : StandardMessageCodec() {
       }
       153.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
+          DataEvent.fromList(it)
+        }
+      }
+      154.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
           LaunchEvent.fromList(it)
         }
       }
@@ -1816,8 +1860,12 @@ private open class ApiPigeonCodec : StandardMessageCodec() {
         stream.write(152)
         writeValue(stream, value.toList())
       }
-      is LaunchEvent -> {
+      is DataEvent -> {
         stream.write(153)
+        writeValue(stream, value.toList())
+      }
+      is LaunchEvent -> {
+        stream.write(154)
         writeValue(stream, value.toList())
       }
       else -> super.writeValue(stream, value)

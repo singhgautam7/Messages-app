@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/feature_ui.dart';
 import '../../app/routes.dart';
 import '../../core/motion/motion.dart';
 import '../../core/settings/setting_def.dart';
@@ -123,6 +124,10 @@ class SettingRow extends ConsumerWidget {
       case SettingType.order:
         context.push(Routes.settingsPage(chipsPage));
       case SettingType.screen || SettingType.action:
+        final act = settingAction(def.key);
+        if (act != null) return act(context, ref);
+        final path = settingScreen(def.key);
+        if (path != null) return context.push<void>(path);
         context.push(
           builtScreens[def.key] != null ? Routes.settingsPage(builtScreens[def.key]!) : Routes.settingsSoon(def.key),
         );

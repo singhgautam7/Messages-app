@@ -320,7 +320,7 @@ class Index(
 
     private fun update(tx: Tx, old: MessageEntity, new: MessageEntity) {
         if (old == new) return
-        messages.update(new)
+        messages.update(if (new.category != old.category || new.isOtp != old.isOtp) new.copy(derived = false) else new)
         if (new.read && !old.read) tx.gone += ref(old)
         tx.touch(old.chatId, old.category, old.id)
         tx.touch(new.chatId, new.category, new.id)
@@ -457,7 +457,7 @@ class Index(
         val new = old.copy(
             chatId = chat.id, sentMs = row.sentMs, category = sorted.category.id, rule = sorted.rule, isOtp = sorted.isOtp,
             scam = sorted.scam, fingerprint = print, author = row.author, error = 0,
-            mmsState = row.mmsState, mmsBytes = row.mmsBytes, mmsExpires = row.mmsExpires,
+            mmsState = row.mmsState, mmsBytes = row.mmsBytes, mmsExpires = row.mmsExpires, derived = false,
         )
         messages.putText(MessageText(id, row.body, extraTerms(row.body, row.members.ifEmpty { listOf(row.address) })))
         messages.update(new)

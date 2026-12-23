@@ -4,10 +4,12 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 DART=${DART:-$(sed -n 's/^flutter.sdk=//p' android/local.properties)/bin/dart}
-"$DART" run pigeon --input pigeons/api.dart
-python3 -I - <<'E2'
-import re
-p = 'lib/core/channel/api.g.dart'
+for f in pigeons/*.dart; do
+"$DART" run pigeon --input "$f"
+python3 -I - "$f" <<'E2'
+import re, sys
+src = open(sys.argv[1]).read()
+p = re.search(r"dartOut: '([^']+)'", src)[1]
 s = open(p).read()
 out, name, n = [], None, 0
 lines = iter(s.split('\n'))
@@ -20,7 +22,7 @@ for l in lines:
         continue
     out.append(l)
 open(p, 'w').write('\n'.join(out))
-k = 'android/app/src/main/kotlin/com/grs/sms/channel/Api.g.kt'
+k = re.search(r"kotlinOut: '([^']+)'", src)[1]
 s = open(k).read()
 s, a = re.subn(r'  override fun toString\(\): String \{.*?\n  \}\n', '', s, flags=re.S)
 out, name, m = [], None, 0
@@ -33,7 +35,7 @@ for l in s.split('\n'):
 s = '\n'.join(out)
 open(k, 'w').write(s)
 total = len(re.findall(r'^data class ', s, flags=re.M))
-assert m == total and m > 0, f'{m} of {total} Kotlin classes blanked'
-assert n > 0
-print(f'toString blanked: {n} Dart, {m} Kotlin')
+assert m == total, f'{m} of {total} Kotlin classes blanked'
+print(f'{p}: toString blanked: {n} Dart, {m} Kotlin')
 E2
+done

@@ -72,15 +72,18 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         channels.setUp(flutterEngine.dartExecutor.binaryMessenger)
+        Graph.features.forEach { it.connect(flutterEngine.dartExecutor.binaryMessenger, true) }
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         channels.tearDown(flutterEngine.dartExecutor.binaryMessenger)
+        Graph.features.forEach { it.connect(flutterEngine.dartExecutor.binaryMessenger, false) }
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
     override fun onResume() {
         super.onResume()
+        Graph.prompts = prompts
         Graph.engine.wake()
         Graph.scope.launch(Dispatchers.Main) {
             val status = system.status().copy(importDone = 0, importTotal = 0)
@@ -99,12 +102,13 @@ class MainActivity : FlutterActivity() {
 
     override fun onDestroy() {
         secureWatch?.cancel()
+        if (Graph.prompts === prompts) Graph.prompts = null
         super.onDestroy()
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        prompts.onActivityResult(requestCode)
+        prompts.onActivityResult(requestCode, resultCode, data)
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {

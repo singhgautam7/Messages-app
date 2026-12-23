@@ -1,6 +1,7 @@
 package com.grs.sms
 
 import android.content.Context
+import androidx.room.withTransaction
 import com.grs.sms.channel.ChatsApi
 import com.grs.sms.channel.ChatsApiImpl
 import com.grs.sms.channel.EngineEvent
@@ -11,15 +12,19 @@ import com.grs.sms.channel.ThreadApiImpl
 import com.grs.sms.data.Changes
 import com.grs.sms.data.Contacts
 import com.grs.sms.data.Db
+import com.grs.sms.data.Deriver
 import com.grs.sms.data.Importer
 import com.grs.sms.data.Index
 import com.grs.sms.data.Sync
+import com.grs.sms.data.SyncStateEntity
 import com.grs.sms.mms.Downloader
 import com.grs.sms.notify.Notifier
 import com.grs.sms.receive.Receiver
 import com.grs.sms.send.Sender
 import com.grs.sms.store.SmsStore
+import com.grs.sms.system.Alarms
 import com.grs.sms.system.Engine
+import com.grs.sms.system.Prompts
 import com.grs.sms.system.Role
 import com.grs.sms.system.Settings
 import com.grs.sms.system.Sims
@@ -69,6 +74,26 @@ object Graph {
         ThreadApiImpl(app, db, index, store, contacts, { sender.simChoice(it) }, { downloader.download(it) }, ::slots)
     }
     val sendApi: SendApi by lazy { SendApiImpl(sender) }
+
+    val features: List<Feature> = listOf(
+        com.grs.sms.money.MoneyFeature, com.grs.sms.parcels.ParcelsFeature, com.grs.sms.rules.RulesFeature,
+        com.grs.sms.compose.ComposeFeature, com.grs.sms.library.LibraryFeature, com.grs.sms.safety.SafetyFeature,
+    )
+    val deriver by lazy { Deriver(db, { features.mapNotNull { it.derived } }, sims::countryIso) }
+    /** After new or changed messages. Reads everything again when a parser changed. */
+    suspend fun derive() {
+        val state = db.state()
+        if (state.value("derive_version") != Deriver.VERSION) db.withTransaction {
+            db.messages().deriveAgain()
+            state.put(SyncStateEntity("derive_version", Deriver.VERSION))
+        }
+        deriver.run()
+    }
+
+    val alarms by lazy { Alarms(app, role::held, { features.mapNotNull { it.due } }) }
+
+    /** Android's dialogs and pickers, while the app is on screen. */
+    @Volatile var prompts: Prompts? = null
 
     /** Everything the UI is told. */
     val allEvents: Flow<EngineEvent> get() = merge(events, changes.events)
