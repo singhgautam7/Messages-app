@@ -5,21 +5,17 @@ Updated 24 Dec 2026. Pick the work up from here.
 ## Done and committed
 Phases 1 and 2: foundation, theme, widgets, settings, index, import, sync, sorting (targets met on the sealed set), receiving, sending, MMS receiving, Home, chat. Seen working on Android 10, 11 and 16 emulators. Seams for the rest (D34).
 
-## Being built, 24 Dec 2026, one agent each
-| Piece | Where |
-|---|---|
-| Parcel matcher rewrite (`android/engine` delivery) | Git branch `matcher`, own worktree |
-| Money parser and pairing (`android/engine` money) | Git branch `money`, own worktree |
-| Library: delete, bin, block, move, search, analytics, profile sheet | main |
-| Compose: MMS sending, attachments, audio, groups, scheduling, the rest of the chat | main |
-| Rules: notification layouts, rules, full screen alert | main |
-| Safety: backup, app lock, information pages, first run, privacy policy, licences | main |
+## State, 24 Dec 2026
+Every feature is built and on main. The parcel matcher and money reader rewrites are merged (D36, D38: gates not all met). Two agents work through "To fix" below: one owns all Kotlin except `android/engine`, one owns `lib/` and `test/`.
 
 ## Next
-1. Merge `matcher` and `money`. Score the sealed parcel set once (`HeldoutDeliveryTest`).
-2. App and screens for Transactions (`money`) and Delivery (`parcels`), then connect both in `notify/Details.kt`.
-3. Read-only review, fixes, emulator run on Android 10, 11 and 16, sizes and timings.
-4. Store papers, phone test script, permission video last.
+1. Take in both fix agents: run both full suites side by side, commit, push.
+2. Emulator checks on Android 16, then 11 and 10 (script pattern: install clean, add the role, send texts with `adb emu sms send`): app killed, every page, picture message, scheduling, alert, app lock, backup round trip, largest font.
+3. Read-only reviewer that wrote none of the code. Fix what it finds.
+4. Second round for parcels (one wrong merge, status 86%) and money (direction, amount, names), Opus, each with a new sealed set.
+5. `playstore.md`, `play-console-steps.md`, `phone-test.md` (40 steps at most), list of screens without a board in `decisions.md`.
+6. Owner: release key, phone speed gate, phone test.
+7. Permission video, last, from the final build.
 
 ## Waiting for the owner
 - Release key (D5), before the app is first installed on the phone.
@@ -56,3 +52,6 @@ Checked by the main session on 24 Dec 2026: receive path, rules, safety crypto, 
 - [ ] `LibraryKeep` overlaps `safety/CoreKeep`: keep one. `Db` version before release: real migrations from 1.0 on.
 - [ ] Search by amount alone took 378 ms on 20,000 rows (target 150): use the parsed amounts in `txn` or a column.
 - [ ] Search filters Bank and Tracking ID; Analytics "parcel late".
+
+## Seen on the Android 16 emulator, build 1ce123e
+Install, role, import, Home, Transactions chip, category sheet, one live text of each kind notified on its own channel with no crash. **Not yet:** the app killed (the kill did not take, the process was alive), screens beyond Home, sending a picture, scheduling, the alert, app lock, backup.

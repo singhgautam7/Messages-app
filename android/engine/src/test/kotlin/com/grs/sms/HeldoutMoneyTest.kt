@@ -5,14 +5,18 @@ import com.grs.sms.money.MoneyText
 import com.grs.sms.sorting.SortInput
 import com.grs.sms.sorting.Sorter
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.time.LocalDate
 
 /** Bank messages by somebody who had not seen the parser, sorted by the real sorter first. */
 class HeldoutMoneyTest {
-    /** Prints totals, never a miss. */
+    /** Prints totals, never a miss. Skipped until there is a new sealed file: each one is scored once, then spent. */
     @Test
-    fun score() { score(System.getProperty("money", "money_sealed.json")) { _, _ -> } }
+    fun score() {
+        assumeTrue("no sealed set", runCatching { TestJson.corpus("money_sealed.json") }.isSuccess)
+        score("money_sealed.json") { _, _ -> }
+    }
 
     /** The spent set: misses may be read. */
     @Test
