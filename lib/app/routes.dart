@@ -1,6 +1,8 @@
 /// Every path in the app. Screens navigate with these only.
 abstract final class Routes {
   static const home = '/';
+  static const chatPattern = '/chat/:id';
+  static const newMessage = '/new';
   static const settings = '/settings';
   static const settingsPagePattern = '/settings/page/:page';
   static const settingsSoonPattern = '/settings/soon/:key';
@@ -10,6 +12,9 @@ abstract final class Routes {
     path: '/settings/page/${Uri.encodeComponent(page)}',
     queryParameters: highlight == null ? null : {'key': highlight},
   ).toString();
+
+  /// [messageId] opens the chat scrolled to that message.
+  static String chat(int id, {int? messageId}) => messageId == null ? '/chat/$id' : '/chat/$id?message=$messageId';
 
   /// The page of a row whose screen is not built yet.
   static String settingsSoon(String key) => '/settings/soon/$key';

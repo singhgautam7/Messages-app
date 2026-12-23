@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/chat/chat_page.dart';
+import '../features/chat/recipients_page.dart';
+import '../features/home/home_page.dart';
 import '../features/settings/settings_model.dart';
 import '../features/settings/settings_pages.dart';
 import '../features/settings/theme_page.dart';
@@ -15,7 +18,15 @@ final routerProvider = Provider<GoRouter>((ref) {
   );
   return GoRouter(
     routes: [
-      GoRoute(path: Routes.home, builder: (context, state) => const _Home()),
+      GoRoute(path: Routes.home, builder: (context, state) => const HomePage()),
+      page(
+        Routes.chatPattern,
+        (s) => ChatPage(
+          chatId: int.tryParse(s.pathParameters['id']!) ?? 0,
+          messageId: int.tryParse(s.uri.queryParameters['message'] ?? ''),
+        ),
+      ),
+      page(Routes.newMessage, (_) => const RecipientsPage()),
       page(Routes.settings, (_) => const SettingsIndexPage()),
       page(Routes.settingsPagePattern, (s) {
         final name = s.pathParameters['page']!;
@@ -31,15 +42,3 @@ final routerProvider = Provider<GoRouter>((ref) {
     ],
   );
 });
-
-/// Stands in until Home is built.
-class _Home extends StatelessWidget {
-  const _Home();
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    body: Center(
-      child: FilledButton(onPressed: () => context.push(Routes.settings), child: const Text('Settings')),
-    ),
-  );
-}
