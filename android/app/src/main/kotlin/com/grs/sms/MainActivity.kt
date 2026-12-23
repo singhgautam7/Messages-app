@@ -26,6 +26,7 @@ class MainActivity : FlutterActivity() {
     private val system by lazy {
         SystemApiImpl(
             applicationContext, Graph.role, Graph.sims, Graph.timings, { prompts }, { Graph.engine.importProgress },
+            Graph.engine::listShown,
         )
     }
     private val channels by lazy {

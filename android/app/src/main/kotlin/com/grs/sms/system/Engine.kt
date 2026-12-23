@@ -3,8 +3,10 @@ package com.grs.sms.system
 import com.grs.sms.Graph
 import com.grs.sms.channel.ImportEvent
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Brings the index up to date: when the app opens or comes back, after a boot, and when the role returns. */
 class Engine {
@@ -14,6 +16,12 @@ class Engine {
 
     private val watching = AtomicBoolean()
     private val running = AtomicBoolean()
+    private val listShown = CompletableDeferred<Unit>()
+
+    /** The first chats are on screen, so checking the store no longer competes with reading them. */
+    fun listShown() {
+        listShown.complete(Unit)
+    }
 
     /** Returns at once and is harmless to repeat. */
     fun wake() {
@@ -22,6 +30,8 @@ class Engine {
         if (!running.compareAndSet(false, true)) return
         Graph.scope.launch {
             try {
+                // Nothing to import: let the list come first. A boot or a receiver has no list, so not for long.
+                if (Graph.importer.done()) withTimeoutOrNull(LIST_MS) { listShown.await() }
                 Graph.importer.run()
                 Graph.sync.quickCheck()
                 Graph.sender.settle()
@@ -35,5 +45,9 @@ class Engine {
         Graph.scope.launch { Graph.changes.events.filterIsInstance<ImportEvent>().collect { importProgress = it.done to it.total } }
         Graph.sync.watch(Graph.app.contentResolver, Graph.scope)
         Graph.contacts.watch { Graph.scope.launch { Graph.index.refreshContacts() } }
+    }
+
+    private companion object {
+        const val LIST_MS = 3_000L
     }
 }

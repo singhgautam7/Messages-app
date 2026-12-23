@@ -64,7 +64,7 @@ object Graph {
     /** subId to slot. Empty with one SIM, so nothing shows a SIM badge. */
     fun slots(): Map<Int, Int> = sims.active().takeIf { it.size > 1 }.orEmpty().associate { it.subId to it.slot }
 
-    val chatsApi: ChatsApi by lazy { ChatsApiImpl(db, index, store, ::slots) }
+    val chatsApi: ChatsApi by lazy { ChatsApiImpl(db, index, store, ::slots, mark = timings::sinceStart) }
     val threadApi: ThreadApi by lazy {
         ThreadApiImpl(app, db, index, store, contacts, { sender.simChoice(it) }, { downloader.download(it) }, ::slots)
     }

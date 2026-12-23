@@ -35,6 +35,9 @@ class Importer(
         step == Step.DONE
     }
 
+    /** Everything that was in the store at the first run is indexed. */
+    suspend fun done(): Boolean = withContext(dispatcher) { value(DONE) == 1L }
+
     /** One transaction's worth: the first pass, or the next batch going back in time. */
     suspend fun step(): Step = withContext(dispatcher) { next() }
 

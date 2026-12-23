@@ -23,8 +23,11 @@ class ChatsApiImpl(
     private val codeOf: (String) -> String? = Otp::code,
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val now: () -> Long = System::currentTimeMillis,
+    /** Checkpoints of a cold start. */
+    private val mark: (String) -> Unit = {},
 ) : ChatsApi {
     override suspend fun page(chip: Chip, unreadOnly: Boolean, cursor: String?, limit: Long): ChatPage = withContext(io) {
+        mark("start 1, list asked")
         val size = limit.coerceIn(1, 100).toInt()
         val after = parseCursor(cursor)
         val chats = db.chats()
@@ -34,7 +37,7 @@ class ChatsApiImpl(
         ChatPage(
             (pinned + rest).map { row(it, sims) },
             rest.lastOrNull()?.takeIf { rest.size == size }?.let { "${it.lastDate}:${it.chatId}" },
-        )
+        ).also { mark("start 2, list read") }
     }
 
     private fun parseCursor(cursor: String?): Pair<Long, Long>? {

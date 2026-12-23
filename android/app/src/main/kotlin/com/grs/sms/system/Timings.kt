@@ -1,6 +1,8 @@
 package com.grs.sms.system
 
 import android.content.Context
+import android.os.Process
+import android.os.SystemClock
 
 /** The last [KEEP] measurements of each name, numbers only, kept across processes. */
 class Timings(private val context: Context) {
@@ -12,6 +14,15 @@ class Timings(private val context: Context) {
     fun add(name: String, ms: Long) {
         val values = (read(prefs.getString(name, null)) + ms).takeLast(KEEP)
         prefs.edit().putString(name, values.joinToString(",")).apply()
+    }
+
+    private val marked = HashSet<String>()
+
+    /** From the start of the process, once per process, and only when it was started for the screen. */
+    @Synchronized
+    fun sinceStart(name: String) {
+        val ms = SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime()
+        if (marked.add(name) && ms < COLD_MS) add(name, ms)
     }
 
     /** By name. The median of an even count is the lower middle one. */
@@ -26,5 +37,6 @@ class Timings(private val context: Context) {
 
     private companion object {
         const val KEEP = 20
+        const val COLD_MS = 10_000L
     }
 }

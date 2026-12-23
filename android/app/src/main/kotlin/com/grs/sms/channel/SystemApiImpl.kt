@@ -31,6 +31,7 @@ class SystemApiImpl(
     private val timings: Timings,
     private val prompts: () -> Prompts?,
     private val importProgress: () -> Pair<Long, Long> = { 0L to 0L },
+    private val onListShown: () -> Unit = {},
 ) : SystemApi {
     /** What the app was opened with, not yet taken. */
     var launch: Deferred<Launch?>? = null
@@ -150,6 +151,7 @@ class SystemApiImpl(
     override suspend fun takeLaunch(): Launch? = launch.also { launch = null }?.await()
 
     override fun listShown() {
+        onListShown()
         val from = startedAt ?: return
         startedAt = null
         timings.add("start", SystemClock.elapsedRealtime() - from)

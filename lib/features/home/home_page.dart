@@ -288,7 +288,7 @@ class _HomeRow extends ConsumerWidget {
       icon: chip == Chip.all || chip == Chip.others ? null : chipIcons[chip],
       onTap: selecting
           ? () => home.toggle(chatId)
-          : () => context.push(Routes.chat(chatId, messageId: row.messageId)),
+          : () => context.push(Routes.chat(chatId)),
       onLongPress: () => home.toggle(chatId),
       onCopy: (code) => ref.read(systemApiProvider).copy(code, true),
     );
