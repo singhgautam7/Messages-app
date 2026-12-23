@@ -5,7 +5,7 @@ import com.grs.sms.delivery.ParcelStatus.*
 import com.grs.sms.sorting.Senders
 import java.text.Normalizer
 
-/** A word of a text that may be an ID. [value] is upper case without spaces and hyphens. */
+/** A word of a text that may be an ID. [value] is upper case without spaces and hyphens. No [shape]: only another text can say. */
 internal class Id(val value: String, val label: Label, val shape: Label) {
     enum class Label { TRACKING, ORDER, NONE }
 }
@@ -35,7 +35,7 @@ internal class Cash(val minor: Long, val currency: String)
 // ponytail: a text is read up to 2,000 characters; the longest real SMS chain is far shorter.
 private const val MAX_BODY = 2000
 private val SPACES = Regex("[\\s\\p{Z}\\u200B-\\u200D\\uFEFF]+")
-private val URL = Regex("(?:https?://|www\\.)\\S+", RegexOption.IGNORE_CASE)
+private val URL = Regex("(?:https?://|www\\.)\\S+|\\b[a-z0-9-]{2,40}\\.[a-z]{2,10}(?:\\.[a-z]{2,4})?/\\S+", RegexOption.IGNORE_CASE)
 
 /** As shown: compatibility forms, Latin digits, single spaces. */
 internal fun display(body: String): String {
@@ -61,39 +61,53 @@ internal fun extract(t: ParcelText, headers: Set<String>): Facts {
     val plain = URL.replace(shown, " ")
     val low = fold(plain)
     val ids = idsIn(plain) + urls.mapNotNull(::idInLink)
-    val returning = RETURN_CONTEXT.containsMatchIn(low)
-    val status = statusOf(low, returning)
     val sender = senderKey(t)
+    val sentences = Words.sentences(plain)
+    val names = namesIn(sentences, urls.mapNotNull(::hostIn), sender, headers)
+    val food = FOOD.containsMatchIn(low)
+    val fromCarrier = ids.any { it.label == Id.Label.TRACKING || it.label == Id.Label.NONE && it.shape == Id.Label.TRACKING } &&
+        ids.none { it.label == Id.Label.ORDER } && names.couriers.isEmpty() && !names.linksAway && !(urls.isNotEmpty() && ORDER_WORD.containsMatchIn(low))
+    val reading = Reader(plain, sentences, fromCarrier, food).read()
+    // Somebody else's tracking number with the order's: it was handed over.
+    val handed = ids.any { it.label == Id.Label.TRACKING || it.shape == Id.Label.TRACKING } && names.couriers.isNotEmpty()
+    val status = reading.status ?: if (handed && ids.distinctBy { it.value }.size > 1 && !fromCarrier) SHIPPED else null
     return Facts(
         text = t,
         sender = sender,
         ids = ids,
         status = status,
-        returning = returning && (status == PICKUP_SCHEDULED || status == PICKED_UP || status == REFUNDED),
-        expectedDay = expectedDay(low, status, t),
+        returning = reading.returning,
+        expectedDay = expectedDay(fold(reading.stated), status, t),
         cash = cashIn(low),
         code = if (t.category == Category.OTP) codeIn(low) else null,
-        item = itemIn(plain),
-        names = namesIn(plain, sender, headers),
-        food = FOOD.containsMatchIn(low),
+        item = names.item,
+        names = names,
+        food = food,
         aboutDelivery = ABOUT_DELIVERY.containsMatchIn(low),
     )
 }
 
 // ---- IDs ----
 
-private val TOKEN = Regex("[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*")
+// "1550 2201 33", "EM 482 910 335 IN", "MK/2024/1234", "MK-1234".
+private val TOKEN = Regex(
+    "(?<![A-Za-z0-9])(?:\\d{3,4}(?: \\d{3,4})+(?: \\d{1,4})?|[A-Z]{2} \\d{3} ?\\d{3} ?\\d{3} ?[A-Z]{2}|[A-Z]{2,6}[/_][A-Za-z0-9/_-]{1,24})(?![A-Za-z0-9])|" +
+        "[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*",
+)
 private val GLUED = Regex("^(?:awbno|awb|orderid|orderno|order)(?=[A-Za-z]{0,5}\\d)", RegexOption.IGNORE_CASE)
 private const val FILLER = "(?:[\\s.:#(\\-]|\\b(?:id|no|number|num|is|hai)\\b|नंबर|संख्या|आईडी){0,6}$"
-private val TRACKING_LABEL = rx("(?:\\bawb|\\btracking|\\btrack|\\btrk|\\bshipment|\\bconsignment|\\bwaybill|\\bdocket|ट्रैकिंग|कन्साइनमेंट)$FILLER")
+private val TRACKING_LABEL = rx("(?:\\bawb|\\btracking|\\btrack|\\btrk|\\bshipment|\\bconsignment|\\bwaybill|\\bdocket|\\blr|\\bcn|ट्रैकिंग|डॉकेट|डाकेट|वेबिल|कंसाइनमेंट|कन्साइनमेंट)$FILLER")
 private val PARCEL_LABEL = rx("(?:\\bparcel|\\bpackage|\\bpacket|\\bpkg|\\bbox|पार्सल|पैकेट)$FILLER")
 private val ORDER_LABEL = rx("(?:\\border|\\bord|ऑर्डर|आर्डर)$FILLER|#\\s?$")
 private val NOT_ID_BEFORE = rx("(?:rs\\.?|inr|₹|£|\\$|a/c|acct?\\.?|account|card ending|ending|pnr|flight|otp|pin|code|कोड)[\\s:]{0,3}$")
 private val SHAPED = Regex("[A-Z]{1,5}-?\\d{3,}(?:-?\\d+)?[A-Z]{0,3}")
-private val TRACKING_SHAPE = Regex("[A-Z]{1,5}\\d{6,}[A-Z]{0,3}")
+internal val TRACKING_SHAPE = Regex("[A-Z]{1,5}\\d{6,}[A-Z]{0,3}")
 private val ORDER_SHAPE = Regex("[A-Z]{1,5}-\\d{3,}(?:-\\d+)?")
 private val UNIT = Regex("\\d+(?:W|MM|CM|ML|KG|GM|G|L|X|PM|AM|HRS|TH|ST|ND|RD|GB|MB|MAH|V|INCH|MIN|MINS)")
-private val ACCOUNT = Regex("X{2,}\\d+")
+private val ACCOUNT = Regex("X{2,}\\d+|(?:RS|INR|AED|USD|GBP|SGD|EUR)\\d+|\\d{1,2}-\\d{1,2}-\\d{2,4}")
+private val COUNTED = rx("^ ?(?:min|din\\b|day|hour|hrs?\\b|ghant|item|pcs|pack|x\\b|kg|gm|km|%|[ap]m\\b|baje|of \\d|st\\b|nd\\b|rd\\b|th\\b|tarikh|[/.:]\\d|" +
+    "(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)|मिनट|दिन|घंट|बजे|आइटम|तारीख)")
+private val PHONE_BEFORE = rx("(?:call|phone|mobile|contact|agent|rider|boy|\\bph|\\bmob|\\bno|कॉल|फोन|\\+\\d{0,3}|\\()[\\s:.]{0,3}$")
 
 private fun idsIn(plain: String): List<Id> = TOKEN.findAll(plain).mapNotNull { m ->
     var word = m.value
@@ -101,28 +115,41 @@ private fun idsIn(plain: String): List<Id> = TOKEN.findAll(plain).mapNotNull { m
     GLUED.find(word)?.let { word = word.substring(it.value.length); start += it.value.length }
     val before = fold(plain.substring(maxOf(0, start - 30), start))
     val upper = word.uppercase()
-    val value = upper.replace("-", "")
+    val value = upper.filter { it.isLetterOrDigit() }
     val digits = value.count { it.isDigit() }
-    if (digits < 2 || value.length > 30 || UNIT.matches(value) || ACCOUNT.matches(value)) return@mapNotNull null
-    if (NOT_ID_BEFORE.containsMatchIn(before)) return@mapNotNull null
+    if (digits < 2 || value.length > 30 || UNIT.matches(value) || ACCOUNT.matches(upper)) return@mapNotNull null
+    if (NOT_ID_BEFORE.containsMatchIn(before) || before.endsWith("*") || before.endsWith("..")) return@mapNotNull null
+    if (digits == value.length && digits < 5 && COUNTED.containsMatchIn(fold(plain.substring(m.range.last + 1, minOf(plain.length, m.range.last + 12))))) return@mapNotNull null
     val label = when {
         TRACKING_LABEL.containsMatchIn(before) -> Id.Label.TRACKING
         ORDER_LABEL.containsMatchIn(before) -> Id.Label.ORDER
         PARCEL_LABEL.containsMatchIn(before) && !ORDER_SHAPE.matches(upper) -> Id.Label.TRACKING
         else -> Id.Label.NONE
     }
-    if (label == Id.Label.NONE && !(digits >= 3 && SHAPED.matches(upper))) return@mapNotNull null
-    Id(value, label, if (TRACKING_SHAPE.matches(upper)) Id.Label.TRACKING else Id.Label.ORDER)
+    val number = digits == value.length
+    val shape = when {
+        TRACKING_SHAPE.matches(upper) || number && digits >= 11 -> Id.Label.TRACKING
+        number && label == Id.Label.NONE -> Id.Label.NONE
+        else -> Id.Label.ORDER
+    }
+    if (label == Id.Label.NONE && !(if (number) digits >= 6 && !PHONE_BEFORE.containsMatchIn(before) else digits >= 3 && SHAPED.matches(upper))) return@mapNotNull null
+    Id(value, label, shape)
 }.toList()
 
 private val LINK_ORDER = Regex("order[_-]?(?:id|no)?[=/]([A-Za-z0-9-]{4,30})", RegexOption.IGNORE_CASE)
 private val LINK_PART = Regex("[=/]([A-Za-z]{0,5}\\d{6,20}[A-Za-z]{0,3})(?![A-Za-z0-9])")
 
+private val LINK_TRACKS = Regex("track|awb|pod|ship|consign|courier|parcel", RegexOption.IGNORE_CASE)
+
+/** Whose site it is: the word before the ending. */
+private fun hostIn(url: String): String? =
+    url.substringAfter("//").removePrefix("www.").substringBefore('/').split('.').let { it.getOrNull(it.size - 2) }
+
 /** Links are text and are never opened. */
 private fun idInLink(url: String): Id? {
     LINK_ORDER.find(url)?.let { return Id(it.groupValues[1].uppercase().replace("-", ""), Id.Label.ORDER, Id.Label.ORDER) }
-    if (!url.contains(Regex("track|awb|pod|/go/|ship|consign|courier|parcel", RegexOption.IGNORE_CASE))) return null
     val value = LINK_PART.findAll(url).lastOrNull()?.groupValues?.get(1)?.uppercase() ?: return null
+    if (!TRACKING_SHAPE.matches(value) && !LINK_TRACKS.containsMatchIn(url)) return null
     return Id(value, Id.Label.TRACKING, Id.Label.TRACKING)
 }
 
@@ -151,29 +178,9 @@ private fun codeIn(low: String): String? {
     return (numbers.firstOrNull { it.range.first >= at } ?: numbers.firstOrNull())?.value
 }
 
-private val ITEM_PATTERNS = listOf(
-    Regex("\\(([^()\\d][^()]{1,40})\\)"),
-    Regex("'([^']{3,60})'"),
-    Regex("(?i)\\byour ([a-z][a-z-]{2,20}(?: [a-z][a-z-]{2,20})?)(?= (?:has|have|is|are|was|were|will)\\b| \\()"),
-    Regex("(?i)\\b([a-z-]{3,20}) (?:wala packet|wala parcel|ship ho|dispatch ho|nikal chuka)"),
-    Regex("(?i)\\b([a-z-]{3,20}) ka order\\b"),
-    Regex("(?i)\\bka ([a-z-]{3,20}) (?:ship|dispatch|deliver|pack)\\b"),
-    Regex("(?i)^(?:your )?([a-z-]{3,20}(?: [a-z-]{3,20})?) (?:has )?(?:shipped|dispatched|despatched)\\b"),
-)
-private val NOT_ITEM = setOf(
-    "order", "parcel", "package", "packet", "shipment", "item", "items", "delivery", "consignment", "courier",
-    "return", "refund", "cod", "prepaid", "the", "your", "has", "have", "been", "also", "bhi", "good", "news", "is", "of",
-)
-
-private fun itemIn(plain: String): String? = ITEM_PATTERNS.firstNotNullOfOrNull { p ->
-    p.find(plain)?.groupValues?.get(1)?.trim()?.takeIf { found ->
-        found.lowercase().split(' ').none { it in NOT_ITEM } && found.none { it.isDigit() && found.startsWith("ref") }
-    }
-}
-
 private val FOOD = rx(
-    "\\bmeal\\b|restaurant|\\brider\\b.{0,30}min|\\bfood\\b|grocer|pizza|biryani|burger|paneer|dosa|thali|\\bmilk\\b|sabzi|" +
+    "\\bmeal|lunch|dinner|breakfast|tiffin|टिफिन|नाश्ता|restaurant|\\brider\\b.{0,30}min|\\bfood\\b|grocer|pizza|biryani|burger|paneer|dosa|\\bmilk\\b|sabzi|" +
         "सब्ज|किराना|भोजन|खाना|\\b\\d{1,2} ?(?:min|mins|minute|minutes|मिनट)\\b",
 )
+private val ORDER_WORD = rx("\\border\\b|ऑर्डर")
 private val ABOUT_DELIVERY = rx("deliver|parcel|package|shipment|courier|collect|locker|rider|receive|order|डिलीवरी|पार्सल|ऑर्डर")
-private val RETURN_CONTEXT = rx("\\breturn|\\bexchange|\\breverse|\\brma\\b|refund|रिटर्न|वापसी|रिफंड")

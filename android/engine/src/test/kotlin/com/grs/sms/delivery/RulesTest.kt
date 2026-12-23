@@ -64,6 +64,26 @@ class RulesTest {
         assertEquals(2, got.size)
     }
 
+    @Test fun rule4AsksWhenOnlyTheShopNamesTheCourier() {
+        val got = match(sms("Your lamp has shipped via SwiftEx", shop, at(18)), sms("Parcel ZZ123456789 in transit", courier, at(19)))
+        assertEquals(listOf(listOf(1), listOf(0)), got.map { it.maybeSame })
+    }
+
+    @Test fun rule4NotFromAnotherCourier() {
+        val got = match(
+            sms("Your lamp has shipped via BlueKart", shop, at(18)), sms("Parcel ZZ123456789 from Lumora in transit", courier, at(19)),
+        )
+        assertEquals(2, got.size)
+    }
+
+    @Test fun rule5SeveralOpenNeedTheItem() {
+        val a = sms("Order AB-11111 shipped", sent = at(18))
+        val b = sms("Your lamp (AB-22222) has shipped", sent = at(19))
+        assertEquals(listOf(1, 2), match(a, b, sms("Your lamp is out for delivery")).map { it.texts.size })
+        val asks = match(a, b, sms("Your kettle is out for delivery"))
+        assertEquals(listOf(0, 1), asks[2].maybeSame.sorted())
+    }
+
     @Test fun rule5SameSenderOneOpenParcel() {
         val p = match(sms("Your hamper is shipped", sent = at(18)), sms("Your hamper is out for delivery", sent = at(19))).single()
         assertEquals(LinkedBy.SENDER, p.linkedBy)
@@ -105,6 +125,11 @@ class RulesTest {
     @Test fun safetyShortDigitsOnlyWithinOneShopOrCourier() {
         assertEquals(2, match(sms("AWB 123456 shipped", shop), sms("AWB 123456 delivered", courier, at(21))).size)
         assertEquals(1, match(sms("AWB 123456 shipped", shop), sms("AWB 123456 delivered", shop, at(21))).size)
+    }
+
+    @Test fun safetyShortNumberThatStartsAgainIsNew() {
+        val got = match(sms("Order #42 delivered", sent = at(18)), sms("Order #42 confirmed", sent = at(20)))
+        assertEquals(listOf(DELIVERED, ORDERED), got.map { it.status })
     }
 
     @Test fun safetyIdAfter45QuietDaysIsNew() {
