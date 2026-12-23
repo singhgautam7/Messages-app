@@ -10,7 +10,7 @@ Every feature is built and on main. The parcel matcher and money reader rewrites
 
 ## Next
 1. Take in the Flutter fix agent: look at its goldens, run analyze and both suites side by side, commit, push.
-2. Emulator checks on Android 16, then 11 and 10 (script pattern: install clean, add the role, send texts with `adb emu sms send`): app killed, every page, picture message, scheduling, alert, app lock, backup round trip, largest font.
+2. Emulator checks still to do on Android 16: picture message, a scheduled text going out, full screen alert, notification buttons and heights, backup with pictures, share sheet, rules, largest font. Then the main ones on 11 and 10. Done on 16: see the last section.
 3. Read-only reviewer that wrote none of the code. Fix what it finds.
 4. Second round for parcels (one wrong merge, status 86%) and money (direction, amount, names), Opus, each with a new sealed set.
 5. `playstore.md`, `play-console-steps.md`, `phone-test.md` (40 steps at most), list of screens without a board in `decisions.md`.
@@ -63,3 +63,4 @@ Install, role, import, Home, Transactions chip, category sheet, one live text of
 
 ## Seen on the Android 16 emulator, build d987a9f
 Works: a text with the app dead (notified in 336 ms, Flutter not started), opening and answering a chat, bank groups, parcel cards, search over 20,030 messages, scheduling, app lock (no screen lock, turning on, reopening). Found and fixed: a sent text came back as a draft, Backup in the profile sheet was a dead end, Indian banks lost their names with a foreign SIM.
+Build edf0a14: a sent text no longer comes back as a draft; encrypted export of 18,614 messages under 6 s (830 KB); a wrong password is refused; restore after deleting a chat added back exactly the 2 missing messages.

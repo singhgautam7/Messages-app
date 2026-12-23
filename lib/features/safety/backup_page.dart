@@ -45,9 +45,10 @@ Future<bool> _showRunning(BuildContext context, WidgetRef ref) async {
 
 /// A filled password field with its eye.
 class _PasswordField extends StatefulWidget {
-  const _PasswordField({required this.label, required this.controller, required this.onChanged});
+  const _PasswordField({required this.label, required this.controller, required this.onChanged, this.next = false});
   final String label;
   final TextEditingController controller;
+  final bool next;
   final VoidCallback onChanged;
 
   @override
@@ -69,6 +70,7 @@ class _PasswordFieldState extends State<_PasswordField> {
           child: TextField(
             controller: widget.controller,
             obscureText: _hidden,
+            textInputAction: widget.next ? TextInputAction.next : TextInputAction.done,
             enableSuggestions: false,
             autocorrect: false,
             onChanged: (_) => widget.onChanged(),
@@ -136,7 +138,7 @@ class _PasswordSheetState extends State<PasswordSheet> {
         spacing: MsgSpace.lg,
         children: [
           const MsgInfoLine(text: 'There is no way to recover this password. Without it the file cannot be opened.'),
-          _PasswordField(label: 'Password', controller: _first, onChanged: () => setState(() {})),
+          _PasswordField(label: 'Password', next: true, controller: _first, onChanged: () => setState(() {})),
           _PasswordField(label: 'Repeat password', controller: _again, onChanged: () => setState(() {})),
           if (b.isNotEmpty && b.length >= a.length && a != b)
             Text("Passwords don't match.", style: TextStyle(color: Theme.of(context).colorScheme.error)),
