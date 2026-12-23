@@ -113,7 +113,7 @@ class MsgFormScaffold extends StatelessWidget {
     final keyboardUp = MediaQuery.viewInsetsOf(context).bottom > 0;
     final inset = MediaQuery.paddingOf(context).bottom;
     // The system inset only matters when the keyboard is closed.
-    final bottom = keyboardUp ? MsgSpace.sm : (inset > 22 ? inset : 22.0);
+    final bottom = keyboardUp ? MsgSpace.sm : inset + MsgSpace.lg;
 
     Widget content = Column(
       children: [

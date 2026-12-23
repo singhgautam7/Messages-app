@@ -5,8 +5,9 @@ import '../../core/theme/app_theme.dart';
 import 'msg_menu.dart';
 import 'msg_ink_well.dart';
 
-/// M3 chip (components/controls.md): h32, radius 8. Unselected = 1dp
-/// outlineVariant; selected = secondaryContainer (+ an 18 check unless
+/// M3 chip: 32 high in a 48 dp hit region, so a [Wrap] of chips needs no run
+/// spacing. Unselected = 1dp outlineVariant pill; selected = a 12 dp squircle in
+/// secondaryContainer, or primary with [emphasis] (+ an 18 check unless
 /// [showCheck] is false). Optional leading [icon], trailing close ([onDeleted])
 /// or drop-down arrow ([dropdown]), and a count [badge].
 class MsgChip extends StatelessWidget {
@@ -20,11 +21,7 @@ class MsgChip extends StatelessWidget {
   final VoidCallback? onTap;
   final VoidCallback? onDeleted;
 
-  /// Let the label ellipsize inside a flexible row.
-  final bool shrink;
-
-  /// Label lines before the ellipsis (with [shrink]); more than 1 lets a long
-  /// label wrap at large font sizes instead of being cut off.
+  /// Label lines before the ellipsis; more than 1 lets a long label wrap at large font sizes instead of being cut off.
   final int maxLines;
 
   /// Tighter side padding (12 instead of 16) for small quick filters
@@ -50,7 +47,6 @@ class MsgChip extends StatelessWidget {
     this.badge,
     this.onTap,
     this.onDeleted,
-    this.shrink = false,
     this.maxLines = 1,
     this.compact = false,
     this.emphasis = false,
@@ -120,7 +116,7 @@ class MsgChip extends StatelessWidget {
                   ),
                 ),
               if (lead != null) ...[lead, const SizedBox(width: 8)],
-              shrink ? Flexible(child: text) : text,
+              Flexible(child: text),
               if (badge != null) ...[
                 const SizedBox(width: 8),
                 Container(
@@ -132,7 +128,8 @@ class MsgChip extends StatelessWidget {
                   child: Text(
                     badge!,
                     style: theme.textTheme.labelSmall!
-                        .copyWith(color: onSel),
+                        // On the surface pill, so never onPrimary.
+                        .copyWith(color: cs.onSurface),
                   ),
                 ),
               ],
@@ -152,10 +149,13 @@ class MsgChip extends StatelessWidget {
           ),
         );
 
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: Pressable(
+    final tap = onTap == null
+        ? null
+        : () {
+            if (!dropdown && onDeleted == null) MsgHaptics.tick();
+            onTap!();
+          };
+    final chip = Pressable(
         kind: PressKind.chip,
         enabled: onTap != null,
         // The shape follows selection, not the press: unselected chips are
@@ -170,7 +170,8 @@ class MsgChip extends StatelessWidget {
           tween: ColorTween(
               end: selected
                   ? (emphasis ? cs.primary : cs.secondaryContainer)
-                  : Colors.transparent),
+                  : (emphasis ? cs.primary : cs.secondaryContainer)
+                      .withValues(alpha: 0)),
           duration: fade,
           curve: MsgMotion.curveEffects,
           builder: (context, fill, child) => Material(
@@ -179,12 +180,7 @@ class MsgChip extends StatelessWidget {
             shape: _chipShape(sq, cs.outlineVariant, selected),
             clipBehavior: Clip.antiAlias,
             child: MsgInkWell(
-              onTap: onTap == null
-                  ? null
-                  : () {
-                      if (!dropdown && onDeleted == null) MsgHaptics.tick();
-                      onTap!();
-                    },
+              onTap: tap,
               child: child!,
             ),
           ),
@@ -198,6 +194,19 @@ class MsgChip extends StatelessWidget {
                   builder: (context, k, _) => body(k),
                 )
               : body(0),
+        ),
+    );
+    // The strips above and below the chip take the tap too.
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onTap: tap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: MsgSpace.tapTarget),
+          child: Align(widthFactor: 1, heightFactor: 1, child: chip),
         ),
       ),
     );
@@ -223,7 +232,6 @@ class MsgDropdownChip<T> extends StatefulWidget {
   /// Overrides the chip label (defaults to the selected option's label).
   final String? label;
   final IconData? icon;
-  final bool shrink;
 
   const MsgDropdownChip({
     super.key,
@@ -232,7 +240,6 @@ class MsgDropdownChip<T> extends StatefulWidget {
     required this.onChanged,
     this.label,
     this.icon,
-    this.shrink = false,
   });
 
   @override
@@ -274,7 +281,6 @@ class _MsgDropdownChipState<T> extends State<MsgDropdownChip<T>> {
         icon: widget.icon,
         selected: _open,
         dropdown: true,
-        shrink: widget.shrink,
         onTap: () => _show(anchor),
       ),
     );
@@ -287,7 +293,7 @@ OutlinedBorder _chipShape(double t, Color outline, bool selected) {
   final pill = StadiumBorder(side: BorderSide(color: outline));
   final squircle = RoundedRectangleBorder(
     borderRadius: BorderRadius.circular(12),
-    side: BorderSide(color: selected ? Colors.transparent : outline),
+    side: BorderSide(color: selected ? outline.withValues(alpha: 0) : outline),
   );
   if (t <= 0) return pill;
   if (t >= 1) return squircle;

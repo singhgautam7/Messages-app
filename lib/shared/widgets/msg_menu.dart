@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../core/motion/motion.dart';
@@ -49,144 +51,168 @@ class MsgMenuEntry<T> {
   final bool header;
 }
 
-/// The anchored overflow menu (components/overflow-menu.md, board 2e):
-/// surfaceContainer, radius 20, 1dp outlineVariant, no shadow, padding 8, min
-/// width 200; rows min 48, radius 12, icon 20 + gap 12, labelLarge with an
-/// optional bodySmall line.
+/// The anchored menu (components/overflow-menu.md): surfaceContainer, radius 20,
+/// 1dp outlineVariant, no shadow, padding 8, 200 to 320 wide; rows min 48.
 ///
-/// Copied from PostPurush `core/widgets/app_menu.dart` (anchoring to the
-/// control that raised it) and restyled to the spec.
+/// One panel in one route: a 150 ms fade and an 8 dp drop. (`showMenu` fades
+/// every row on its own layer, Part N4.) It scrolls when taller than the screen.
 Future<T?> showMsgMenu<T>({
   required BuildContext context,
   required List<MsgMenuEntry<T>> entries,
   double minWidth = 200,
 }) {
-  final cs = Theme.of(context).colorScheme;
+  final nav = Navigator.of(context, rootNavigator: true);
   final button = context.findRenderObject()! as RenderBox;
-  final overlay = Navigator.of(context, rootNavigator: true)
-      .overlay!
-      .context
-      .findRenderObject()! as RenderBox;
-  final topLeft = button.localToGlobal(Offset.zero, ancestor: overlay);
-  final bottomRight =
-      button.localToGlobal(button.size.bottomRight(Offset.zero), ancestor: overlay);
+  final overlay = nav.overlay!.context.findRenderObject()! as RenderBox;
+  final anchor = button.localToGlobal(Offset.zero, ancestor: overlay) & button.size;
+  return nav.push(_MenuRoute<T>(
+    anchor: anchor,
+    entries: entries,
+    minWidth: minWidth,
+    themes: InheritedTheme.capture(from: context, to: nav.context),
+    label: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+    off: MsgMotion.levelOf(context) == MotionLevel.off,
+  ));
+}
 
-  // Opens below the anchor; when that would run off the bottom (a sheet's
-  // action row), it opens above instead of sliding up over the anchor. The
-  // height is estimated from the row metrics below.
-  final menuHeight = 2 * MsgSpace.sm + 2 +
-      entries.fold<double>(
-        0,
-        (h, e) => h +
-            (e.divider
-                ? 17
-                : e.header
-                    ? 32
-                    : e.subtitle != null
-                        ? 60
-                        : MsgSpace.tapTarget),
+class _MenuRoute<T> extends PopupRoute<T> {
+  _MenuRoute({
+    required this.anchor,
+    required this.entries,
+    required this.minWidth,
+    required this.themes,
+    required this.label,
+    required this.off,
+  });
+
+  final Rect anchor;
+  final List<MsgMenuEntry<T>> entries;
+  final double minWidth;
+  final CapturedThemes themes;
+  final String label;
+  final bool off;
+
+  @override
+  Color? get barrierColor => null;
+  @override
+  bool get barrierDismissible => true;
+  @override
+  String get barrierLabel => label;
+  @override
+  Duration get transitionDuration => off ? MsgMotion.fxInstant : MsgMotion.fxFast;
+
+  @override
+  Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondary) {
+    final media = MediaQuery.of(context);
+    return CustomSingleChildLayout(
+      delegate: _MenuLayout(anchor, media.viewPadding + media.viewInsets),
+      child: themes.wrap(Builder(builder: (context) => _panel(context))),
+    );
+  }
+
+  Widget _panel(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Semantics(
+      scopesRoute: true,
+      namesRoute: true,
+      explicitChildNodes: true,
+      label: MaterialLocalizations.of(context).popupMenuLabel,
+      child: Material(
+        key: const ValueKey('msg-menu'),
+        color: cs.surfaceContainer,
+        shape: RoundedRectangleBorder(
+          borderRadius: MsgShape.cardR,
+          side: BorderSide(color: cs.outlineVariant),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minWidth: minWidth, maxWidth: math.max(minWidth, 320)),
+          child: IntrinsicWidth(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(MsgSpace.sm),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [for (final e in entries) _entry(context, e)],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _entry(BuildContext context, MsgMenuEntry<T> e) {
+    final cs = Theme.of(context).colorScheme;
+    if (e.divider) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: MsgSpace.md, vertical: MsgSpace.sm),
+        child: Divider(color: cs.outlineVariant, height: 1),
       );
-  final bottomLimit = overlay.size.height -
-      MediaQuery.viewPaddingOf(context).bottom -
-      MsgSpace.sm;
-  final above = bottomRight.dy + MsgSpace.xs + menuHeight > bottomLimit &&
-      topLeft.dy - MsgSpace.xs - menuHeight > 0;
-  final top = above
-      ? topLeft.dy - MsgSpace.xs - menuHeight
-      : bottomRight.dy + MsgSpace.xs;
-
-  // Flutter's popup grows from the anchor corner on its own; we set the
-  // spring (fast) and the exit (fx.instant fade). Subtle: springSubtle.
-  final level = MsgMotion.levelOf(context);
-  final inC = MsgMotion.spatialCurve(level, MsgMotion.fastCurve);
-  return showMenu<T>(
-    context: context,
-    popUpAnimationStyle: level == MotionLevel.off
-        ? AnimationStyle(
-            duration: MsgMotion.fxInstant,
-            reverseDuration: MsgMotion.fxInstant)
-        : AnimationStyle(
-            curve: inC.clamped,
-            duration: inC.settle,
-            reverseDuration: MsgMotion.fxInstant),
-    useRootNavigator: true,
-    position: RelativeRect.fromLTRB(
-      topLeft.dx,
-      top,
-      overlay.size.width - bottomRight.dx,
-      overlay.size.height - top,
-    ),
-    color: cs.surfaceContainer,
-    surfaceTintColor: Colors.transparent,
-    elevation: 0,
-    menuPadding: const EdgeInsets.all(MsgSpace.sm),
-    shape: RoundedRectangleBorder(
-      borderRadius: MsgShape.cardR,
-      side: BorderSide(color: cs.outlineVariant),
-    ),
-    constraints: BoxConstraints(minWidth: minWidth, maxWidth: 320),
-    items: [
-      for (final e in entries)
-        if (e.divider)
-          PopupMenuItem<T>(
-            enabled: false,
-            height: 17,
-            padding: EdgeInsets.zero,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                  horizontal: MsgSpace.md, vertical: MsgSpace.sm),
-              child: Divider(color: cs.outlineVariant, height: 1),
-            ),
-          )
-        else if (e.header)
-          PopupMenuItem<T>(
-            enabled: false,
-            height: 32,
-            padding: const EdgeInsets.fromLTRB(
-                MsgSpace.md, MsgSpace.sm, MsgSpace.md, MsgSpace.xs),
-            child: Text(
-              e.label.toUpperCase(),
-              style: Theme.of(context).textTheme.labelMedium!.copyWith(
-                    letterSpacing: 0.8,
-                    color: cs.onSurfaceVariant,
-                  ),
-            ),
-          )
-        else
-          _MenuItem<T>(entry: e),
-    ],
-  );
-}
-
-/// A menu item with the shared tap response (pressed layer, 8 dp clip), in
-/// place of PopupMenuItem's default ink. Pops the route with the value.
-class _MenuItem<T> extends PopupMenuEntry<T> {
-  const _MenuItem({super.key, required this.entry});
-
-  final MsgMenuEntry<T> entry;
-
-  @override
-  double get height => 0;
-
-  @override
-  bool represents(T? value) => entry.value == value;
-
-  @override
-  State<_MenuItem<T>> createState() => _MenuItemState<T>();
-}
-
-class _MenuItemState<T> extends State<_MenuItem<T>> {
-  @override
-  Widget build(BuildContext context) => Semantics(
-        button: true,
-        enabled: true,
-        child: MsgInkWell(
-          borderRadius: MsgShape.mediumR,
-          material: true,
-          onTap: () => Navigator.pop<T>(context, widget.entry.value),
-          child: _MenuRow<T>(entry: widget.entry),
+    }
+    if (e.header) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(MsgSpace.md, MsgSpace.sm, MsgSpace.md, MsgSpace.xs),
+        child: Text(
+          e.label.toUpperCase(),
+          style: Theme.of(context).textTheme.labelMedium!.copyWith(letterSpacing: 0.8, color: cs.onSurfaceVariant),
         ),
       );
+    }
+    return Semantics(
+      button: true,
+      selected: e.selected,
+      child: MsgInkWell(
+        borderRadius: MsgShape.mediumR,
+        material: true,
+        onTap: () => Navigator.pop<T>(context, e.value),
+        child: _MenuRow<T>(entry: e),
+      ),
+    );
+  }
+
+  @override
+  Widget buildTransitions(BuildContext context, Animation<double> animation, Animation<double> secondary, Widget child) {
+    final a = CurvedAnimation(parent: animation, curve: MsgMotion.curveEffects);
+    return FadeTransition(
+      opacity: a,
+      child: off
+          ? child
+          : AnimatedBuilder(
+              animation: a,
+              child: child,
+              builder: (_, c) => Transform.translate(offset: Offset(0, -8 * (1 - a.value)), child: c),
+            ),
+    );
+  }
+}
+
+/// Below the anchor, else above, else as far down as fits; lined up with the
+/// anchor's nearer side.
+class _MenuLayout extends SingleChildLayoutDelegate {
+  _MenuLayout(this.anchor, this.insets);
+  final Rect anchor;
+  final EdgeInsets insets;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints c) =>
+      BoxConstraints.loose(c.biggest).deflate(insets + const EdgeInsets.all(MsgSpace.sm));
+
+  @override
+  Offset getPositionForChild(Size size, Size child) {
+    final minX = insets.left + MsgSpace.sm, maxX = size.width - insets.right - MsgSpace.sm - child.width;
+    final minY = insets.top + MsgSpace.sm, maxY = size.height - insets.bottom - MsgSpace.sm - child.height;
+    final x = anchor.center.dx > size.width / 2 ? anchor.right - child.width : anchor.left;
+    var y = anchor.bottom + MsgSpace.xs;
+    if (y > maxY) {
+      final above = anchor.top - MsgSpace.xs - child.height;
+      y = above >= minY ? above : maxY;
+    }
+    return Offset(x.clamp(minX, math.max(minX, maxX)), y.clamp(minY, math.max(minY, maxY)));
+  }
+
+  @override
+  bool shouldRelayout(_MenuLayout old) => old.anchor != anchor || old.insets != insets;
 }
 
 class _MenuRow<T> extends StatelessWidget {

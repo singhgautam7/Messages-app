@@ -9,7 +9,7 @@ import 'theme_families.dart';
 @immutable
 class ThemeSettings {
   const ThemeSettings({
-    this.familyId = 'buoy',
+    this.familyId = 'airmail',
     this.mode = ThemeMode.system,
     this.dynamicColor = false,
     this.expressive = true,
@@ -17,7 +17,7 @@ class ThemeSettings {
     this.motion = MotionPreference.auto,
   });
 
-  /// A [MsgFamily.id]. Unknown ids fall back to Buoy.
+  /// A [MsgFamily.id]. Unknown ids fall back to Airmail.
   final String familyId;
   final ThemeMode mode;
 
@@ -28,8 +28,8 @@ class ThemeSettings {
   final MotionPreference motion;
 
   ThemeVariant get variant => ThemeVariant.values.firstWhere(
-        (v) => MsgFamily.of(v).id == familyId,
-        orElse: () => ThemeVariant.buoy,
+        (v) => themeFamilyId(v) == familyId,
+        orElse: () => ThemeVariant.airmail,
       );
 
   ThemeSettings copyWith({
@@ -73,12 +73,12 @@ final themeSettingsProvider = Provider<ThemeSettings>((ref) {
   }
 
   return ThemeSettings(
-    familyId: v('ui.accent', 'buoy'),
+    familyId: v('ui.family', 'airmail'),
     mode: ThemeMode.values.asNameMap()[v('ui.theme', 'system')] ?? ThemeMode.system,
     dynamicColor: v('ui.dynamicColor', false),
     expressive: v('ui.expressive', true),
     pureBlack: v('ui.black', false),
-    motion: MotionPreference.values.asNameMap()[v('ui.reduceMotion', 'auto')] ??
+    motion: MotionPreference.values.asNameMap()[v('ui.motion', 'auto')] ??
         MotionPreference.auto,
   );
 });

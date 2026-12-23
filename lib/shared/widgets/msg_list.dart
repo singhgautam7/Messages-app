@@ -577,20 +577,23 @@ class MsgInfoLine extends StatelessWidget {
 }
 
 /// Container role pairs for icon tiles and pills.
-enum MsgTone { secondary, primary, neutral, error, warning, completed, merging }
+/// The content tones pair with a word or an icon, never colour alone.
+enum MsgTone { secondary, primary, neutral, error, warning, moneyIn, moneyOut, delivery, otp, scam }
 
 (Color, Color) msgToneColors(BuildContext context, MsgTone tone) {
   final cs = Theme.of(context).colorScheme;
-  final w = context.msgWarning;
   final t = context.msg;
   return switch (tone) {
     MsgTone.secondary => (cs.secondaryContainer, cs.onSecondaryContainer),
     MsgTone.primary => (cs.primaryContainer, cs.onPrimaryContainer),
     MsgTone.neutral => (cs.surfaceContainerHigh, cs.onSurfaceVariant),
     MsgTone.error => (cs.errorContainer, cs.onErrorContainer),
-    MsgTone.warning => (w.container, w.onContainer),
-    MsgTone.completed => (t.completedContainer, t.onCompletedContainer),
-    MsgTone.merging => (t.mergingContainer, t.onMergingContainer),
+    MsgTone.warning => (t.problemContainer, t.onProblemContainer),
+    MsgTone.moneyIn => (t.moneyInContainer, t.onMoneyInContainer),
+    MsgTone.moneyOut => (t.moneyOutContainer, t.onMoneyOutContainer),
+    MsgTone.delivery => (t.deliveryContainer, t.onDeliveryContainer),
+    MsgTone.otp => (t.otpContainer, t.onOtpContainer),
+    MsgTone.scam => (t.scamContainer, t.onScamContainer),
   };
 }
 

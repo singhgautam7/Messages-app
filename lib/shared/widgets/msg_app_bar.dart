@@ -62,10 +62,9 @@ class MsgOverflowItem {
 
 /// The one header (components/header.md, board 2b).
 ///
-/// Geometry: padding L(back|home ? 16 : 20) T14 R(actions ? 16 : 20) B12, a
+/// Geometry: padding L(back ? 16 : 20) T14 R(actions ? 16 : 20) B12, a
 /// 6dp gap after the leading buttons, titleLarge, one-line bodyMedium
-/// subtitle. Slots: back, home, search, custom actions, overflow, onBack,
-/// brand.
+/// subtitle. Slots: back, search, custom actions, overflow, onBack.
 /// The header search button (round 4): a search glyph beside the overflow
 /// that turns the header row into an inline search pill. The screen keeps
 /// owning the query: [controller] holds the text and [onChanged] fires on
@@ -108,15 +107,19 @@ class MsgAppBar extends StatefulWidget implements PreferredSizeWidget {
     this.actions,
     this.showBack = false,
     this.closeIcon = false,
-    this.showHome = false,
     this.horizontalPadding,
     this.overflow = const [],
     this.onBack,
-    this.showBrand = true,
     this.background,
     this.search,
     this.floating = true,
+    this.tall = false,
   });
+
+  /// The tall header (HANDOFF 2.3): 184 with a 34 title, shrinking with the
+  /// finger to 74 and then, 32 further on, the pill. Needs a [MsgHeaderPage].
+  /// Its title is one line and [subtitle] is left out.
+  final bool tall;
 
   /// Inside a [MsgHeaderPage]: false keeps this header fixed at rest (no
   /// pill, no hiding, never scrolls away), for contextual (selection)
@@ -126,26 +129,25 @@ class MsgAppBar extends StatefulWidget implements PreferredSizeWidget {
   /// Adds the search button; see [MsgHeaderSearch].
   final MsgHeaderSearch? search;
 
-  final bool showHome;
-
-  /// When false and [title] is null, renders no leading brand block (just the
-  /// back / home / info buttons).
-  final bool showBrand;
-
   /// Overrides the default back behavior (pop). Used e.g. to clear a
   /// multi-select instead of leaving the screen.
   final VoidCallback? onBack;
 
   static const double _height = 14 + 48 + 12;
+  static const double tallHeight = 184;
+
+  /// What the tall header loses before it is the normal one.
+  static const double _shrinkRange = tallHeight - _height;
 
   @override
-  Size get preferredSize =>
-      Size.fromHeight(subtitle == null ? _height : _height + 12);
+  Size get preferredSize => Size.fromHeight(
+      tall ? tallHeight : (subtitle == null ? _height : _height + 12));
 
   /// Exact height of the header at rest below the status bar: 14 + 48 + 12,
   /// or with a subtitle 14 + 48 + its one line + 8 (measured, so it holds at
   /// every text size and script).
   double restHeight(BuildContext context) {
+    if (tall) return tallHeight;
     final sub = subtitle;
     if (sub == null) return _height;
     final tp = TextPainter(
@@ -185,9 +187,8 @@ class _MsgAppBarState extends State<MsgAppBar> {
   Widget build(BuildContext context) {
     final w = widget;
     final title = w.title;
-    final subtitle = w.subtitle;
+    final subtitle = w.tall ? null : w.subtitle;
     final showBack = w.showBack;
-    final showHome = w.showHome;
     final horizontalPadding = w.horizontalPadding;
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
@@ -196,7 +197,7 @@ class _MsgAppBarState extends State<MsgAppBar> {
       ...w.overflow.where((i) => i.isDestructive),
     ];
 
-    final hasLeading = showBack || showHome;
+    final hasLeading = showBack;
     final trailing = <Widget>[
       if (w.search != null)
         AppIconButton(
@@ -219,16 +220,6 @@ class _MsgAppBarState extends State<MsgAppBar> {
         overflow: TextOverflow.ellipsis,
         style: theme.textTheme.titleLarge!.copyWith(color: cs.onSurface),
       );
-    } else if (w.showBrand) {
-      titleWidget = Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            'Msg',
-            style: theme.textTheme.titleLarge!.copyWith(color: cs.primary),
-          ),
-        ],
-      );
     }
 
     final left =
@@ -241,7 +232,11 @@ class _MsgAppBarState extends State<MsgAppBar> {
     final reduced = MsgMotion.reduced(context);
     final searchOpen = _searching && w.search != null;
     final scope = _FloatScope.maybeOf(context);
+    assert(!w.tall || scope != null, 'the tall header needs a MsgHeaderPage');
     final floating = scope != null && scope.floating;
+    if (w.tall && scope != null && title != null) {
+      titleWidget = Semantics(header: true, child: _tallTitle(context, scope, title));
+    }
     Widget titleSlot = Align(
       alignment: AlignmentDirectional.centerStart,
       child: titleWidget ?? const SizedBox.shrink(),
@@ -347,12 +342,6 @@ class _MsgAppBarState extends State<MsgAppBar> {
                                         }
                                       },
                               ),
-                            if (showHome)
-                              AppIconButton(
-                                icon: Icons.home_outlined,
-                                semanticLabel: 'Home',
-                                onPressed: () => context.go('/'),
-                              ),
                             if (hasLeading) const SizedBox(width: 6),
                             Expanded(child: titleSlot),
                             ...trailing,
@@ -368,7 +357,7 @@ class _MsgAppBarState extends State<MsgAppBar> {
                     // Under the title, past the leading buttons and their gap.
                     padding: EdgeInsetsDirectional.only(
                       start: hasLeading
-                          ? MsgSpace.tapTarget * ((showBack ? 1 : 0) + (showHome ? 1 : 0)) + 6
+                          ? MsgSpace.tapTarget + 6
                           : 0,
                     ),
                     child: Transform.translate(
@@ -387,11 +376,13 @@ class _MsgAppBarState extends State<MsgAppBar> {
             ],
           ),
         );
+    Widget sized = content;
+    if (w.tall && scope != null) sized = _tall(context, scope, content);
     if (floating) {
       return _FloatingHeaderSurface(
         scope: scope,
         background: w.background,
-        child: content,
+        child: sized,
       );
     }
     if (scope != null) {
@@ -401,13 +392,69 @@ class _MsgAppBarState extends State<MsgAppBar> {
         color: w.background ?? theme.scaffoldBackgroundColor,
         child: Padding(
           padding: EdgeInsets.only(top: scope.statusBar),
-          child: SizedBox(height: scope.restHeight, child: content),
+          child: SizedBox(height: scope.restHeight, child: sized),
         ),
       );
     }
     return ColoredBox(
       color: w.background ?? Colors.transparent,
       child: SafeArea(bottom: false, child: content),
+    );
+  }
+
+  /// How far the tall header has shrunk, 0 to [MsgAppBar._shrinkRange], as laid out:
+  /// the finger's, held at the end while it is the pill.
+  static double _shrinkOf(_FloatScope scope) {
+    final s = scope.shrink.value;
+    final p = scope.floating ? scope.progress.value.clamp(0.0, 1.0) : 0.0;
+    return s + (MsgAppBar._shrinkRange - s) * p;
+  }
+
+  /// [content] at the bottom of a box that goes 184 to 74 as it shrinks.
+  Widget _tall(BuildContext context, _FloatScope scope, Widget content) =>
+      AnimatedBuilder(
+        animation: Listenable.merge([scope.shrink, scope.progress]),
+        child: content,
+        builder: (_, c) {
+          final s = _shrinkOf(scope);
+          final open = 1 - s / MsgAppBar._shrinkRange;
+          return Align(
+            alignment: Alignment.topCenter,
+            child: SizedBox(
+              height: MsgAppBar.tallHeight - s,
+              child: Padding(
+                // 12 under the row when small, 14 at rest.
+                padding: EdgeInsets.only(bottom: 2 * open),
+                child: Align(alignment: Alignment.bottomCenter, child: c),
+              ),
+            ),
+          );
+        },
+      );
+
+  /// The tall header's title: 34/48 700 at rest, the screen title when small.
+  Widget _tallTitle(BuildContext context, _FloatScope scope, String title) {
+    final theme = Theme.of(context);
+    final small = theme.textTheme.titleLarge!.copyWith(color: theme.colorScheme.onSurface);
+    final big = small.copyWith(
+      fontSize: 34,
+      height: 48 / 34,
+      letterSpacing: -0.8,
+      fontWeight: FontWeight.w700,
+      fontVariations: const [FontVariation('wght', 700)],
+    );
+    return AnimatedBuilder(
+      animation: Listenable.merge([scope.shrink, scope.progress]),
+      builder: (_, _) => FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: AlignmentDirectional.centerStart,
+        child: Text(
+          title,
+          maxLines: 1,
+          textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3),
+          style: TextStyle.lerp(big, small, _shrinkOf(scope) / MsgAppBar._shrinkRange),
+        ),
+      ),
     );
   }
 
@@ -520,6 +567,7 @@ class _FloatScope extends InheritedWidget {
     required this.contentAlpha,
     required this.hide,
     required this.away,
+    required this.shrink,
     required this.level,
     required this.floating,
     required this.statusBar,
@@ -544,6 +592,9 @@ class _FloatScope extends InheritedWidget {
 
   /// Floating header off: how far the page has scrolled (0 .. header).
   final ValueListenable<double> away;
+
+  /// How far a tall header has shrunk (0 otherwise).
+  final ValueListenable<double> shrink;
   final MotionLevel level;
 
   /// The header morphs (setting on and the header wants to float).
@@ -640,13 +691,13 @@ class _MsgHeaderPageState extends State<MsgHeaderPage>
   late final AnimationController _p = AnimationController.unbounded(vsync: this);
   late final AnimationController _a0 = AnimationController(vsync: this, value: 1);
   late final AnimationController _a1 = AnimationController(vsync: this);
-  late final AnimationController _shift =
-      AnimationController.unbounded(vsync: this);
   late final AnimationController _h = AnimationController.unbounded(vsync: this);
   late final AnimationController _scrim = AnimationController(vsync: this);
   final ProxyAnimation _contentAlpha = ProxyAnimation(kAlwaysCompleteAnimation);
   final ValueNotifier<double> _away = ValueNotifier(0);
   final ValueNotifier<bool> _hiddenN = ValueNotifier(false);
+  // How far a tall header has shrunk under the finger.
+  final ValueNotifier<double> _shrink = ValueNotifier(0);
 
   bool _pill = false;
   bool _scrolled = false;
@@ -658,6 +709,11 @@ class _MsgHeaderPageState extends State<MsgHeaderPage>
   FloatingHeaderMode _mode = FloatingHeaderMode.always;
   double _headerExtent = 0;
 
+  double get _range => widget.header.tall ? MsgAppBar._shrinkRange : 0;
+
+  /// The scroll offset where the header becomes the pill.
+  double get _toPill => _range + _Fh.toPill;
+
   bool get _floats =>
       _mode != FloatingHeaderMode.off && widget.header.floating;
 
@@ -668,7 +724,7 @@ class _MsgHeaderPageState extends State<MsgHeaderPage>
       // Selection / edit mode started or ended: back to rest, or to the pill
       // if the page is still scrolled.
       _setHidden(false);
-      _setPill(_floats && _pixels >= _Fh.toPill);
+      _setPill(_floats && _pixels >= _toPill);
     }
   }
 
@@ -676,11 +732,12 @@ class _MsgHeaderPageState extends State<MsgHeaderPage>
   void dispose() {
     _showTimer?.cancel();
     _foldTimer?.cancel();
-    for (final c in [_p, _a0, _a1, _shift, _h, _scrim]) {
+    for (final c in [_p, _a0, _a1, _h, _scrim]) {
       c.dispose();
     }
     _away.dispose();
     _hiddenN.dispose();
+    _shrink.dispose();
     super.dispose();
   }
 
@@ -700,8 +757,7 @@ class _MsgHeaderPageState extends State<MsgHeaderPage>
         );
       case MotionLevel.subtle:
         // Two layers at their exact bounds: the outgoing one fades out
-        // quickly, the incoming one fades in (and settles 4 dp down into
-        // the pill). No bounds morph.
+        // quickly, the incoming one fades in. No bounds morph.
         _p.value = t;
         _a0.animateTo(1 - t,
             duration: pill ? MsgMotion.fxInstant : MsgMotion.fxFast,
@@ -710,12 +766,6 @@ class _MsgHeaderPageState extends State<MsgHeaderPage>
             duration: pill ? MsgMotion.fxFast : MsgMotion.fxInstant,
             curve: MsgMotion.curveEffects);
         _contentAlpha.parent = pill ? _a1 : _a0;
-        if (pill) {
-          _shift.value = 4;
-          _shift.springTo(0, MsgMotion.springSubtle);
-        } else {
-          _shift.value = 0;
-        }
         _scrim.animateTo(t,
             duration: pill ? MsgMotion.fxDefault : MsgMotion.fxFast,
             curve: MsgMotion.curveEffects);
@@ -757,12 +807,11 @@ class _MsgHeaderPageState extends State<MsgHeaderPage>
     _showTimer?.cancel();
     _down = _up = _moved = 0;
     final off = _mode == FloatingHeaderMode.off;
-    _pill = _floats && !_searching && _pixels >= _Fh.toPill;
+    _pill = _floats && !_searching && _pixels >= _toPill;
     final t = _pill ? 1.0 : 0.0;
     _p.value = t;
     _a0.value = 1 - t;
     _a1.value = t;
-    _shift.value = 0;
     _contentAlpha.parent =
         _level == MotionLevel.subtle ? (_pill ? _a1 : _a0) : kAlwaysCompleteAnimation;
     _hiddenN.value = false;
@@ -770,6 +819,7 @@ class _MsgHeaderPageState extends State<MsgHeaderPage>
     _scrolled = _pixels > 0;
     _scrim.value = off ? (_scrolled ? 1 : 0) : t;
     _away.value = off ? _pixels.clamp(0, _headerExtent) : 0;
+    _shrink.value = off ? 0 : _pixels.clamp(0, _range);
   }
 
   void _onSearch(bool open) {
@@ -784,7 +834,7 @@ class _MsgHeaderPageState extends State<MsgHeaderPage>
     _foldTimer = Timer(
       _level == MotionLevel.off ? Duration.zero : _Fh.searchFoldDelay,
       () {
-        if (mounted && !_searching && _floats && _pixels >= _Fh.toPill) {
+        if (mounted && !_searching && _floats && _pixels >= _toPill) {
           _setPill(true);
         }
       },
@@ -798,7 +848,10 @@ class _MsgHeaderPageState extends State<MsgHeaderPage>
     final inner = widget.nested && n.depth > 0;
     if (inner && (!_pill || _mode == FloatingHeaderMode.off)) return false;
     final px = n.metrics.pixels - n.metrics.minScrollExtent;
-    if (!inner) _pixels = px;
+    if (!inner) {
+      _pixels = px;
+      if (_mode != FloatingHeaderMode.off) _shrink.value = px.clamp(0.0, _range);
+    }
     if (_mode == FloatingHeaderMode.off && widget.header.floating) {
       final a = px.clamp(0.0, _headerExtent);
       if (a != _away.value) _away.value = a;
@@ -808,7 +861,7 @@ class _MsgHeaderPageState extends State<MsgHeaderPage>
     if (!_floats || _searching) return false;
     if (inner) {
       // Past the outer part: thresholds belong to the outer offset.
-    } else if (!_pill && px >= _Fh.toPill) {
+    } else if (!_pill && px >= _toPill) {
       _setPill(true);
     } else if (_pill && px <= _Fh.toHeader) {
       _setPill(false);
@@ -908,7 +961,6 @@ class _MsgHeaderPageState extends State<MsgHeaderPage>
     );
     header = _HideTransform(
       hide: _h,
-      shift: _shift,
       away: scrollsAway ? _away : null,
       awayMax: sb + restH,
       level: level,
@@ -922,6 +974,7 @@ class _MsgHeaderPageState extends State<MsgHeaderPage>
       contentAlpha: _contentAlpha,
       hide: _h,
       away: _away,
+      shrink: _shrink,
       level: level,
       floating: !off && widget.header.floating,
       statusBar: sb,
@@ -965,7 +1018,6 @@ class _MsgHeaderPageState extends State<MsgHeaderPage>
 class _HideTransform extends StatelessWidget {
   const _HideTransform({
     required this.hide,
-    required this.shift,
     required this.away,
     required this.awayMax,
     required this.level,
@@ -973,7 +1025,6 @@ class _HideTransform extends StatelessWidget {
   });
 
   final Animation<double> hide;
-  final Animation<double> shift;
   final ValueListenable<double>? away;
   final double awayMax;
   final MotionLevel level;
@@ -999,13 +1050,13 @@ class _HideTransform extends StatelessWidget {
     };
     final fade = level == MotionLevel.expressive ? 1.25 : 1.0;
     return AnimatedBuilder(
-      animation: Listenable.merge([hide, shift]),
+      animation: hide,
       child: child,
       builder: (_, c) {
         final h = hide.value;
         final o = (1 - h * fade).clamp(0.0, 1.0);
         return Transform.translate(
-          offset: Offset(0, shift.value - h * dist),
+          offset: Offset(0, -h * dist),
           child: Opacity(opacity: o, alwaysIncludeSemantics: true, child: c),
         );
       },
@@ -1035,7 +1086,10 @@ class _SurfacePainter extends CustomPainter {
     required this.border,
     required this.shadows,
     required this.floating,
-  }) : super(repaint: Listenable.merge([progress, restAlpha, pillAlpha]));
+    required this.shrink,
+  }) : super(repaint: Listenable.merge([progress, restAlpha, pillAlpha, shrink]));
+
+  final ValueListenable<double> shrink;
 
   final Animation<double> progress;
   final Animation<double> restAlpha;
@@ -1055,7 +1109,8 @@ class _SurfacePainter extends CustomPainter {
     final cq = p.clamp(0.0, 1.0);
     final m = _Fh.margin * pp;
     final top = topAt(p);
-    final bottom = restBottom + (pillBottom - restBottom) * p;
+    final open = restBottom - shrink.value;
+    final bottom = open + (pillBottom - open) * p;
     return RRect.fromLTRBR(
         m, top, size.width - m, math.max(top, bottom), Radius.circular(pillRadius * cq));
   }
@@ -1152,6 +1207,7 @@ class _FloatingHeaderSurface extends StatelessWidget {
       border: cs.outlineVariant,
       shadows: MsgElevation.float(cs),
       floating: true,
+      shrink: scope.shrink,
     );
     return CustomPaint(
       painter: painter,

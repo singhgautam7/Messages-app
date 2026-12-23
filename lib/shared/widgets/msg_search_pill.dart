@@ -32,13 +32,6 @@ class MsgSearchPill extends StatelessWidget {
   /// Optional: e.g. sheets that unfocus the field on a tap outside.
   final TapRegionCallback? onTapOutside;
 
-  /// Optional: the browser's address field asks for the web address keyboard.
-  final TextInputType? keyboardType;
-
-  /// The keyboard learns nothing from what is typed. Never use `enableSuggestions: false`
-  /// for this: Android then takes the field for a password, and some phones swap keyboards.
-  final bool incognito;
-
   const MsgSearchPill({
     super.key,
     required this.controller,
@@ -52,8 +45,6 @@ class MsgSearchPill extends StatelessWidget {
     this.focusNode,
     this.onSubmitted,
     this.onTapOutside,
-    this.keyboardType,
-    this.incognito = false,
   });
 
   @override
@@ -90,17 +81,14 @@ class MsgSearchPill extends StatelessWidget {
               autofocus: autofocus,
               textAlignVertical: TextAlignVertical.center,
               textInputAction: textInputAction,
-              keyboardType: keyboardType,
-              autocorrect: keyboardType == null,
-              enableIMEPersonalizedLearning: !incognito,
               onChanged: onChanged,
               cursorColor: cs.primary,
               style: theme.textTheme.bodyLarge!.copyWith(color: cs.onSurface),
               decoration: InputDecoration(
                 isCollapsed: true,
-                // The theme's inputDecorationTheme padding would push the
-                // text off-centre in a 48dp pill.
-                contentPadding: EdgeInsets.zero,
+                                // 12 + one line + 12 = the whole pill, so all of it takes
+                // the tap (Part N6).
+                contentPadding: const EdgeInsets.symmetric(vertical: 12),
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,
                 focusedBorder: InputBorder.none,

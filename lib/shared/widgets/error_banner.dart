@@ -38,8 +38,8 @@ class ErrorBanner extends StatelessWidget {
     final tt = Theme.of(context).textTheme;
     final (bg, fg, icon) = switch (tone) {
       ErrorBannerTone.warning => (
-          context.msgWarning.container,
-          context.msgWarning.onContainer,
+          context.msg.problemContainer,
+          context.msg.onProblemContainer,
           Icons.warning_amber_rounded
         ),
       ErrorBannerTone.error => (

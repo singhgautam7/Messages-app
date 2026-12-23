@@ -11,9 +11,10 @@ enum AppButtonType {
   outline, // outlined (1dp outlineVariant)
   danger, // danger tonal (errorContainer); `filled` = solid error
   dotted, // dashed outline, low emphasis
+  text, // no fill, primary label (a sheet's way out)
 }
 
-/// The one button (components/controls.md, board 2i): stadium, 40 high
+/// The one button (components/controls.md, board 2i): stadium, 40 or 48 high
 /// (padding 16, labelLarge) or 56 high (padding 24, titleMedium), icon 20 with
 /// an 8 gap. Disabled = onSurface 12% / 38%.
 ///
@@ -28,7 +29,8 @@ class AppButton extends StatelessWidget {
   final bool fullWidth;
   final double? width;
 
-  /// Snaps to the two spec sizes: >= 48 renders 56, below that 40.
+  /// Snaps to the spec sizes: 56, 48 (the upper buttons of a sheet's stack)
+  /// or 40.
   final double height;
   final bool isLoading;
 
@@ -58,8 +60,10 @@ class AppButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final large = height >= 48;
-    final h = large ? 56.0 : 40.0;
+    final large = height >= 56;
+    final h = large ? 56.0 : (height >= 48 ? 48.0 : 40.0);
+    // Never Colors.transparent: a fade from it goes through grey (Part N1).
+    final clear = cs.onSurface.withValues(alpha: 0);
     final disabled = onPressed == null || isLoading;
 
     var (Color bg, Color fg, BorderSide side) = switch (type) {
@@ -67,19 +71,21 @@ class AppButton extends StatelessWidget {
       AppButtonType.normal =>
         (cs.secondaryContainer, cs.onSecondaryContainer, BorderSide.none),
       AppButtonType.outline => (
-          Colors.transparent,
+          clear,
           cs.onSurface,
           BorderSide(color: cs.outlineVariant)
         ),
       AppButtonType.danger => filled
           ? (cs.error, cs.onError, BorderSide.none)
           : (cs.errorContainer, cs.onErrorContainer, BorderSide.none),
-      AppButtonType.dotted =>
-        (Colors.transparent, cs.onSurfaceVariant, BorderSide.none),
+      AppButtonType.dotted => (clear, cs.onSurfaceVariant, BorderSide.none),
+      AppButtonType.text => (clear, cs.primary, BorderSide.none),
     };
     if (disabled && !isLoading) {
-      bg = type == AppButtonType.outline || type == AppButtonType.dotted
-          ? Colors.transparent
+      bg = type == AppButtonType.outline ||
+              type == AppButtonType.dotted ||
+              type == AppButtonType.text
+          ? clear
           : cs.onSurface.withValues(alpha: 0.12);
       fg = cs.onSurface.withValues(alpha: 0.38);
       if (type == AppButtonType.outline) {

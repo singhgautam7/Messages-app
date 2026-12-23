@@ -1,114 +1,235 @@
 import 'package:flutter/material.dart';
 
-/// The ten file kinds. Order is the order of the tokens board.
-enum FileKind {
-  videos,
-  music,
-  photos,
-  documents,
-  compressed,
-  programs,
-  subtitles,
-  torrents,
-  others,
-  streams,
-}
-
-/// One file kind: [fg] for icon and text on [bg], [viz] for bars.
-@immutable
-class FileTone {
-  const FileTone(this.fg, this.bg, this.viz);
-  final Color fg;
-  final Color bg;
-  final Color viz;
-
-  static FileTone lerp(FileTone a, FileTone b, double t) => FileTone(
-        Color.lerp(a.fg, b.fg, t)!,
-        Color.lerp(a.bg, b.bg, t)!,
-        Color.lerp(a.viz, b.viz, t)!,
-      );
-}
-
-/// Download state and file type colours (`--t-*` in msg-tokens.css). They do
-/// not change with the theme family; light and dark are the two sets. The
-/// warning roles come from the family (see [MsgWarning]).
+/// The Messages content colours: every `--m-*` role of the design's
+/// messages-tokens.css, in its order. They do not change with the theme family;
+/// light, dark and pure black are the three sets.
 ///
-/// Waiting is never red: waiting, paused and queued use neutral roles.
+/// Rules: sent bubbles use [sent]; received ones use `surfaceContainerHigh`.
+/// Every content colour comes with a word or an icon.
 @immutable
 class MsgTokens extends ThemeExtension<MsgTokens> {
-  const MsgTokens({
-    required this.merging,
-    required this.mergingContainer,
-    required this.onMergingContainer,
-    required this.completed,
-    required this.completedContainer,
-    required this.onCompletedContainer,
-    required this.parts,
-    required this.partsPaused,
-    required this.types,
-  });
+  const MsgTokens._(this._c);
 
-  final Color merging;
-  final Color mergingContainer;
-  final Color onMergingContainer;
-  final Color completed;
-  final Color completedContainer;
-  final Color onCompletedContainer;
+  final List<Color> _c;
 
-  /// The tint behind a row for its finished ranges, while it downloads and while it is paused.
-  final Color parts;
-  final Color partsPaused;
+  /// The CSS names without `--m-`.
+  static const names = <String>[
+    'money-in',
+    'money-in-container',
+    'on-money-in-container',
+    'money-out',
+    'money-out-container',
+    'on-money-out-container',
+    'delivery',
+    'delivery-container',
+    'on-delivery-container',
+    'problem',
+    'problem-container',
+    'on-problem-container',
+    'otp',
+    'otp-container',
+    'on-otp-container',
+    'scam',
+    'scam-container',
+    'on-scam-container',
+    'sim1',
+    'sim1-container',
+    'on-sim1-container',
+    'sim2',
+    'sim2-container',
+    'on-sim2-container',
+    'av1',
+    'on-av1',
+    'av2',
+    'on-av2',
+    'av3',
+    'on-av3',
+    'av4',
+    'on-av4',
+    'av5',
+    'on-av5',
+    'sent',
+    'on-sent',
+    'on-sent-dim',
+    'shade',
+    'notif',
+  ];
 
-  /// Indexed by [FileKind.index].
-  final List<FileTone> types;
+  Color get moneyIn => _c[0];
+  Color get moneyInContainer => _c[1];
+  Color get onMoneyInContainer => _c[2];
+  Color get moneyOut => _c[3];
+  Color get moneyOutContainer => _c[4];
+  Color get onMoneyOutContainer => _c[5];
+  Color get delivery => _c[6];
+  Color get deliveryContainer => _c[7];
+  Color get onDeliveryContainer => _c[8];
+  Color get problem => _c[9];
+  Color get problemContainer => _c[10];
+  Color get onProblemContainer => _c[11];
+  Color get otp => _c[12];
+  Color get otpContainer => _c[13];
+  Color get onOtpContainer => _c[14];
+  Color get scam => _c[15];
+  Color get scamContainer => _c[16];
+  Color get onScamContainer => _c[17];
+  Color get sim1 => _c[18];
+  Color get sim1Container => _c[19];
+  Color get onSim1Container => _c[20];
+  Color get sim2 => _c[21];
+  Color get sim2Container => _c[22];
+  Color get onSim2Container => _c[23];
+  Color get av1 => _c[24];
+  Color get onAv1 => _c[25];
+  Color get av2 => _c[26];
+  Color get onAv2 => _c[27];
+  Color get av3 => _c[28];
+  Color get onAv3 => _c[29];
+  Color get av4 => _c[30];
+  Color get onAv4 => _c[31];
+  Color get av5 => _c[32];
+  Color get onAv5 => _c[33];
+  Color get sent => _c[34];
+  Color get onSent => _c[35];
+  Color get onSentDim => _c[36];
+  Color get shade => _c[37];
+  Color get notif => _c[38];
 
-  FileTone tone(FileKind k) => types[k.index];
+  /// How many avatar pairs there are.
+  static const avatarCount = 5;
 
-  static const light = MsgTokens(
-    merging: Color(0xFF4E57A9),
-    mergingContainer: Color(0xFFE6E6FF),
-    onMergingContainer: Color(0xFF293284),
-    completed: Color(0xFF446813),
-    completedContainer: Color(0xFFDFEEC6),
-    onCompletedContainer: Color(0xFF274300),
-    parts: Color.fromRGBO(178, 79, 0, .08),
-    partsPaused: Color.fromRGBO(111, 96, 85, .08),
-    types: [
-      FileTone(Color(0xFF6D3BD7), Color(0xFFEEE4FF), Color(0xFF8C5DF7)),
-      FileTone(Color(0xFFB4136D), Color(0xFFFFE0E9), Color(0xFFDC3A8C)),
-      FileTone(Color(0xFF006591), Color(0xFFD4EBFF), Color(0xFF0084BC)),
-      FileTone(Color(0xFF005AC2), Color(0xFFE0E8FF), Color(0xFF2E78EC)),
-      FileTone(Color(0xFF855300), Color(0xFFFFE4C7), Color(0xFFAE6E00)),
-      FileTone(Color(0xFF006B5F), Color(0xFFCAF0E8), Color(0xFF008C7D)),
-      FileTone(Color(0xFF575E6F), Color(0xFFE1E8FC), Color(0xFF757C8E)),
-      FileTone(Color(0xFF416900), Color(0xFFDFEEC6), Color(0xFF568A00)),
-      FileTone(Color(0xFF655E4C), Color(0xFFF2E7D1), Color(0xFF837B69)),
-      FileTone(Color(0xFF494BD6), Color(0xFFE8E6FF), Color(0xFF686BF6)),
-    ],
-  );
+  /// Fill and text of avatar pair [i] (0 to 4).
+  (Color, Color) avatar(int i) => (_c[24 + 2 * i], _c[25 + 2 * i]);
 
-  static const dark = MsgTokens(
-    merging: Color(0xFFBDC2FF),
-    mergingContainer: Color(0xFF3F4154),
-    onMergingContainer: Color(0xFFDFE0FF),
-    completed: Color(0xFFA9D473),
-    completedContainer: Color(0xFF3C452F),
-    onCompletedContainer: Color(0xFFD9E8C0),
-    parts: Color.fromRGBO(232, 147, 98, .10),
-    partsPaused: Color.fromRGBO(173, 162, 156, .10),
-    types: [
-      FileTone(Color(0xFFD0BCFF), Color(0xFF453F53), Color(0xFFC6AFFF)),
-      FileTone(Color(0xFFFFB0CD), Color(0xFF553B44), Color(0xFFFF9EC4)),
-      FileTone(Color(0xFF89CEFF), Color(0xFF334451), Color(0xFF6AC4FF)),
-      FileTone(Color(0xFFADC6FF), Color(0xFF3A4254), Color(0xFF9CBBFF)),
-      FileTone(Color(0xFFFFB95F), Color(0xFF523F27), Color(0xFFFFA92A)),
-      FileTone(Color(0xFF4FDBC8), Color(0xFF2E4742), Color(0xFF41D0BD)),
-      FileTone(Color(0xFFBFC6DA), Color(0xFF3B4252), Color(0xFFB4BBCF)),
-      FileTone(Color(0xFF91DB2A), Color(0xFF3C452F), Color(0xFF87CF1B)),
-      FileTone(Color(0xFFD0C6B0), Color(0xFF484232), Color(0xFFC4BBA6)),
-      FileTone(Color(0xFFC0C1FF), Color(0xFF404054), Color(0xFFB3B5FF)),
-    ],
-  );
+  /// Every role by its CSS name.
+  Map<String, Color> get roles =>
+      {for (var i = 0; i < names.length; i++) names[i]: _c[i]};
+
+  static const light = MsgTokens._([
+    Color(0xFF27762F), // money-in
+    Color(0xFFD3F2D3), // money-in-container
+    Color(0xFF005307), // on-money-in-container
+    Color(0xFFA83634), // money-out
+    Color(0xFFFFD9D4), // money-out-container
+    Color(0xFF800613), // on-money-out-container
+    Color(0xFF007475), // delivery
+    Color(0xFFCAF1F0), // delivery-container
+    Color(0xFF005153), // on-delivery-container
+    Color(0xFF8E5400), // problem
+    Color(0xFFFDE3C6), // problem-container
+    Color(0xFF693200), // on-problem-container
+    Color(0xFF644FB1), // otp
+    Color(0xFFE7E2FF), // otp-container
+    Color(0xFF452B8A), // on-otp-container
+    Color(0xFFAF2843), // scam
+    Color(0xFFFFD6D9), // scam-container
+    Color(0xFF850023), // on-scam-container
+    Color(0xFF2863AB), // sim1
+    Color(0xFFD1EAFF), // sim1-container
+    Color(0xFF004085), // on-sim1-container
+    Color(0xFF8A428E), // sim2
+    Color(0xFFFCDCFD), // sim2-container
+    Color(0xFF651E6A), // on-sim2-container
+    Color(0xFFFFD5D4), // av1
+    Color(0xFF742D31), // on-av1
+    Color(0xFFF5DDBD), // av2
+    Color(0xFF663E00), // on-av2
+    Color(0xFFCBEBD0), // av3
+    Color(0xFF115629), // on-av3
+    Color(0xFFC0E8FD), // av4
+    Color(0xFF005073), // on-av4
+    Color(0xFFE6DAFE), // av5
+    Color(0xFF503975), // on-av5
+    Color(0xFF1F5DC2), // sent
+    Color(0xFFFFFFFF), // on-sent
+    Color(0xFFD7E9FF), // on-sent-dim
+    Color(0xFFE1E8F4), // shade
+    Color(0xFFFFFFFF), // notif
+  ]);
+
+  static const dark = MsgTokens._([
+    Color(0xFF8ACA8B), // money-in
+    Color(0xFF1E3B1F), // money-in-container
+    Color(0xFFC7E9C7), // on-money-in-container
+    Color(0xFFFF968E), // money-out
+    Color(0xFF502321), // money-out-container
+    Color(0xFFFFCDC8), // on-money-out-container
+    Color(0xFF71C9C8), // delivery
+    Color(0xFF113A3A), // delivery-container
+    Color(0xFFBCE8E7), // on-delivery-container
+    Color(0xFFE1AC6D), // problem
+    Color(0xFF442E11), // problem-container
+    Color(0xFFF6D9B8), // on-problem-container
+    Color(0xFFB6A9FF), // otp
+    Color(0xFF332C53), // otp-container
+    Color(0xFFDDD7FF), // on-otp-container
+    Color(0xFFFF8E99), // scam
+    Color(0xFF532026), // scam-container
+    Color(0xFFFFCACE), // on-scam-container
+    Color(0xFF86BAFD), // sim1
+    Color(0xFF1D3450), // sim1-container
+    Color(0xFFC5E1FF), // on-sim1-container
+    Color(0xFFDE9CE1), // sim2
+    Color(0xFF432744), // sim2-container
+    Color(0xFFF4D0F5), // on-sim2-container
+    Color(0xFF512C2C), // av1
+    Color(0xFFFED2D0), // on-av1
+    Color(0xFF493314), // av2
+    Color(0xFFF2DABA), // on-av2
+    Color(0xFF224028), // av3
+    Color(0xFFC8E8CD), // on-av3
+    Color(0xFF133D4F), // av4
+    Color(0xFFBDE5F9), // on-av4
+    Color(0xFF3C3150), // av5
+    Color(0xFFE3D7FB), // on-av5
+    Color(0xFF18448C), // sent
+    Color(0xFFFFFFFF), // on-sent
+    Color(0xFFC3D9FD), // on-sent-dim
+    Color(0xFF0D1014), // shade
+    Color(0xFF292E36), // notif
+  ]);
+
+  static const black = MsgTokens._([
+    Color(0xFF8ACA8B), // money-in
+    Color(0xFF143016), // money-in-container
+    Color(0xFFC7E9C7), // on-money-in-container
+    Color(0xFFFF968E), // money-out
+    Color(0xFF451917), // money-out-container
+    Color(0xFFFFCDC8), // on-money-out-container
+    Color(0xFF71C9C8), // delivery
+    Color(0xFF043030), // delivery-container
+    Color(0xFFBCE8E7), // on-delivery-container
+    Color(0xFFE1AC6D), // problem
+    Color(0xFF3A2306), // problem-container
+    Color(0xFFF6D9B8), // on-problem-container
+    Color(0xFFB6A9FF), // otp
+    Color(0xFF292247), // otp-container
+    Color(0xFFDDD7FF), // on-otp-container
+    Color(0xFFFF8E99), // scam
+    Color(0xFF47151C), // scam-container
+    Color(0xFFFFCACE), // on-scam-container
+    Color(0xFF86BAFD), // sim1
+    Color(0xFF132945), // sim1-container
+    Color(0xFFC5E1FF), // on-sim1-container
+    Color(0xFFDE9CE1), // sim2
+    Color(0xFF381D3A), // sim2-container
+    Color(0xFFF4D0F5), // on-sim2-container
+    Color(0xFF512C2C), // av1
+    Color(0xFFFED2D0), // on-av1
+    Color(0xFF493314), // av2
+    Color(0xFFF2DABA), // on-av2
+    Color(0xFF224028), // av3
+    Color(0xFFC8E8CD), // on-av3
+    Color(0xFF133D4F), // av4
+    Color(0xFFBDE5F9), // on-av4
+    Color(0xFF3C3150), // av5
+    Color(0xFFE3D7FB), // on-av5
+    Color(0xFF18448C), // sent
+    Color(0xFFFFFFFF), // on-sent
+    Color(0xFFC3D9FD), // on-sent-dim
+    Color(0xFF000000), // shade
+    Color(0xFF171A1E), // notif
+  ]);
 
   @override
   MsgTokens copyWith() => this;
@@ -116,72 +237,8 @@ class MsgTokens extends ThemeExtension<MsgTokens> {
   @override
   MsgTokens lerp(ThemeExtension<MsgTokens>? other, double t) {
     if (other is! MsgTokens) return this;
-    Color l(Color a, Color b) => Color.lerp(a, b, t)!;
-    return MsgTokens(
-      merging: l(merging, other.merging),
-      mergingContainer: l(mergingContainer, other.mergingContainer),
-      onMergingContainer: l(onMergingContainer, other.onMergingContainer),
-      completed: l(completed, other.completed),
-      completedContainer: l(completedContainer, other.completedContainer),
-      onCompletedContainer: l(onCompletedContainer, other.onCompletedContainer),
-      parts: l(parts, other.parts),
-      partsPaused: l(partsPaused, other.partsPaused),
-      types: [
-        for (var i = 0; i < types.length; i++)
-          FileTone.lerp(types[i], other.types[i], t)
-      ],
-    );
+    return MsgTokens._([
+      for (var i = 0; i < _c.length; i++) Color.lerp(_c[i], other._c[i], t)!
+    ]);
   }
-}
-
-/// Warning roles (trying again, low space). Generated with the family.
-@immutable
-class MsgWarning extends ThemeExtension<MsgWarning> {
-  const MsgWarning(this.color, this.container, this.onContainer);
-  final Color color;
-  final Color container;
-  final Color onContainer;
-
-  @override
-  MsgWarning copyWith() => this;
-
-  @override
-  MsgWarning lerp(ThemeExtension<MsgWarning>? other, double t) {
-    if (other is! MsgWarning) return this;
-    return MsgWarning(
-      Color.lerp(color, other.color, t)!,
-      Color.lerp(container, other.container, t)!,
-      Color.lerp(onContainer, other.onContainer, t)!,
-    );
-  }
-}
-
-/// Incognito: the dark roles with cool neutrals (msg-tokens.css,
-/// `data-mode="incognito"`). Same in light and dark.
-abstract final class MsgIncognito {
-  static const _surface = Color(0xFF13121D);
-  static const _lowest = Color(0xFF0B0B15);
-  static const _low = Color(0xFF181823);
-  static const _container = Color(0xFF1E1E29);
-  static const _high = Color(0xFF292935);
-  static const _highest = Color(0xFF31313E);
-  static const _onSurface = Color(0xFFF0F0F3);
-  static const _onSurfaceVariant = Color(0xFFA3A4AC);
-  static const _outline = Color(0xFF7F7F87);
-  static const _outlineVariant = Color(0xFF3C3C48);
-
-  static ColorScheme scheme(ColorScheme dark) => dark.copyWith(
-        surface: _surface,
-        surfaceDim: _surface,
-        surfaceBright: _high,
-        surfaceContainerLowest: _lowest,
-        surfaceContainerLow: _low,
-        surfaceContainer: _container,
-        surfaceContainerHigh: _high,
-        surfaceContainerHighest: _highest,
-        onSurface: _onSurface,
-        onSurfaceVariant: _onSurfaceVariant,
-        outline: _outline,
-        outlineVariant: _outlineVariant,
-      );
 }

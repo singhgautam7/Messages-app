@@ -4,219 +4,229 @@ import '../../core/motion/motion.dart';
 import '../../core/theme/app_theme.dart';
 import 'msg_ink_well.dart';
 
-/// Bottom offset shared with the main nav bar (`app_scaffold.dart`): the
-/// system inset, but never less than 22.
-double _navBottom(BuildContext context) {
-  final inset = MediaQueryData.fromView(View.of(context)).viewPadding.bottom;
-  return inset > 22 ? inset : 22.0;
-}
+/// Where the button sits (Settings, Appearance, New message button).
+enum MsgFabPosition { left, center, right }
 
-/// Shared visibility for the extended FAB: scrolling content down hides it,
-/// scrolling up (or reaching the top) shows it again, like the HeadShorts
-/// reader. Driven by [MsgFabScrollWatcher] above the navigator, so screens
-/// need no wiring.
-final ValueNotifier<bool> msgFabVisible = ValueNotifier<bool>(true);
+/// Folds this page's [MsgExtendedFab] while its content scrolls down, and
+/// unfolds it on scrolling up or at the top. One per page, around its
+/// `Scaffold`: pages never share the state.
+class MsgFabScroll extends StatefulWidget {
+  const MsgFabScroll({super.key, required this.child});
 
-/// Listens to every vertical scroll in the app and updates [msgFabVisible].
-class MsgFabScrollWatcher extends StatelessWidget {
   final Widget child;
-  const MsgFabScrollWatcher({super.key, required this.child});
 
   @override
-  Widget build(BuildContext context) {
-    return NotificationListener<ScrollNotification>(
-      onNotification: (n) {
-        // Driven by the real scroll delta (drag and fling), not the
-        // UserScrollNotification direction, which flips to "forward" at
-        // the end of many upward drags.
-        if (n is ScrollUpdateNotification && n.metrics.axis == Axis.vertical) {
-          final delta = n.scrollDelta ?? 0;
-          if (n.metrics.extentBefore <= 0 || delta < -2) {
-            msgFabVisible.value = true;
-          } else if (delta > 2) {
-            msgFabVisible.value = false;
-          }
-        }
-        return false;
-      },
-      child: child,
-    );
-  }
+  State<MsgFabScroll> createState() => _MsgFabScrollState();
 }
 
-/// The primary create action of a pushed list screen: an extended FAB at the
-/// bottom centre with the main nav bar's metrics (56 high, stadium,
-/// primaryContainer, the same bottom offset) and the same surface fade
-/// behind it. It slides away while scrolling down and back on scrolling up.
+class _MsgFabScrollState extends State<MsgFabScroll> {
+  final _collapsed = ValueNotifier(false);
+
+  @override
+  void dispose() {
+    _collapsed.dispose();
+    super.dispose();
+  }
+
+  bool _onScroll(ScrollUpdateNotification n) {
+    if (n.metrics.axis != Axis.vertical) return false;
+    // The real delta (drag and fling): UserScrollNotification flips to
+    // "forward" at the end of many upward drags.
+    final delta = n.scrollDelta ?? 0;
+    if (n.metrics.extentBefore <= 0 || delta < -2) {
+      _collapsed.value = false;
+    } else if (delta > 2) {
+      _collapsed.value = true;
+    }
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) => _FabScope(
+        notifier: _collapsed,
+        child: NotificationListener<ScrollUpdateNotification>(
+          onNotification: _onScroll,
+          child: widget.child,
+        ),
+      );
+}
+
+class _FabScope extends InheritedNotifier<ValueNotifier<bool>> {
+  const _FabScope({required super.notifier, required super.child});
+}
+
+/// The page's main action: a 56 high pill in primary (board Home) that folds to
+/// its 56 round icon instead of hiding (board HomeScrolled, FabStates).
 ///
-/// Use as `Scaffold.floatingActionButton` with [msgFabLocation]. Lists
-/// should leave [MsgExtendedFab.clearance] of bottom padding so the last
-/// row can scroll clear of it.
+/// Use as `Scaffold.floatingActionButton` with [msgFabLocation]; it spans the
+/// page width and places itself at [position]. [collapsed] overrides the page's
+/// [MsgFabScroll]. Lists leave [clearance] of bottom padding.
 class MsgExtendedFab extends StatefulWidget {
-  final IconData icon;
-  final String label;
-  final VoidCallback? onPressed;
-
-  /// Optional secondary create action: a 56 dp round secondaryContainer
-  /// button to the left of the main one (e.g. Add group next to Add
-  /// category). [secondaryLabel] is its tooltip and TalkBack label.
-  final IconData? secondaryIcon;
-  final String? secondaryLabel;
-  final VoidCallback? onSecondary;
-
   const MsgExtendedFab({
     super.key,
     required this.icon,
     required this.label,
     required this.onPressed,
-    this.secondaryIcon,
-    this.secondaryLabel,
-    this.onSecondary,
+    this.position = MsgFabPosition.right,
+    this.collapsed,
   });
 
-  /// Bottom padding a list needs so its last item clears the FAB.
-  static const double clearance = 56 + 22 + 32;
+  final IconData icon;
+  final String label;
+  final VoidCallback? onPressed;
+  final MsgFabPosition position;
+  final bool? collapsed;
+
+  /// Bottom padding a list needs so its last row clears the button.
+  static const double clearance = 110;
 
   @override
   State<MsgExtendedFab> createState() => _MsgExtendedFabState();
 }
 
-class _MsgExtendedFabState extends State<MsgExtendedFab> {
+class _MsgExtendedFabState extends State<MsgExtendedFab> with TickerProviderStateMixin {
+  // 1 open, 0 folded. Unbounded: the unfolding spring may pass 1.
+  late final AnimationController _width = AnimationController.unbounded(vsync: this);
+  late final AnimationController _label = AnimationController(vsync: this);
+  bool? _folded;
+
   @override
-  void initState() {
-    super.initState();
-    // A newly opened screen always starts with its FAB showing. After the
-    // frame: this can mount in the middle of a build, and the bar listens.
-    WidgetsBinding.instance.addPostFrameCallback((_) => msgFabVisible.value = true);
+  void dispose() {
+    _width.dispose();
+    _label.dispose();
+    super.dispose();
+  }
+
+  /// Expressive: springStandard folds, springDefault unfolds. Subtle: the
+  /// label fades over 150 ms and the width jumps. Off: both jump.
+  void _sync(bool folded, MotionLevel level) {
+    if (folded == _folded) return;
+    final first = _folded == null;
+    _folded = folded;
+    final t = folded ? 0.0 : 1.0;
+    if (first || level == MotionLevel.off) {
+      _width.value = t;
+      _label.value = t;
+    } else if (level == MotionLevel.expressive) {
+      _width.springTo(t, folded ? MsgMotion.springStandard : MsgMotion.springDefault);
+      _label.animateTo(t, duration: MsgMotion.fxFast, curve: MsgMotion.curveEffects);
+    } else if (folded) {
+      _label.animateTo(0, duration: MsgMotion.fxFast, curve: MsgMotion.curveEffects).whenComplete(() {
+        if (mounted && _folded == true) _width.value = 0;
+      });
+    } else {
+      _width.value = 1;
+      _label.animateTo(1, duration: MsgMotion.fxFast, curve: MsgMotion.curveEffects);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final bottom = _navBottom(context);
-    final level = MsgMotion.levelOf(context);
-    // Hide on scroll: y 0 -> 88 dp on springStandard (springSubtle at Subtle);
-    // Off only fades.
-    final slide = MsgMotion.spatialCurve(level, MsgMotion.standardCurve);
+    final scroll = context.dependOnInheritedWidgetOfExactType<_FabScope>()?.notifier?.value;
+    _sync(widget.collapsed ?? scroll ?? false, MsgMotion.levelOf(context));
+    final bottom = _fabBottom(MediaQueryData.fromView(View.of(context)).viewPadding.bottom);
+    final width = MediaQuery.sizeOf(context).width;
+
+    final button = Semantics(
+      button: true,
+      enabled: widget.onPressed != null,
+      label: widget.label,
+      onTap: widget.onPressed,
+      excludeSemantics: true,
+      child: Pressable(
+        kind: PressKind.fab,
+        restRadius: 28,
+        builder: (context, radius, _) => Material(
+          color: cs.primary,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius)),
+          clipBehavior: Clip.antiAlias,
+          child: MsgInkWell(
+            onTap: widget.onPressed,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                  minWidth: 56, minHeight: 56, maxWidth: width - 2 * MsgSpace.screenMargin),
+              child: AnimatedBuilder(
+                animation: Listenable.merge([_width, _label]),
+                builder: (context, _) {
+                  final k = _width.value < 0 ? 0.0 : _width.value;
+                  final c = k.clamp(0.0, 1.0);
+                  // Folded, 17 each side centres the 22 glyph in 56.
+                  return Padding(
+                    padding: EdgeInsets.only(left: 17 + c, right: 17 + 5 * c),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(widget.icon, size: 22, color: cs.onPrimary),
+                        Flexible(
+                          child: ClipRect(
+                            child: Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              widthFactor: k,
+                              heightFactor: 1,
+                              child: Opacity(
+                                opacity: _label.value,
+                                child: Padding(
+                                  padding: const EdgeInsets.only(left: 10),
+                                  child: Text(
+                                    widget.label,
+                                    maxLines: 1,
+                                    softWrap: false,
+                                    overflow: TextOverflow.fade,
+                                    style: theme.textTheme.titleMedium!
+                                        .copyWith(color: cs.onPrimary, fontWeight: FontWeight.w600),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
     return SizedBox(
-      width: MediaQuery.sizeOf(context).width,
+      width: width,
       child: Stack(
-        alignment: Alignment.bottomCenter,
         clipBehavior: Clip.none,
         children: [
-          // The nav bar's scrim: content fades out under the button. It
-          // hides and shows with the button.
+          // The list fades out under the button (110 from the screen's edge).
           Positioned(
             left: 0,
             right: 0,
             bottom: -bottom,
-            height: bottom + 56 + 32,
+            height: MsgExtendedFab.clearance,
             child: IgnorePointer(
-              child: ValueListenableBuilder<bool>(
-                valueListenable: msgFabVisible,
-                builder: (context, visible, child) => AnimatedOpacity(
-                  opacity: visible ? 1 : 0,
-                  duration: MsgMotion.fxDefault,
-                  child: child,
-                ),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        cs.surface.withValues(alpha: 0),
-                        cs.surface.withValues(alpha: 0.92),
-                        cs.surface,
-                      ],
-                      stops: const [0.0, 0.55, 1.0],
-                    ),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    stops: const [0, 0.8],
+                    colors: [cs.surface.withValues(alpha: 0), cs.surface],
                   ),
                 ),
               ),
             ),
           ),
-          ValueListenableBuilder<bool>(
-            valueListenable: msgFabVisible,
-            builder: (context, visible, child) => TweenAnimationBuilder<double>(
-              tween: Tween(end: visible || level == MotionLevel.off ? 0.0 : 88.0),
-              duration: level == MotionLevel.off ? Duration.zero : slide.settle,
-              curve: slide,
-              builder: (context, dy, child) =>
-                  Transform.translate(offset: Offset(0, dy), child: child),
-              child: AnimatedOpacity(
-                opacity: visible ? 1 : 0,
-                duration: MsgMotion.fxFast,
-                child: IgnorePointer(ignoring: !visible, child: child),
-              ),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (widget.secondaryIcon != null) ...[
-                  Tooltip(
-                    message: widget.secondaryLabel ?? '',
-                    triggerMode: TooltipTriggerMode.longPress,
-                    child: Semantics(
-                      button: true,
-                      label: widget.secondaryLabel,
-                      onTap: widget.onSecondary,
-                      excludeSemantics: true,
-                      child: Pressable(
-                        kind: PressKind.fab,
-                        restRadius: 28,
-                        builder: (context, radius, _) => Material(
-                          color: cs.secondaryContainer,
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(radius)),
-                          clipBehavior: Clip.antiAlias,
-                          child: MsgInkWell(
-                            onTap: widget.onSecondary,
-                            child: SizedBox(
-                              width: 56,
-                              height: 56,
-                              child: Icon(widget.secondaryIcon,
-                                  size: 24, color: cs.onSecondaryContainer),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                ],
-                Pressable(
-              kind: PressKind.fab,
-              restRadius: 28,
-              builder: (context, radius, _) => Material(
-                color: cs.primaryContainer,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(radius)),
-                clipBehavior: Clip.antiAlias,
-                child: MsgInkWell(
-                  onTap: widget.onPressed,
-                  child: Container(
-                    height: 56,
-                    padding: const EdgeInsets.only(left: 20, right: 24),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(widget.icon, size: 24, color: cs.onPrimaryContainer),
-                        const SizedBox(width: 10),
-                        Text(
-                          widget.label,
-                          style: theme.textTheme.labelLarge!.copyWith(
-                            color: cs.onPrimaryContainer,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-              ],
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: MsgSpace.screenMargin),
+            child: Align(
+              alignment: switch (widget.position) {
+                MsgFabPosition.left => Alignment.centerLeft,
+                MsgFabPosition.center => Alignment.center,
+                MsgFabPosition.right => Alignment.centerRight,
+              },
+              heightFactor: 1,
+              child: button,
             ),
           ),
         ],
@@ -225,18 +235,18 @@ class _MsgExtendedFabState extends State<MsgExtendedFab> {
   }
 }
 
-/// Bottom centre, at the main nav bar's bottom offset.
+/// The system inset, but never less than 22.
+double _fabBottom(double inset) => inset > 22 ? inset : 22.0;
+
+/// The location for [MsgExtendedFab].
 const FloatingActionButtonLocation msgFabLocation = _MsgFabLocation();
 
 class _MsgFabLocation extends FloatingActionButtonLocation {
   const _MsgFabLocation();
 
   @override
-  Offset getOffset(ScaffoldPrelayoutGeometry g) {
-    final inset = g.minViewPadding.bottom;
-    final bottom = inset > 22 ? inset : 22.0;
-    final x = (g.scaffoldSize.width - g.floatingActionButtonSize.width) / 2;
-    final y = g.contentBottom - g.floatingActionButtonSize.height - bottom;
-    return Offset(x, y);
-  }
+  Offset getOffset(ScaffoldPrelayoutGeometry g) => Offset(
+        (g.scaffoldSize.width - g.floatingActionButtonSize.width) / 2,
+        g.contentBottom - g.floatingActionButtonSize.height - _fabBottom(g.minViewPadding.bottom),
+      );
 }

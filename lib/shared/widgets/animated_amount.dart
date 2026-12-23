@@ -4,7 +4,7 @@ import '../../core/motion/motion_level.dart';
 import '../../core/motion/spring_curve.dart';
 import '../../core/theme/app_theme.dart';
 
-/// A formatted number with rolling digits ("8.4 MB/s", "4 min left").
+/// A formatted number with rolling digits ("−₹2,450", "24 messages").
 ///
 /// - Expressive: each changed digit rolls up (value grew) or down in 300 ms on
 ///   curve.effects, 20 ms apart from right to left; the width eases on

@@ -22,6 +22,50 @@ Widget sheetReflow(BuildContext context, Widget child) {
   );
 }
 
+/// Opens [builder] (normally a [MsgBottomSheet]) from the bottom, on the root
+/// navigator. Every sheet goes through here.
+Future<T?> showMsgSheet<T>(BuildContext context, {required WidgetBuilder builder}) {
+  final nav = Navigator.of(context, rootNavigator: true);
+  return nav.push(_SheetRoute<T>(
+    capturedThemes: InheritedTheme.capture(from: context, to: nav.context),
+    barrierLabel: MaterialLocalizations.of(context).scrimLabel,
+    modalBarrierColor: Theme.of(context).bottomSheetTheme.modalBarrierColor,
+    isScrollControlled: true,
+    useSafeArea: true,
+    sheetAnimationStyle: msgSheetStyle(context),
+    // The sheet slides as one layer.
+    builder: (c) => RepaintBoundary(child: Builder(builder: builder)),
+  ));
+}
+
+/// Starts its slide once the sheet's first frame is built. Flutter starts the
+/// clock on push, so a heavy first frame ate the fastest part of the slide and
+/// the sheet popped (Part N17; from Mull `app_bottom_sheet.dart`).
+class _SheetRoute<T> extends ModalBottomSheetRoute<T> {
+  _SheetRoute({
+    required super.builder,
+    required super.isScrollControlled,
+    super.useSafeArea,
+    super.capturedThemes,
+    super.barrierLabel,
+    super.modalBarrierColor,
+    super.sheetAnimationStyle,
+  });
+
+  @override
+  TickerFuture didPush() {
+    final future = super.didPush();
+    if (controller case final AnimationController c when c.isAnimating) {
+      c.stop();
+      WidgetsBinding.instance.endOfFrame.then((_) {
+        // Popped or moved meanwhile: leave it.
+        if (isActive && !c.isAnimating && c.value == 0 && c.status == AnimationStatus.forward) c.forward();
+      });
+    }
+    return future;
+  }
+}
+
 /// The shell for every bottom sheet (components/bottom-sheets.md, board 2f).
 ///
 /// surfaceContainerLow, top radius 28, a 32x4 handle in a 24 band; header
@@ -206,7 +250,7 @@ class _MsgBottomSheetState extends State<MsgBottomSheet> {
               builder: (context, scrolled, _) => Divider(
                 height: 1,
                 thickness: 1,
-                color: scrolled ? cs.outlineVariant : Colors.transparent,
+                color: cs.outlineVariant.withValues(alpha: scrolled ? 1 : 0),
               ),
             ),
             if (widget.pinned != null)

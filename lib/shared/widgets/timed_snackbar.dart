@@ -1,22 +1,16 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/motion/motion.dart';
 import '../../core/theme/app_theme.dart';
-import 'msg_shape_loader.dart';
 
-// ---------------------------------------------------------------------------
-// OverlayEntry-based snackbar.
-//
-// Using an OverlayEntry (instead of a Flushbar Route) means the snackbar
-// never sits on any Navigator's stack, so the Android back button doesn't
-// dismiss it. It stays put until the timer expires or the user taps close.
-// ---------------------------------------------------------------------------
+// Snackbars appear at the top, with a time line and Undo (HANDOFF 7.7, board
+// DeliveryUndo). An OverlayEntry, not a route, so the back button never
+// dismisses one.
 
-// The engine keeps a removed file a second longer (`DownloadEngine.undoMs`), so Undo always works.
+// Whatever Undo takes back must be kept for longer than this.
 const Duration _kSnackDuration = Duration(seconds: 7);
 // Upper bound on an exit (the real ones are 140 ms or less).
 const Duration _kAnimDuration = Duration(milliseconds: 220);
@@ -25,12 +19,7 @@ OverlayEntry? _currentEntry;
 _MsgSnackBarController? _currentController;
 Timer? _currentTimer;
 
-// The background-tasks progress snackbar (one at a time). While a normal
-// snackbar is showing it is parked, and it comes back when that one leaves.
-_ProgressSnack? _progress;
-bool _progressShowing = false;
-
-void _dismissCurrent({bool restoreProgress = true, bool replacing = false}) {
+void _dismissCurrent({bool replacing = false}) {
   _currentTimer?.cancel();
   _currentTimer = null;
 
@@ -38,8 +27,6 @@ void _dismissCurrent({bool restoreProgress = true, bool replacing = false}) {
   final entry = _currentEntry;
   _currentController = null;
   _currentEntry = null;
-  final wasProgress = _progressShowing;
-  _progressShowing = false;
 
   if (controller != null && entry != null) {
     // Bounded: with the app in the background no frames run, so the slide
@@ -49,173 +36,49 @@ void _dismissCurrent({bool restoreProgress = true, bool replacing = false}) {
         .timeout(_kAnimDuration * 2, onTimeout: () {})
         .then((_) {
       if (entry.mounted) entry.remove();
-      if (restoreProgress && !wasProgress) _restoreProgress();
     });
   } else {
     entry?.remove();
-    if (restoreProgress && !wasProgress) _restoreProgress();
   }
 }
 
-void _restoreProgress() {
-  final p = _progress;
-  if (p == null || _currentEntry != null) return;
-  // The app was rebuilt meanwhile (restore, clear data): its overlay is gone.
-  if (!p.overlay.mounted) {
-    _progress = null;
-    return;
-  }
-  _insert(
-    p.overlay,
-    (controller) => _MsgSnackBarWidget(
-      controller: controller,
-      message: '',
-      isError: false,
-      progress: p.state,
-      onRequestClose: () {
-        // Only reachable once swiping is allowed (backup, after 5 s).
-        final cb = p.onSwiped;
-        _progress = null;
-        _dismissCurrent(restoreProgress: false);
-        cb?.call();
-      },
-    ),
-    progress: true,
-  );
-}
-
-void _insert(
-  OverlayState overlay,
-  Widget Function(_MsgSnackBarController) build, {
-  Duration? timer,
-  bool progress = false,
-}) {
-  final controller = _MsgSnackBarController();
-  final entry = OverlayEntry(builder: (_) => build(controller));
-  _currentController = controller;
-  _currentEntry = entry;
-  _progressShowing = progress;
-  overlay.insert(entry);
-  if (timer != null) _currentTimer = Timer(timer, _dismissCurrent);
-}
-
-/// State of the progress snackbar: text, an optional second line, and
-/// whether a swipe may dismiss it.
-@immutable
-class SnackProgressState {
-  final String message;
-  final String? detail;
-  final bool dismissible;
-
-  /// 0 to 1 when the share done is known (the ring fills), else spinning.
-  final double? value;
-  const SnackProgressState(
-    this.message, {
-    this.detail,
-    this.dismissible = false,
-    this.value,
-  });
-}
-
-class _ProgressSnack {
-  final OverlayState overlay;
-  final ValueNotifier<SnackProgressState> state;
-  final VoidCallback? onSwiped;
-  _ProgressSnack(this.overlay, this.state, this.onSwiped);
-}
-
-/// The progress state of the standard snackbar, used for the background task
-/// queue: a circular indicator instead of the timer bar, no timer, no swipe
-/// until [SnackProgressState.dismissible]. One at a time; a user snackbar
-/// shown meanwhile takes over and this one comes back after it.
-class MsgProgressSnackBar {
-  static bool get isActive => _progress != null;
-
-  static void show(
-    OverlayState overlay,
-    SnackProgressState state, {
-    VoidCallback? onSwiped,
-  }) {
-    if (_progress != null) {
-      update(state);
-      return;
-    }
-    _progress = _ProgressSnack(overlay, ValueNotifier(state), onSwiped);
-    if (_currentEntry == null) _restoreProgress();
-  }
-
-  static void update(SnackProgressState state) =>
-      _progress?.state.value = state;
-
-  /// Turns the progress snackbar into the normal one (check, timer bar,
-  /// swipe), or removes it when [message] is null.
-  static void finish(
-    BuildContext context,
-    String? message, {
-    bool isError = false,
-    String? actionLabel,
-    VoidCallback? onAction,
-  }) {
-    final p = _progress;
-    _progress = null;
-    if (_progressShowing) _dismissCurrent(restoreProgress: false);
-    if (message == null || message.isEmpty) return;
-    if (p == null && !context.mounted) return;
-    showMsgSnackBar(
-      context,
-      message,
-      isError: isError,
-      actionLabel: actionLabel,
-      onAction: onAction,
-      overlay: p?.overlay,
-    );
-  }
-
-  static void hide() {
-    _progress = null;
-    if (_progressShowing) _dismissCurrent(restoreProgress: false);
-  }
-}
-
+/// Shows [message] at the top, replacing any snackbar already there. Give
+/// [actionLabel] 'Undo' with [onAction] to take something back.
 void showMsgSnackBar(
   BuildContext context,
   String message, {
   bool isError = false,
   String? actionLabel,
   VoidCallback? onAction,
-  String? secondaryActionLabel,
-  VoidCallback? onSecondaryAction,
   Duration? duration,
   OverlayState? overlay,
 }) {
-  // Clear any currently showing snackbar first (a progress snackbar is
-  // parked and comes back when this one leaves).
-  _dismissCurrent(restoreProgress: false, replacing: true);
+  _dismissCurrent(replacing: true);
 
   // Callers that only hold a root-navigator context (e.g. a global service)
   // can pass [overlay] directly, because `Overlay.of` cannot resolve an
-  // overlay from the Navigator's own context — the overlay is its descendant,
-  // not its ancestor.
+  // overlay from the Navigator's own context.
   final resolvedOverlay = overlay ??
       (context is StatefulElement && context.state is NavigatorState
           ? (context.state as NavigatorState).overlay
           : null) ??
       Overlay.of(context, rootOverlay: true);
-  _insert(
-    resolvedOverlay,
-    (controller) => _MsgSnackBarWidget(
+  final controller = _MsgSnackBarController();
+  final entry = OverlayEntry(
+    builder: (_) => _MsgSnackBarWidget(
       controller: controller,
       message: message,
       isError: isError,
       actionLabel: actionLabel,
       onAction: onAction,
-      secondaryActionLabel: secondaryActionLabel,
-      onSecondaryAction: onSecondaryAction,
       onRequestClose: _dismissCurrent,
-      duration: duration,
+      duration: duration ?? _kSnackDuration,
     ),
-    timer: duration ?? _kSnackDuration,
   );
+  _currentController = controller;
+  _currentEntry = entry;
+  resolvedOverlay.insert(entry);
+  _currentTimer = Timer(duration ?? _kSnackDuration, _dismissCurrent);
 }
 
 // ---------------------------------------------------------------------------
@@ -244,25 +107,17 @@ class _MsgSnackBarWidget extends StatefulWidget {
   final bool isError;
   final String? actionLabel;
   final VoidCallback? onAction;
-  final String? secondaryActionLabel;
-  final VoidCallback? onSecondaryAction;
   final VoidCallback onRequestClose;
-  final Duration? duration;
-
-  /// Non-null: the progress state (see [MsgProgressSnackBar]).
-  final ValueListenable<SnackProgressState>? progress;
+  final Duration duration;
 
   const _MsgSnackBarWidget({
-    this.progress,
     required this.controller,
     required this.message,
     required this.isError,
     required this.onRequestClose,
+    required this.duration,
     this.actionLabel,
     this.onAction,
-    this.secondaryActionLabel,
-    this.onSecondaryAction,
-    this.duration,
   });
 
   @override
@@ -294,12 +149,9 @@ class _MsgSnackBarWidgetState extends State<_MsgSnackBarWidget>
   @override
   void initState() {
     super.initState();
-    _progressCtrl = AnimationController(
-      vsync: this,
-      duration: widget.duration ?? _kSnackDuration,
-    );
+    _progressCtrl = AnimationController(vsync: this, duration: widget.duration);
     widget.controller._attach(this);
-    if (widget.progress == null) _progressCtrl.forward();
+    _progressCtrl.forward();
   }
 
   @override
@@ -320,9 +172,6 @@ class _MsgSnackBarWidgetState extends State<_MsgSnackBarWidget>
       _pos.springTo(1, MsgMotion.spatial(_level, MsgMotion.springDefault));
     }
   }
-
-  bool get _locked =>
-      widget.progress != null && !widget.progress!.value.dismissible;
 
   /// Leaves: up + fade over snackExit (140 ms); a swipe leaves the way it
   /// was thrown; a message being replaced only fades (the new one fades in).
@@ -373,10 +222,10 @@ class _MsgSnackBarWidgetState extends State<_MsgSnackBarWidget>
   }
 
   void _onDragStart(DragStartDetails _) {
-    if (_locked) return;
     // Pause the auto-dismiss timer once a drag begins — without this the
     // snackbar can disappear mid-swipe and leave a janky frame.
     _progressCtrl.stop();
+    _currentTimer?.cancel();
     _dx.stop();
     _dy.stop();
   }
@@ -388,7 +237,6 @@ class _MsgSnackBarWidgetState extends State<_MsgSnackBarWidget>
   }
 
   void _onDragUpdate(DragUpdateDetails details) {
-    if (_locked) return;
     // Horizontal moves freely; vertical only upward (dy <= 0) since the
     // snackbar lives at the top of the screen.
     _dx.value += details.delta.dx;
@@ -399,7 +247,6 @@ class _MsgSnackBarWidgetState extends State<_MsgSnackBarWidget>
   }
 
   void _onDragEnd(DragEndDetails details) {
-    if (_locked) return;
     final v = details.velocity.pixelsPerSecond;
     if (_share() >= _kSwipeShare ||
         v.dx.abs() >= _kSwipeVelocityThreshold ||
@@ -420,25 +267,21 @@ class _MsgSnackBarWidgetState extends State<_MsgSnackBarWidget>
       _dx.springTo(0, spring);
       _dy.springTo(0, spring);
     }
-    if (widget.progress == null) _progressCtrl.forward();
+    _progressCtrl.forward();
+    // The dismiss timer ran on while the finger was down.
+    _currentTimer?.cancel();
+    _currentTimer = Timer(widget.duration * (1 - _progressCtrl.value), widget.onRequestClose);
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    // Follows the app theme (round 3): success sits on surfaceContainerHigh
-    // with a primary accent, error on errorContainer. A 1dp outlineVariant
-    // edge lifts it off the page (no shadows).
-    final bg = widget.isError ? cs.errorContainer : cs.surfaceContainerHigh;
-    final fg = widget.isError ? cs.onErrorContainer : cs.onSurface;
-    final accent = widget.isError ? cs.error : cs.primary;
+    final cs = Theme.of(context).colorScheme;
     final topPadding = MediaQuery.of(context).padding.top;
 
     return Positioned(
-      top: topPadding + 8,
-      left: 20,
-      right: 20,
+      top: topPadding + MsgSpace.sm,
+      left: MsgSpace.md,
+      right: MsgSpace.md,
       child: AnimatedBuilder(
         animation: Listenable.merge([_pos, _fade, _dx, _dy]),
         builder: (context, child) {
@@ -467,190 +310,78 @@ class _MsgSnackBarWidgetState extends State<_MsgSnackBarWidget>
           onVerticalDragStart: _onDragStart,
           onVerticalDragUpdate: _onDragUpdate,
           onVerticalDragEnd: _onDragEnd,
-          child: widget.progress == null
-              ? _body(context, widget.message, null, bg, fg, accent)
-              : ValueListenableBuilder<SnackProgressState>(
-                  valueListenable: widget.progress!,
-                  builder: (context, p, _) =>
-                      _body(context, p.message, p, bg, fg, accent),
-                ),
+          child: _body(context, cs),
         ),
       ),
     );
   }
 
-  Widget _body(
-    BuildContext context,
-    String message,
-    SnackProgressState? p,
-    Color bg,
-    Color fg,
-    Color accent,
-  ) {
+  Widget _body(BuildContext context, ColorScheme cs) {
     final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    return Material(
-      color: bg,
-      shape: RoundedRectangleBorder(
+    final bg = widget.isError ? cs.errorContainer : cs.inverseSurface;
+    final fg = widget.isError ? cs.onErrorContainer : cs.onInverseSurface;
+    final accent = widget.isError ? cs.onErrorContainer : cs.inversePrimary;
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      child: Material(
+        color: bg,
         borderRadius: MsgShape.largeR,
-        side: BorderSide(color: cs.outlineVariant),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 56),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
-              child: Row(
-                children: [
-                  if (p != null)
-                    SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: p.value == null
-                          ? MsgShapeLoader(size: 20, color: accent)
-                          : CircularProgressIndicator(
-                              value: p.value,
-                              strokeWidth: 2.5,
-                              color: accent,
-                              backgroundColor: fg.withValues(alpha: 0.16),
-                            ),
-                    )
-                  else
-                    Icon(
-                      widget.isError
-                          ? Icons.error_rounded
-                          : Icons.check_circle_rounded,
-                      color: accent,
-                      size: 20,
-                    ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            message,
-                            style: theme.textTheme.bodyMedium!.copyWith(
-                              color: fg,
-                            ),
-                          ),
-                          if (p?.detail != null)
-                            Text(
-                              p!.detail!,
-                              style: theme.textTheme.bodySmall!.copyWith(
-                                color: cs.onSurfaceVariant,
-                              ),
-                            ),
-                        ],
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 52),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 2, 4, 2),
+                child: Row(
+                  children: [
+                    if (widget.isError) ...[
+                      Icon(Icons.error_outline_rounded, color: accent, size: 20),
+                      const SizedBox(width: MsgSpace.md),
+                    ],
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Text(
+                          widget.message,
+                          style: theme.textTheme.bodyMedium!.copyWith(color: fg),
+                        ),
                       ),
                     ),
-                  ),
-                  if (widget.secondaryActionLabel != null)
-                    TextButton(
-                      onPressed: () => _handleAction(widget.onSecondaryAction),
-                      style: TextButton.styleFrom(
-                        foregroundColor: fg.withValues(alpha: 0.8),
-                        minimumSize: const Size(48, 40),
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                    if (widget.actionLabel != null)
+                      TextButton(
+                        onPressed: () => _handleAction(widget.onAction),
+                        style: TextButton.styleFrom(
+                          foregroundColor: accent,
+                          minimumSize: const Size(48, 48),
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                        ),
+                        child: Text(widget.actionLabel!),
                       ),
-                      child: Text(widget.secondaryActionLabel!),
+                    IconButton(
+                      icon: const Icon(Icons.close_rounded, size: 20),
+                      tooltip: 'Close',
+                      color: fg,
+                      onPressed: widget.onRequestClose,
                     ),
-                  if (widget.actionLabel != null)
-                    TextButton(
-                      onPressed: () => _handleAction(widget.onAction),
-                      style: TextButton.styleFrom(
-                        foregroundColor: accent,
-                        minimumSize: const Size(48, 40),
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                      ),
-                      child: Text(widget.actionLabel!),
-                    ),
-                  if (p == null || p.dismissible)
-                    SizedBox(
-                      width: 48,
-                      height: 48,
-                      child: IconButton(
-                        icon: const Icon(Icons.close_rounded, size: 20),
-                        color: fg,
-                        onPressed: widget.onRequestClose,
-                      ),
-                    )
-                  else
-                    const SizedBox(width: 12),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
-          if (p == null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-              child: AnimatedBuilder(
-                animation: _progressCtrl,
-                builder: (context, _) {
-                  return SizedBox(
-                    height: 4,
-                    width: double.infinity,
-                    child: CustomPaint(
-                      painter: _TimerPainter(
-                        value: 1.0 - _progressCtrl.value,
-                        indicator: accent,
-                        track: fg.withValues(alpha: 0.16),
-                      ),
-                    ),
-                  );
-                },
+            // The time left, draining to the left.
+            AnimatedBuilder(
+              animation: _progressCtrl,
+              builder: (context, _) => FractionallySizedBox(
+                widthFactor: (1 - _progressCtrl.value).clamp(0.0, 1.0),
+                child: ColoredBox(color: accent, child: const SizedBox(height: 3, width: double.infinity)),
               ),
             ),
-        ],
+          ],
+        ),
       ),
     );
   }
-}
-
-/// The snackbar timer: flat 4dp indicator and track with a 4dp gap and round
-/// ends (M3 2024 linear, without the stop dot).
-class _TimerPainter extends CustomPainter {
-  final double value;
-  final Color indicator;
-  final Color track;
-
-  _TimerPainter({
-    required this.value,
-    required this.indicator,
-    required this.track,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final h = size.height;
-    final r = Radius.circular(h / 2);
-    final v = value.clamp(0.0, 1.0);
-    final indW = v * size.width - (v < 1 ? 2 : 0);
-    if (indW > 0) {
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(Rect.fromLTWH(0, 0, indW, h), r),
-        Paint()..color = indicator,
-      );
-    }
-    final trackX = indW > 0 ? indW + 4 : 0.0;
-    if (trackX < size.width) {
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(trackX, 0, size.width - trackX, h),
-          r,
-        ),
-        Paint()..color = track,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_TimerPainter o) =>
-      o.value != value || o.indicator != indicator || o.track != track;
 }

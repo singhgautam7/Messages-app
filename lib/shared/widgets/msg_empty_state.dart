@@ -60,16 +60,16 @@ class MsgEmptyState extends StatelessWidget {
               tile: true,
               scale: expressive,
               child: Container(
-              width: 72,
-              height: 72,
+              width: 88,
+              height: 88,
               decoration: BoxDecoration(
-                color: cs.secondaryContainer,
-                shape: BoxShape.circle,
+                color: cs.surfaceContainer,
+                borderRadius: BorderRadius.circular(28),
               ),
               child: Icon(
                 icon,
-                color: cs.onSecondaryContainer,
-                size: 32,
+                color: cs.primary,
+                size: 36,
               ),
             )),
             const SizedBox(height: MsgSpace.md),
@@ -82,7 +82,8 @@ class MsgEmptyState extends StatelessWidget {
             Text(
               title,
               style: localeFont(
-                fontSize: 16,
+                fontSize: 18,
+                height: 24 / 18,
                 fontWeight: FontWeight.w600,
                 color: cs.onSurface,
               ),

@@ -10,11 +10,11 @@ enum MsgProgressState { normal, warning, error }
 
 (Color, Color) _stateColors(BuildContext context, MsgProgressState s) {
   final cs = Theme.of(context).colorScheme;
-  final w = context.msgWarning;
+  final t = context.msg;
   return switch (s) {
     MsgProgressState.normal => (cs.primary, cs.secondaryContainer),
-    MsgProgressState.warning => (w.color, w.container),
-    MsgProgressState.error => (cs.error, Colors.transparent),
+    MsgProgressState.warning => (t.problem, t.problemContainer),
+    MsgProgressState.error => (cs.error, cs.error.withValues(alpha: 0)),
   };
 }
 

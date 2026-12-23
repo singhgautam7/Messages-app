@@ -8,7 +8,7 @@ import 'msg_tokens.dart';
 
 export 'msg_tokens.dart';
 export 'theme_families.dart' show ThemeVariant;
-export 'theme_families.dart' show themeFamilyName, themeFamilyBlurb;
+export 'theme_families.dart' show kSelectableVariants, themeFamilyName, themeFamilyBlurb;
 
 /// Msg M3 spacing (specs/design/msg-m3-round-1-design-system tokens.md §1).
 /// 4/8 scale plus the layout metrics that are defined once.
@@ -114,8 +114,6 @@ abstract final class MsgMotion {
   // ---- Effects (opacity, colour: never springs). v7.0.0 motion.md. ----
   static const Duration instant = Duration(milliseconds: 90);
   static const Duration fast = Duration(milliseconds: 150);
-  static const Duration navIndicator = Duration(milliseconds: 220);
-  static const Duration navHide = Duration(milliseconds: 160);
 
   /// A tab tap slides the whole page over (ease in and out).
   static const Duration tabSlide = Duration(milliseconds: 300);
@@ -275,7 +273,6 @@ class MsgChartTheme extends ThemeExtension<MsgChartTheme> {
 
 extension MsgThemeX on BuildContext {
   MsgTokens get msg => Theme.of(this).extension<MsgTokens>()!;
-  MsgWarning get msgWarning => Theme.of(this).extension<MsgWarning>()!;
   MsgChartTheme get msgChart => Theme.of(this).extension<MsgChartTheme>()!;
 }
 
@@ -284,27 +281,25 @@ class AppTheme {
   /// colour ("From your wallpaper"); [expressive] = tinted backgrounds (off:
   /// neutral greys). One surface rule for every family.
   static ThemeData dark([
-    ThemeVariant variant = ThemeVariant.buoy,
+    ThemeVariant variant = ThemeVariant.airmail,
     bool pureBlack = false,
     Color? seed,
     bool expressive = true,
   ]) =>
-      _build(msgPalette(variant, Brightness.dark,
-          expressive: expressive, pureBlack: pureBlack, seed: seed));
+      _build(
+          msgPalette(variant, Brightness.dark,
+              expressive: expressive, pureBlack: pureBlack, seed: seed),
+          pureBlack ? MsgTokens.black : MsgTokens.dark);
 
   static ThemeData light([
-    ThemeVariant variant = ThemeVariant.buoy,
+    ThemeVariant variant = ThemeVariant.airmail,
     Color? seed,
     bool expressive = true,
   ]) =>
-      _build(msgPalette(variant, Brightness.light,
-          expressive: expressive, seed: seed));
-
-  /// Incognito tabs: the dark theme with cool neutrals, in light and dark alike.
-  static ThemeData incognito([ThemeVariant variant = ThemeVariant.buoy]) {
-    final p = msgPalette(variant, Brightness.dark);
-    return _build(MsgPalette(MsgIncognito.scheme(p.scheme), p.warning, p.ramp));
-  }
+      _build(
+          msgPalette(variant, Brightness.light,
+              expressive: expressive, seed: seed),
+          MsgTokens.light);
 
   /// A family's scheme without building a ThemeData (theme previews).
   static ColorScheme schemeOf(ThemeVariant variant, Brightness b,
@@ -318,9 +313,8 @@ class AppTheme {
     );
   }
 
-  static ThemeData _build(MsgPalette p) {
+  static ThemeData _build(MsgPalette p, MsgTokens tokens) {
     final cs = p.scheme;
-    final dark = cs.brightness == Brightness.dark;
     final text = buildMsgTextTheme(cs);
     const stadium = StadiumBorder();
     final labelLarge = text.labelLarge!;
@@ -330,8 +324,7 @@ class AppTheme {
       brightness: cs.brightness,
       colorScheme: cs,
       extensions: [
-        dark ? MsgTokens.dark : MsgTokens.light,
-        MsgWarning(p.warning[0], p.warning[1], p.warning[2]),
+        tokens,
         _chart(p),
       ],
       textTheme: text,
@@ -399,9 +392,10 @@ class AppTheme {
           borderRadius: MsgShape.largeR,
           borderSide: BorderSide.none,
         ),
-        focusedBorder: OutlineInputBorder(
+        // HANDOFF 2.15: the filled box and the caret mark focus, no outline.
+        focusedBorder: const OutlineInputBorder(
           borderRadius: MsgShape.largeR,
-          borderSide: BorderSide(color: cs.primary, width: 2),
+          borderSide: BorderSide.none,
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: MsgShape.largeR,

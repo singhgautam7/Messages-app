@@ -60,9 +60,12 @@ Widget themed(
   );
 }
 
-void _useBoardSurface(WidgetTester t, {double height = 900}) {
+/// A 360 dp phone with a 32 dp status bar and a 24 dp gesture bar.
+void usePhone(WidgetTester t, {double height = 780}) {
   t.view.physicalSize = Size(kBoardWidth * 2, height * 2);
   t.view.devicePixelRatio = 2;
+  t.view.padding = const FakeViewPadding(top: 64, bottom: 48);
+  t.view.viewPadding = const FakeViewPadding(top: 64, bottom: 48);
   addTearDown(t.view.reset);
 }
 
@@ -78,7 +81,9 @@ void goldenBoth(
   for (final b in Brightness.values) {
     testWidgets('$name ${b.name}', (t) async {
       await loadGoldenFonts();
-      _useBoardSurface(t, height: height);
+      t.view.physicalSize = Size(kBoardWidth * 2, height * 2);
+      t.view.devicePixelRatio = 2;
+      addTearDown(t.view.reset);
       await t.pumpWidget(themed(build(), brightness: b, level: level));
       await t.pump(const Duration(milliseconds: 50));
       await before?.call(t);
@@ -100,7 +105,7 @@ void goldenScreenBoth(
   for (final b in Brightness.values) {
     testWidgets('$name ${b.name}', (t) async {
       await loadGoldenFonts();
-      _useBoardSurface(t, height: height);
+      usePhone(t, height: height);
       await t.pumpWidget(themed(build(), brightness: b, level: level, boundary: false));
       await open(t);
       await expectLater(find.byType(MaterialApp),

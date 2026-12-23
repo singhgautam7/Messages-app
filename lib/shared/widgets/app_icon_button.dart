@@ -96,7 +96,7 @@ class AppIconButton extends StatelessWidget {
       AppIconButtonKind.standard => (onTint ? cs.surfaceContainerHighest : cs.surfaceContainerHigh, cs.onSurface),
       AppIconButtonKind.tonal => (cs.secondaryContainer, cs.onSecondaryContainer),
       AppIconButtonKind.filled => (cs.primary, cs.onPrimary),
-      AppIconButtonKind.plain => (Colors.transparent, cs.onSurfaceVariant),
+      AppIconButtonKind.plain => (cs.surfaceContainerHigh.withValues(alpha: 0), cs.onSurfaceVariant),
       AppIconButtonKind.danger => (cs.errorContainer, cs.onErrorContainer),
     };
     final target =

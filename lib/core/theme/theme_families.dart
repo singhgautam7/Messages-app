@@ -4,11 +4,12 @@ import 'package:flutter/material.dart';
 
 import 'oklch.dart';
 
-/// Msg's theme families: Buoy (the default) plus Mull's OKLCh families.
-/// Order is the display order on the Theme screen and the persisted index,
-/// so append only.
+/// The theme families: Airmail (Messages' own, the default), then all of
+/// Kuber's in Kuber's order (decision D21). The order is the order on the
+/// Theme screen; the setting stores [MsgFamily.id].
 enum ThemeVariant {
-  buoy,
+  airmail,
+  signature,
   mull,
   vellum,
   foxglove,
@@ -30,38 +31,17 @@ enum ThemeVariant {
   ruby,
 }
 
-/// Dropped from the picker, with where a saved choice goes. Enum values stay
-/// because the index is persisted. Azure: too close to Perch (review round 3).
-/// Meadow and Coral: measured duplicates of Neon and Ember (nov-release D15).
-const Map<ThemeVariant, ThemeVariant> kRetiredVariantMap = {
-  ThemeVariant.azure: ThemeVariant.perch,
-  ThemeVariant.meadow: ThemeVariant.neon,
-  ThemeVariant.coral: ThemeVariant.ember,
-};
-
-Set<ThemeVariant> get kRetiredVariants => kRetiredVariantMap.keys.toSet();
-
 /// The families offered on the Theme screen, in display order.
-List<ThemeVariant> get kSelectableVariants => [
-      for (final v in ThemeVariant.values)
-        if (!kRetiredVariants.contains(v)) v,
-    ];
+const List<ThemeVariant> kSelectableVariants = ThemeVariant.values;
 
-/// Maps a stored variant to one that is still offered.
-ThemeVariant resolveVariant(ThemeVariant v) =>
-    kRetiredVariantMap[v] ?? v;
-
-/// One family x brightness: the M3 scheme, the warning colours and the viz
-/// ramp.
+/// One family x brightness: the M3 scheme and the viz ramp. Content colours
+/// do not follow the family: they are [MsgTokens].
 class MsgPalette {
   final ColorScheme scheme;
 
-  /// warning, warning container, on warning container.
-  final List<Color> warning;
-
   /// 5 tonal steps of the accent, weakest to strongest on this surface.
   final List<Color> ramp;
-  const MsgPalette(this.scheme, this.warning, this.ramp);
+  const MsgPalette(this.scheme, this.ramp);
 }
 
 /// Theme settings that shape the surfaces (theme-surfaces-v1). Both are
@@ -79,28 +59,38 @@ MsgPalette msgPalette(
   Color? seed,
 }) {
   final dark = brightness == Brightness.dark;
-  final fam = seed != null
+  final MsgPalette base;
+  if (seed != null) {
+    base = MsgFamily.fromSeed(seed).palette(dark: dark);
+  } else {
+    base = variant == ThemeVariant.signature
+        ? _signature(dark)
+        : MsgFamily.of(variant).palette(dark: dark);
+  }
+  final MsgFamily? fam = seed != null
       ? MsgFamily.fromSeed(seed)
-      : MsgFamily.of(resolveVariant(variant));
-  return applySurfaceRule(fam.palette(dark: dark),
+      : (variant == ThemeVariant.signature ? null : MsgFamily.of(variant));
+  return applySurfaceRule(base,
       dark: dark,
       expressive: expressive,
       pureBlack: pureBlack,
-      neutralHue: fam.neutralHue,
-      primaryHue: fam.primaryHue);
+      neutralHue: fam?.neutralHue ?? _sigHue,
+      primaryHue: fam?.primaryHue ?? _sigHue,
+      signature: fam == null);
 }
 
 /// The one background rule (theme-surfaces.md §3): build the family scheme,
 /// then replace the surface family with the neutral ramp when not
 /// expressive, then black out the page when dark and pure black. Accent,
-/// money, chart and error roles never change.
+/// chart and error roles never change.
 MsgPalette applySurfaceRule(
   MsgPalette p, {
   required bool dark,
   required bool expressive,
   required bool pureBlack,
-  required double neutralHue,
-  required double primaryHue,
+  double neutralHue = _sigHue,
+  double primaryHue = _sigHue,
+  bool signature = false,
 }) {
   var cs = p.scheme;
   if (!expressive) {
@@ -122,10 +112,9 @@ MsgPalette applySurfaceRule(
       surfaceBright: dark ? n.high : n.surface,
     );
   }
-  var warning = p.warning;
   if (dark && pureBlack) {
     // pure-black.md: ramp at the neutral hue (chroma 0 when not expressive),
-    // containers at the primary hue, money containers at their own hues.
+    // containers at the primary hue.
     Color n(double l, double c) => _q(Oklch(l, expressive ? c : 0, neutralHue));
     Color a(double l, double c, [double? h]) => _q(Oklch(l, c, h ?? primaryHue));
     final black = n(0, 0);
@@ -139,15 +128,15 @@ MsgPalette applySurfaceRule(
       surfaceContainerHighest: n(.25, .012),
       surfaceBright: n(.285, .012),
       outlineVariant: n(.33, .014),
-      secondaryContainer: a(.30, .045),
-      primaryContainer: a(.27, .05),
-      tertiaryContainer: a(.27, .05),
+      secondaryContainer: a(.30, signature ? .07 : .045),
+      primaryContainer: signature ? a(.40, .13) : a(.27, .05),
+      onPrimaryContainer: signature ? const Color(0xFFD8E2FF) : null,
+      tertiaryContainer: signature ? a(.30, .07, 55) : a(.27, .05),
+      onTertiaryContainer: signature ? const Color(0xFFFFDCC5) : null,
       errorContainer: a(.28, .08, 25),
     );
-    warning = [...warning];
-    warning[1] = a(.28, .055, 70);
   }
-  return MsgPalette(cs, warning, p.ramp);
+  return MsgPalette(cs, p.ramp);
 }
 
 /// A neutral grey ramp (Expressive colours off): OKLCh chroma 0, shared by
@@ -192,11 +181,96 @@ double contrastRatio(Color a, Color b) {
   return (math.max(x, y) + 0.05) / (math.min(x, y) + 0.05);
 }
 
+// ── Kuber Signature v2: surfaces from the app icon ────────────────────────────
+//
+// The app icon: background #D8E2FF, strokes #003D88 / #2573E6, dark splash
+// #001A42; OKLCh hue 265 (theme-surfaces.md §3b). Secondary, tertiary and error
+// still come from the M3 fidelity scheme seeded with #3B82F6, and the heat
+// ramp from Kuber's tokens/palettes.json.
+
+const _signatureSeed = Color(0xFF3B82F6);
+const _sigHue = 265.0;
+Color _sq(double l, double c) => _q(Oklch(l, c, _sigHue));
+
+/// palettes.json `heat`, weakest to strongest on each surface.
+const _signatureHeatLight = [
+  Color(0xFFEDF0FF), Color(0xFFC3D4FF), Color(0xFF81AAFF), //
+  Color(0xFF2573E6), Color(0xFF004FAB),
+];
+const _signatureHeatDark = [
+  Color(0xFF002E6A), Color(0xFF004395), Color(0xFF0566D9), //
+  Color(0xFF699CFF), Color(0xFFADC6FF),
+];
+
+MsgPalette _signature(bool dark) {
+  final seeded = ColorScheme.fromSeed(
+    seedColor: _signatureSeed,
+    brightness: dark ? Brightness.dark : Brightness.light,
+    dynamicSchemeVariant: DynamicSchemeVariant.fidelity,
+  );
+  final ColorScheme scheme;
+  if (!dark) {
+    final surface = _sq(.975, .016), container = _sq(.945, .03), high = _sq(.925, .036),
+        border = _sq(.865, .045);
+    scheme = seeded.copyWith(
+      primary: const Color(0xFF0058BE),
+      onPrimary: const Color(0xFFFFFFFF),
+      primaryContainer: const Color(0xFF1F6CDF),
+      onPrimaryContainer: const Color(0xFFFFFFFF),
+      secondaryContainer: _sq(.86, .07),
+      onSecondaryContainer: const Color(0xFF003D88),
+      surface: surface,
+      surfaceDim: high,
+      surfaceBright: surface,
+      surfaceContainerLowest: const Color(0xFFFFFFFF),
+      surfaceContainerLow: _mix(surface, container, .5),
+      surfaceContainer: container,
+      surfaceContainerHigh: high,
+      surfaceContainerHighest: _mix(high, border, .5),
+      outlineVariant: border,
+      outline: _sq(.58, .05),
+      onSurface: _sq(.22, .04),
+      onSurfaceVariant: _sq(.45, .05),
+      inverseSurface: _sq(.25, .04),
+      onInverseSurface: _sq(.96, .012),
+    );
+  } else {
+    final surface = _sq(.19, .042), container = _sq(.245, .048), high = _sq(.29, .05),
+        border = _sq(.37, .05);
+    scheme = seeded.copyWith(
+      primary: const Color(0xFFADC6FF),
+      onPrimary: const Color(0xFF002E6A),
+      primaryContainer: const Color(0xFF4D8EFF),
+      onPrimaryContainer: const Color(0xFF001A42),
+      secondaryContainer: _sq(.36, .08),
+      onSecondaryContainer: const Color(0xFFD8E2FF),
+      surface: surface,
+      surfaceDim: surface,
+      surfaceBright: high,
+      surfaceContainerLowest: _sq(.155, .035),
+      surfaceContainerLow: _mix(surface, container, .5),
+      surfaceContainer: container,
+      surfaceContainerHigh: high,
+      surfaceContainerHighest: _mix(high, border, .5),
+      outlineVariant: border,
+      outline: _sq(.64, .04),
+      onSurface: _sq(.95, .012),
+      onSurfaceVariant: _sq(.80, .03),
+      inverseSurface: _sq(.92, .015),
+      onInverseSurface: _sq(.22, .04),
+    );
+  }
+  return MsgPalette(
+    scheme,
+    dark ? _signatureHeatDark : _signatureHeatLight,
+  );
+}
+
 // ── Mull families ────────────────────────────────────────────────────────────
 
 /// One accent family, from Mull `core/theme/palette.dart` (`ThemeFamily`),
 /// with the theme-surfaces-v1 light ladder. [palette] maps the roles onto
-/// Msg's M3 scheme; the surface rule is applied on top by [msgPalette].
+/// Kuber's M3 scheme; the surface rule is applied on top by [msgPalette].
 @immutable
 class MsgFamily {
   const MsgFamily({
@@ -210,7 +284,6 @@ class MsgFamily {
     required this.primaryChroma,
     required this.primaryContainerChroma,
     double? darkNeutralChroma,
-    this.darkInversePrimary,
   }) : darkNeutralChroma = darkNeutralChroma ?? neutralChroma;
 
   final String id;
@@ -224,11 +297,8 @@ class MsgFamily {
   final double primaryContainerChroma;
   final double darkNeutralChroma;
 
-  /// Hand-set dark inverse primary, where the generated one misses 4.5:1.
-  final Color? darkInversePrimary;
-
-  static const buoy = MsgFamily(id: 'buoy', name: 'Buoy', blurb: 'net float', neutralHue: 55, neutralChroma: 1.3, primaryHue: 50, primaryLightness: 0.56, primaryChroma: 0.15, primaryContainerChroma: 0.05, darkInversePrimary: Color(0xFFAD4A00));
-  static const mull = MsgFamily(id: 'mull', name: 'Mull', blurb: 'sea blue', neutralHue: 215, neutralChroma: 1, primaryHue: 215, primaryLightness: 0.52, primaryChroma: 0.11, primaryContainerChroma: 0.04);
+  static const airmail = MsgFamily(id: 'airmail', name: 'Airmail', blurb: 'letter blue', neutralHue: 260, neutralChroma: 1, primaryHue: 260, primaryLightness: 0.50, primaryChroma: 0.17, primaryContainerChroma: 0.05);
+  static const mull = MsgFamily(id: 'mull', name: 'Mull', blurb: 'default', neutralHue: 215, neutralChroma: 1, primaryHue: 215, primaryLightness: 0.52, primaryChroma: 0.11, primaryContainerChroma: 0.04);
   static const vellum = MsgFamily(id: 'vellum', name: 'Vellum', blurb: 'warm', neutralHue: 80, neutralChroma: 1.3, primaryHue: 70, primaryLightness: 0.58, primaryChroma: 0.10, primaryContainerChroma: 0.04);
   static const foxglove = MsgFamily(id: 'foxglove', name: 'Foxglove', blurb: 'soft', neutralHue: 330, neutralChroma: 1.05, primaryHue: 325, primaryLightness: 0.55, primaryChroma: 0.12, primaryContainerChroma: 0.04);
   static const slate = MsgFamily(id: 'slate', name: 'Slate', blurb: 'mono', neutralHue: 215, neutralChroma: 0.4, primaryHue: 215, primaryLightness: 0.42, primaryChroma: 0.012, primaryContainerChroma: 0.006);
@@ -250,8 +320,8 @@ class MsgFamily {
 
 
   static MsgFamily of(ThemeVariant v) => switch (v) {
-        ThemeVariant.buoy => buoy,
-        ThemeVariant.mull => mull,
+        ThemeVariant.airmail => airmail,
+        ThemeVariant.signature || ThemeVariant.mull => mull,
         ThemeVariant.vellum => vellum,
         ThemeVariant.foxglove => foxglove,
         ThemeVariant.slate => slate,
@@ -356,7 +426,6 @@ class MsgFamily {
           scrim: Colors.black,
           surfaceTint: Colors.transparent,
         ),
-        _warning(dark: false),
         [for (final l in [0.95, 0.86, 0.73, 0.57, 0.44]) _p(l, pc).toColor()],
       );
     }
@@ -372,7 +441,7 @@ class MsgFamily {
         onPrimary: _nd(0.14, 0.01),
         primaryContainer: primaryContainer,
         onPrimaryContainer: onPrimaryContainer,
-        inversePrimary: darkInversePrimary ?? _p(primaryLightness, pc).toColor(),
+        inversePrimary: _p(primaryLightness, pc).toColor(),
         secondary: _p(0.85, pcd * 0.69).toColor(),
         onSecondary: _nd(0.14, 0.01),
         secondaryContainer: primaryContainer,
@@ -403,26 +472,19 @@ class MsgFamily {
         scrim: Colors.black,
         surfaceTint: Colors.transparent,
       ),
-      _warning(dark: true),
       [for (final l in [0.28, 0.38, 0.52, 0.68, 0.82]) _p(l, pcd).toColor()],
     );
   }
 
-  /// Warning colour, container and on-container in the family's register.
-  static List<Color> _warning({required bool dark}) => dark
-      ? [
-          Oklch(0.78, 0.12, 70).toColor(),
-          Oklch(0.32, 0.12 * 0.45, 70).toColor(),
-          Oklch(0.90, 0.12 * 0.5, 70).toColor(),
-        ]
-      : [
-          Oklch(0.52, 0.12, 70).toColor(),
-          Oklch(0.93, 0.12 * 0.4, 70).toColor(),
-          Oklch(0.38, 0.12, 70).toColor(),
-        ];
 }
 
 /// Display name and blurb for a family (Theme screen, Settings row).
-String themeFamilyName(ThemeVariant v) => MsgFamily.of(v).name;
+String themeFamilyName(ThemeVariant v) =>
+    v == ThemeVariant.signature ? 'Kuber Signature' : MsgFamily.of(v).name;
 
-String themeFamilyBlurb(ThemeVariant v) => MsgFamily.of(v).blurb;
+String themeFamilyBlurb(ThemeVariant v) =>
+    v == ThemeVariant.signature ? 'classic blue' : MsgFamily.of(v).blurb;
+
+/// The stored id of a family. Signature has no [MsgFamily] of its own.
+String themeFamilyId(ThemeVariant v) =>
+    v == ThemeVariant.signature ? 'signature' : MsgFamily.of(v).id;

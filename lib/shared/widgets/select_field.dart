@@ -13,7 +13,7 @@ class SelectOption<T> {
 }
 
 /// A dropdown inside a form where every option has a line of explanation
-/// (boards M7, M15): a labelled field showing the chosen option, and a menu
+/// (backup, rules): a labelled field showing the chosen option, and a menu
 /// of all of them.
 class SelectField<T> extends StatefulWidget {
   const SelectField({
@@ -83,11 +83,7 @@ class _SelectFieldState<T> extends State<SelectField<T>> {
             excludeSemantics: true,
             child: Material(
               color: cs.surfaceContainerHigh,
-              shape: RoundedRectangleBorder(
-                borderRadius: MsgShape.largeR,
-                side: BorderSide(
-                    color: _open ? cs.primary : Colors.transparent, width: 2),
-              ),
+              shape: const RoundedRectangleBorder(borderRadius: MsgShape.largeR),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                 onTap: () => _show(anchor),
