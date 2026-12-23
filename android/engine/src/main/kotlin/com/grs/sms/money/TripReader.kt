@@ -31,7 +31,7 @@ object TripReader {
             else -> return null
         }
         val received = Instant.ofEpochMilli(input.timeMs).atZone(ZoneId.of(input.zone)).toLocalDate()
-        val day = MoneyReader.dates(text, received, input.country).firstOrNull { !it.isBefore(received) } ?: return null
+        val day = Dates.find(text, received, input.country).filter { it.spelled }.mapNotNull { it.day(true) }.firstOrNull { !it.isBefore(received) } ?: return null
         val minute = TIME.find(text)?.destructured?.let { (h, m, half) ->
             val hour = if (half.isEmpty()) h.toInt() else h.toInt() % 12 + if (half.equals("p", true)) 12 else 0
             hour * 60 + m.toInt()
