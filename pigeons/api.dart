@@ -1,5 +1,5 @@
 // The contract between Flutter and the Kotlin engine. How it behaves is in specs/channel-api.md.
-// Regenerate: dart run pigeon --input pigeons/api.dart
+// Regenerate with tool/pigeon.sh, never with pigeon directly.
 import 'package:pigeon/pigeon.dart';
 
 @ConfigurePigeon(
@@ -10,6 +10,415 @@ import 'package:pigeon/pigeon.dart';
     kotlinOptions: KotlinOptions(package: 'com.grs.sms.channel'),
   ),
 )
+// ── Shared ───────────────────────────────────────────────────────────────
+
+/// `index` is the stored category id. `all` is 0.
+enum Chip { all, personal, transactions, delivery, otp, promotional, government, others }
+
+/// Expected problems come back here, with an id from specs/channel-api.md.
+class Result {
+  Result({required this.ok, this.errorId, this.args, this.id});
+  bool ok;
+  String? errorId;
+  List<String>? args;
+
+  /// What was made, for commands that make something.
+  int? id;
+}
+
+// ── Chats ────────────────────────────────────────────────────────────────
+
+enum SenderKind { number, shortCode, letters, group }
+
+class ChatRow {
+  ChatRow({
+    required this.chatId,
+    required this.title,
+    required this.kind,
+    required this.colorSeed,
+    this.photoUri,
+    required this.isContact,
+    required this.preview,
+    this.previewSender,
+    this.draft,
+    required this.timeMs,
+    required this.unread,
+    required this.simSlots,
+    required this.pinned,
+    required this.muted,
+    required this.scam,
+    this.errorId,
+    this.scheduledMs,
+    this.otpCode,
+    required this.messageId,
+  });
+  int chatId;
+  String title;
+  SenderKind kind;
+
+  /// Stable per sender, for the avatar colour.
+  int colorSeed;
+  String? photoUri;
+  bool isContact;
+  String preview;
+
+  /// Who wrote the last message, in a group.
+  String? previewSender;
+  String? draft;
+  int timeMs;
+  int unread;
+
+  /// 1 and 2. Empty with one SIM in the phone.
+  List<int> simSlots;
+  bool pinned;
+  bool muted;
+  bool scam;
+
+  /// Set when the last message failed.
+  String? errorId;
+  int? scheduledMs;
+  String? otpCode;
+
+  /// The message the row shows. Opening the chat scrolls to it.
+  int messageId;
+}
+
+class ChatPage {
+  ChatPage({required this.rows, this.cursor});
+  List<ChatRow> rows;
+  String? cursor;
+}
+
+class ChipCount {
+  ChipCount({required this.chip, required this.unreadChats, required this.totalChats});
+  Chip chip;
+  int unreadChats;
+
+  /// 0 keeps Government hidden.
+  int totalChats;
+}
+
+@HostApi()
+abstract class ChatsApi {
+  /// Pinned chats come with the first page only.
+  @async
+  ChatPage page(Chip chip, bool unreadOnly, String? cursor, int limit);
+
+  @async
+  List<ChipCount> counts();
+
+  @async
+  Result setPinned(List<int> chatIds, bool pinned);
+
+  @async
+  Result setArchived(List<int> chatIds, bool archived);
+
+  /// 0 turns it off, -1 is always.
+  @async
+  Result setMuted(List<int> chatIds, int untilMs);
+
+  /// Only messages of [chip] change, `all` means every one.
+  @async
+  Result setRead(List<int> chatIds, Chip chip, bool read);
+}
+
+// ── One chat ─────────────────────────────────────────────────────────────
+
+enum MessageState { received, queued, sending, sent, delivered, notDelivered, failed, notConfirmed }
+
+enum PictureState { none, waiting, downloading, failed, expired, ready }
+
+class Attachment {
+  Attachment({required this.partId, required this.mime, this.name, required this.bytes, this.width, this.height});
+  int partId;
+  String mime;
+  String? name;
+  int bytes;
+  int? width;
+  int? height;
+}
+
+class MessageRow {
+  MessageRow({
+    required this.id,
+    required this.incoming,
+    required this.text,
+    required this.timeMs,
+    required this.sentMs,
+    required this.chip,
+    required this.state,
+    this.errorId,
+    this.simSlot,
+    this.senderName,
+    required this.starred,
+    required this.scam,
+    this.otpCode,
+    required this.mms,
+    required this.picture,
+    this.pictureBytes,
+    this.expiresMs,
+    required this.attachments,
+    this.sendAtMs,
+  });
+  int id;
+  bool incoming;
+  String text;
+  int timeMs;
+  int sentMs;
+  Chip chip;
+  MessageState state;
+  String? errorId;
+  int? simSlot;
+
+  /// Groups only.
+  String? senderName;
+  bool starred;
+  bool scam;
+  String? otpCode;
+  bool mms;
+
+  /// `none` for a text or an MMS already here with [attachments].
+  PictureState picture;
+  int? pictureBytes;
+  int? expiresMs;
+  List<Attachment> attachments;
+
+  /// While the send delay runs.
+  int? sendAtMs;
+}
+
+class ThreadPage {
+  ThreadPage({required this.rows, this.olderCursor, this.newerCursor});
+
+  /// Newest first.
+  List<MessageRow> rows;
+  String? olderCursor;
+  String? newerCursor;
+}
+
+class ChatInfo {
+  ChatInfo({
+    required this.chatId,
+    required this.title,
+    required this.address,
+    required this.kind,
+    required this.colorSeed,
+    this.photoUri,
+    required this.isContact,
+    required this.members,
+    required this.canReply,
+    required this.pinned,
+    required this.archived,
+    required this.mutedUntilMs,
+    required this.blocked,
+    this.draft,
+    required this.sim,
+  });
+  int chatId;
+  String title;
+  String address;
+  SenderKind kind;
+  int colorSeed;
+  String? photoUri;
+  bool isContact;
+
+  /// Names in a group.
+  List<String> members;
+  bool canReply;
+  bool pinned;
+  bool archived;
+  int mutedUntilMs;
+  bool blocked;
+  String? draft;
+  SimChoice sim;
+}
+
+@HostApi()
+abstract class ThreadApi {
+  @async
+  ChatInfo? info(int chatId);
+
+  /// The chat with these people, made if there is none.
+  @async
+  int chatFor(List<String> addresses);
+
+  /// [around] opens at a message, with rows on both sides. Otherwise a cursor, or the newest.
+  @async
+  ThreadPage page(int chatId, int? around, String? cursor, int limit);
+
+  /// Fresh rows after a ThreadEvent. Missing ones are gone.
+  @async
+  List<MessageRow> rows(List<int> messageIds);
+
+  @async
+  void saveDraft(int chatId, String text);
+
+  @async
+  Result setStarred(List<int> messageIds, bool starred);
+
+  /// A file path to a picture made small enough for the screen.
+  @async
+  String? thumbnail(int messageId, int partId, int maxPx);
+
+  @async
+  Result download(int messageId);
+}
+
+// ── Sending ──────────────────────────────────────────────────────────────
+
+class Sim {
+  Sim({required this.subId, required this.slot, required this.label, this.number});
+  int subId;
+  int slot;
+  String label;
+  String? number;
+}
+
+/// Which SIM a chat sends from, and why.
+class SimChoice {
+  SimChoice({this.subId, this.slot, required this.locked, this.lastReceivedSlot, required this.ask, this.errorId});
+
+  /// Null when there is none, or the user must pick.
+  int? subId;
+  int? slot;
+  bool locked;
+  int? lastReceivedSlot;
+  bool ask;
+
+  /// E-12 no SIM, E-13 PIN, E-17 the locked SIM is missing.
+  String? errorId;
+}
+
+class PartCount {
+  PartCount({required this.parts, required this.left, required this.unicode});
+  int parts;
+  int left;
+  bool unicode;
+}
+
+@HostApi()
+abstract class SendApi {
+  /// The same [clientId] never sends twice. `id` is the new message.
+  @async
+  Result send(String clientId, int chatId, String text, int subId);
+
+  /// Works only during the send delay. The text comes back as the draft.
+  @async
+  Result cancel(int messageId);
+
+  /// For failed and not confirmed messages. The UI has warned about a duplicate.
+  @async
+  Result retry(int messageId, int subId);
+
+  @async
+  Result deleteUnsent(int messageId);
+
+  @async
+  List<Sim> sims();
+
+  /// Null unlocks.
+  @async
+  SimChoice lockSim(int chatId, int? subId);
+
+  @async
+  PartCount count(String text);
+}
+
+// ── The app and the phone ────────────────────────────────────────────────
+
+class Status {
+  Status({
+    required this.isDefault,
+    required this.wasDefault,
+    required this.sms,
+    required this.contacts,
+    required this.phone,
+    required this.microphone,
+    required this.notifications,
+    required this.exactAlarms,
+    required this.fullScreen,
+    required this.backgroundRestricted,
+    required this.storageFull,
+    required this.sims,
+    required this.importDone,
+    required this.importTotal,
+  });
+  bool isDefault;
+
+  /// True shows "role lost" instead of the first run.
+  bool wasDefault;
+  bool sms;
+  bool contacts;
+  bool phone;
+  bool microphone;
+  bool notifications;
+  bool exactAlarms;
+  bool fullScreen;
+  bool backgroundRestricted;
+  bool storageFull;
+  int sims;
+  int importDone;
+  int importTotal;
+}
+
+enum Permission { contacts, phone, microphone, notifications }
+
+enum SystemPage { app, notifications, channel, exactAlarms, fullScreen, sim, network, data, storage, battery }
+
+class Launch {
+  Launch({this.chatId, this.messageId, this.text, this.chip});
+  int? chatId;
+  int? messageId;
+
+  /// From an `sms:` link or a share. Fills the composer and is never sent by itself.
+  String? text;
+  Chip? chip;
+}
+
+class Timing {
+  Timing({required this.name, required this.lastMs, required this.medianMs, required this.count});
+  String name;
+  int lastMs;
+  int medianMs;
+  int count;
+}
+
+@HostApi()
+abstract class SystemApi {
+  @async
+  Status status();
+
+  /// Shows Android's dialog. True when Messages is the SMS app afterwards.
+  @async
+  bool requestRole();
+
+  /// Shows Android's dialog, or opens the app's page when Android no longer asks.
+  @async
+  bool requestPermission(Permission permission);
+
+  void openPage(SystemPage page, String? channel);
+
+  /// Marked sensitive, so Android hides it from the clipboard preview.
+  void copy(String text, bool sensitive);
+
+  void dial(String number);
+
+  @async
+  bool openLink(String url);
+
+  /// What the app was opened with, once.
+  @async
+  Launch? takeLaunch();
+
+  /// The list drew its first rows. Ends the start-up timing.
+  void listShown();
+
+  void addTiming(String name, int ms);
+
+  @async
+  List<Timing> timings();
+}
+
 /// Settings the engine owns (`"store": "engine"` in assets/settings.json).
 @HostApi()
 abstract class SettingsApi {
@@ -23,4 +432,46 @@ abstract class SettingsApi {
 
   @async
   void resetAll();
+}
+
+// ── Events ───────────────────────────────────────────────────────────────
+
+sealed class EngineEvent {}
+
+class ChatsEvent extends EngineEvent {
+  ChatsEvent(this.chatIds, this.chips);
+
+  /// Empty means everything.
+  List<int> chatIds;
+  List<Chip> chips;
+}
+
+class ThreadEvent extends EngineEvent {
+  ThreadEvent(this.chatId, this.messageIds);
+  int chatId;
+  List<int> messageIds;
+}
+
+class ImportEvent extends EngineEvent {
+  ImportEvent(this.done, this.total);
+  int done;
+  int total;
+}
+
+class StatusEvent extends EngineEvent {
+  StatusEvent(this.reason);
+
+  /// `role`, `permission`, `sim`, `storage` or `start`.
+  String reason;
+}
+
+class LaunchEvent extends EngineEvent {
+  LaunchEvent(this.atMs);
+  int atMs;
+}
+
+@HostApi()
+abstract class EventsApi {
+  /// Listened to once, in lib/core/data/events.dart, and shared from there.
+  Stream<EngineEvent> events();
 }

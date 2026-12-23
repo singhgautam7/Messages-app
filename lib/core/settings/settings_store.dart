@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -9,8 +10,10 @@ import 'setting_def.dart';
 final catalogProvider = Provider<SettingsCatalog>((ref) => throw UnimplementedError('override catalogProvider'));
 final prefsProvider = Provider<SharedPreferences>((ref) => throw UnimplementedError('override prefsProvider'));
 
-const _first = ['ui.theme', 'ui.accent', 'ui.dynamicColor', 'ui.expressive', 'ui.black', 'ui.reduceMotion'];
-const _onboardedKey = 'ui.onboarded';
+const _first = [
+  'ui.theme', 'ui.family', 'ui.dynamicColor', 'ui.expressive', 'ui.black', 'ui.motion', //
+  'ui.header', 'ui.floatingHeader',
+];
 
 /// What the first frame needs, read before runApp. Engine settings load after.
 class Boot {
@@ -18,12 +21,10 @@ class Boot {
   final SettingsCatalog catalog;
   final SharedPreferences prefs;
 
-  /// Theme mode, family, dynamic colour, expressive, pure black and motion, by key.
+  /// The six theme keys, header mode and floating header mode.
   late final Map<String, Object?> first = {
     for (final k in _first) k: _readPref(prefs, catalog[k]) ?? catalog[k].defaultValue,
   };
-
-  bool get onboarded => prefs.getBool(_onboardedKey) ?? false;
 
   List<Override> get overrides => [catalogProvider.overrideWithValue(catalog), prefsProvider.overrideWithValue(prefs)];
 }
@@ -33,11 +34,8 @@ Future<Boot> bootSettings({AssetBundle? bundle}) async =>
 
 Object? _readPref(SharedPreferences prefs, SettingDef d) {
   final raw = prefs.get(d.key);
-  if (raw == null) return null;
-  final v = raw is List
-      ? [for (final s in raw) d.options.where((o) => '${o.value}' == s).map((o) => o.value).firstOrNull ?? s]
-      : raw;
-  return d.isValid(v) ? v : null;
+  final v = raw is List ? raw.cast<String>() : raw;
+  return v != null && d.isValid(v) ? v : null;
 }
 
 Future<void> _writePref(SharedPreferences prefs, String key, Object? v) => switch (v) {
@@ -45,7 +43,7 @@ Future<void> _writePref(SharedPreferences prefs, String key, Object? v) => switc
   int() => prefs.setInt(key, v),
   double() => prefs.setDouble(key, v),
   String() => prefs.setString(key, v),
-  List() => prefs.setStringList(key, [for (final e in v) '$e']),
+  List() => prefs.setStringList(key, v.cast<String>()),
   _ => prefs.remove(key),
 };
 
@@ -71,12 +69,18 @@ class SettingsNotifier extends Notifier<Map<String, Object?>> {
 
   Future<void> loadEngine() async {
     if (_disposed) return;
-    final all = await ref.read(settingsApiProvider).getAll();
+    final Map<String, Object?> all;
+    try {
+      all = await ref.read(settingsApiProvider).getAll();
+    } catch (e) {
+      debugPrint('Settings: engine values not read (${e.runtimeType})');
+      return;
+    }
     if (_disposed) return;
     state = {
       ...state,
       for (final e in all.entries)
-        if (_cat.byKey[e.key] case final d? when d.store == SettingStore.engine && (d.secret || d.isValid(e.value)))
+        if (_cat.byKey[e.key] case final d? when d.store == SettingStore.engine && d.isValid(e.value))
           e.key: e.value,
     };
   }
@@ -87,8 +91,7 @@ class SettingsNotifier extends Notifier<Map<String, Object?>> {
     final d = _cat.byKey[key];
     if (d == null || !d.hasValue || !d.isValid(value)) return false;
     final old = state[key];
-    final shown = d.secret ? (value as String).isNotEmpty : value;
-    state = {...state, key: shown};
+    state = {...state, key: value};
     if (d.store == SettingStore.ui) {
       await _writePref(ref.read(prefsProvider), key, value);
       return true;
@@ -96,9 +99,10 @@ class SettingsNotifier extends Notifier<Map<String, Object?>> {
     var ok = false;
     try {
       ok = await ref.read(settingsApiProvider).set(key, value);
-    } finally {
-      if (!ok && !_disposed && state[key] == shown) state = {...state, key: old};
+    } catch (e) {
+      debugPrint('Settings: $key not saved (${e.runtimeType})');
     }
+    if (!ok && !_disposed && identical(state[key], value)) state = {...state, key: old};
     return ok;
   }
 
@@ -121,15 +125,3 @@ final settingsProvider = NotifierProvider<SettingsNotifier, Map<String, Object?>
 final settingProvider = Provider.family<Object?, String>(
   (ref, key) => ref.watch(settingsProvider.select((m) => m[key])),
 );
-
-class OnboardedNotifier extends Notifier<bool> {
-  @override
-  bool build() => ref.read(prefsProvider).getBool(_onboardedKey) ?? false;
-
-  Future<void> finish() async {
-    state = true;
-    await ref.read(prefsProvider).setBool(_onboardedKey, true);
-  }
-}
-
-final onboardedProvider = NotifierProvider<OnboardedNotifier, bool>(OnboardedNotifier.new);

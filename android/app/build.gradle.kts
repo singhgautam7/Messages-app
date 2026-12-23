@@ -122,6 +122,7 @@ androidComponents {
 dependencies {
     val coroutines = "1.11.0"
     val room = "2.8.5"
+    implementation(project(":engine"))
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:$coroutines")
     implementation("androidx.core:core-ktx:1.20.0")
     implementation("androidx.room:room-runtime:$room")

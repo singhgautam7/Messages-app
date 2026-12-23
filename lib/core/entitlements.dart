@@ -1,5 +1,5 @@
-/// Features that could one day be gated. Nothing is: no billing, no Pro locks (decisions D4).
-enum Feature { siteGrabber, speedTest, adBlocking, backup, scheduler }
+/// Features that could one day be gated. Nothing is: no billing, no Pro locks.
+enum Feature { sorting, money, deliveries, rules, scheduling, backup, search, themes }
 
 class Entitlements {
   const Entitlements._();

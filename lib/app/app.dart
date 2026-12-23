@@ -3,19 +3,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../core/data/downloads.dart';
-import '../core/data/visibility.dart';
 import '../core/motion/motion.dart';
+import '../core/settings/settings_store.dart';
 import '../core/theme/app_theme.dart';
 import '../core/theme/theme_settings.dart';
-import '../features/browser/browser_state.dart' show statusStripProvider;
 import '../shared/widgets/msg_app_bar.dart';
-import 'launch.dart';
 import 'router.dart';
 
-/// The Floating header choice. Override at boot with the stored value.
-final floatingHeaderProvider =
-    StateProvider<FloatingHeaderMode>((ref) => FloatingHeaderMode.always);
+/// The Floating header choice, right from the first frame.
+final floatingHeaderProvider = Provider<FloatingHeaderMode>(
+  (ref) => FloatingHeaderMode.values.asNameMap()[ref.watch(settingProvider('ui.floatingHeader'))] ??
+      FloatingHeaderMode.always,
+);
 
 /// The Material You seed Android derives from the wallpaper (Android 12+).
 /// Only the seed is taken; every role is derived like a bundled family's.
@@ -37,7 +36,7 @@ class MsgApp extends ConsumerStatefulWidget {
   ConsumerState<MsgApp> createState() => _MsgAppState();
 }
 
-class _MsgAppState extends ConsumerState<MsgApp> with WidgetsBindingObserver {
+class _MsgAppState extends ConsumerState<MsgApp> {
   // Stable light and dark ThemeData, rebuilt only when a theme value changes,
   // so a tab switch never rebuilds them.
   ThemeSettings? _cachedSettings;
@@ -46,27 +45,7 @@ class _MsgAppState extends ConsumerState<MsgApp> with WidgetsBindingObserver {
   ThemeData? _dark;
 
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    ref.read(foregroundProvider.notifier).state =
-        state == AppLifecycleState.resumed;
-  }
-
-  @override
   Widget build(BuildContext context) {
-    ref.watch(dataLayerProvider);
-    ref.watch(launchHandlerProvider);
     final settings = ref.watch(themeSettingsProvider);
     final seed = settings.dynamicColor
         ? ref.watch(wallpaperSeedProvider).valueOrNull
@@ -83,8 +62,9 @@ class _MsgAppState extends ConsumerState<MsgApp> with WidgetsBindingObserver {
           settings.variant, settings.pureBlack, seed, settings.expressive);
     }
     final floating = ref.watch(floatingHeaderProvider);
+    MsgHaptics.enabled = ref.watch(settingProvider('ui.haptics')) == true;
     return MaterialApp.router(
-      title: 'Msg',
+      title: 'Messages',
       debugShowCheckedModeBanner: false,
       theme: _light,
       darkTheme: _dark,
@@ -125,30 +105,26 @@ class _MsgAppState extends ConsumerState<MsgApp> with WidgetsBindingObserver {
   }
 }
 
-/// Edge-to-edge: only the icon brightness is set; the bars are transparent. The strip behind the
-/// status bar takes the theme's surface, or an incognito page's own.
-class _SystemBars extends ConsumerWidget {
+/// Edge-to-edge: only the icon brightness is set; the bars are transparent. The
+/// strip behind the status bar takes the theme's surface.
+class _SystemBars extends StatelessWidget {
   const _SystemBars({required this.child});
   final Widget child;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final (browsing, incognito) = ref.watch(statusStripProvider.select((m) => (m.isNotEmpty, m.isEmpty ? null : m.values.last)));
-    final scheme = incognito ?? Theme.of(context).colorScheme;
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final dark = scheme.brightness == Brightness.dark;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle(
         // Android 15 and up draw both bars clear. Before that Flutter tints the top one and leaves the bottom one black.
-        statusBarColor: Colors.transparent,
+        statusBarColor: scheme.surface.withValues(alpha: 0),
         systemNavigationBarColor: scheme.surface,
         statusBarIconBrightness: dark ? Brightness.light : Brightness.dark,
         statusBarBrightness: dark ? Brightness.dark : Brightness.light,
         systemNavigationBarIconBrightness: dark ? Brightness.light : Brightness.dark,
       ),
-      child: AnimatedContainer(
-        // With the page under it, between tabs and incognito.
-        duration: browsing ? MsgMotion.of(context, MsgMotion.tabSlide) : Duration.zero,
-        curve: MsgMotion.curveEffects,
+      child: ColoredBox(
         color: scheme.surface,
         child: SafeArea(bottom: false, left: false, right: false, child: child),
       ),

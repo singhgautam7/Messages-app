@@ -4,6 +4,10 @@ Newest first. This file wins over every other spec. "User" means decided in chat
 
 | # | Decision | By | Notes |
 |---|---|---|---|
+| D30 | Pure logic is a separate JVM Gradle module, `android/engine`, not packages inside the app | Claude | Same package names. The compiler enforces "no Android imports" and its tests take seconds |
+| D29 | Channel code is made by `tool/pigeon.sh`, which blanks every generated `toString` | Claude | Pigeon prints all fields, and those hold message text |
+| D28 | A chat page reads text from the search table, and asks Android only for MMS parts | Claude | One read instead of two stores. Sync keeps it equal |
+| D27 | The setup page shows permissions as already allowed, because the SMS role grants them | Claude | Seen on Android 10, 11 and 16. Affects shot 3 of the permission video |
 | D26 | Toolchain and libraries as in `plan.md` §4. Room 2.8.5, FTS4, no Coil, biometric, DataStore, serialization, flutter_svg or flutter_native_splash | Plan | A new package needs approval |
 | D25 | Refund texts stay in Transactions. If the order ID matches a return card, that card also shows Refunded | Plan | |
 | D24 | "Move to Delivery" on a mobile number moves the message and never makes a card | Plan | |
