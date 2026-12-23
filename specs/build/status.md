@@ -64,3 +64,17 @@ Install, role, import, Home, Transactions chip, category sheet, one live text of
 ## Seen on the Android 16 emulator, build d987a9f
 Works: a text with the app dead (notified in 336 ms, Flutter not started), opening and answering a chat, bank groups, parcel cards, search over 20,030 messages, scheduling, app lock (no screen lock, turning on, reopening). Found and fixed: a sent text came back as a draft, Backup in the profile sheet was a dead end, Indian banks lost their names with a foreign SIM.
 Build edf0a14: a sent text no longer comes back as a draft; encrypted export of 18,614 messages under 6 s (830 KB); a wrong password is refused; restore after deleting a chat added back exactly the 2 missing messages.
+
+## Review findings, 24 Dec 2026 (reviewer wrote none of the code)
+- [ ] 1 **Blocker** `send/Sender.kt`: with a send delay, a scheduled text or a reply from a notification waits on a timer that dies with the process, and no alarm covers it. No delay where there is no Undo to see, and `Sender` becomes a `Due`.
+- [ ] 2 `compose/ComposeFeature.kt`: a restored backup can send a scheduled text by itself, also a second time. Restore as MISSED.
+- [ ] 3 `mms/Downloader.kt`: a download with no result spins for ever, without a button.
+- [ ] 4 `notify/AlertActivity.kt`: the full screen alert ignores the lock screen masking.
+- [ ] 5 `safety/Backup.kt`: a backup without pictures duplicates picture messages on restore.
+- [ ] 6 `notify/Actions.kt`: a reply can remove a newer message's notification.
+- [ ] 7 `safety/AppLock.kt`: the alert and copy screens restart the lock timer.
+- [ ] 8 `mms/Downloader.kt:110`: an unreadable picture notice is announced but not stored.
+- [ ] 9 `library/Library.kt:163`: two restores at once could write two copies.
+- [ ] 10 `safety/Backup.kt`: a picture not yet downloaded restores as an empty message.
+
+Also seen working on the emulator (0c4208d): code, bank and person notifications, a reply from the shade with the app dead (one text sent, no Flutter), four chats in the share sheet, none with app lock on. The emulated network has picture messages switched off, so sending one is still untested.
