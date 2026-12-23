@@ -25,7 +25,15 @@ class HeldoutMoneyTest {
         for ((field, v) in scores) assertTrue(field, 100 * v[0] >= (if (field == "merchant" || field == "reference") 85 else 96) * v[1])
     }
 
-    private fun score(file: String, miss: (String, String) -> Unit): Map<String, IntArray> {
+    /** money_design2.json, in two halves by id so that one could be scored before it was read. */
+    @Test
+    fun design2() {
+        val odd = { id: String -> id.last().digitToInt() % 2 == 1 }
+        println("SCORE half A"); score("money_design2.json", odd) { id, field -> println("MISS $id $field") }
+        if (System.getenv("HALF_B") != null) { println("SCORE half B"); score("money_design2.json", { !odd(it) }) { _, _ -> } }
+    }
+
+    private fun score(file: String, take: (String) -> Boolean = { true }, miss: (String, String) -> Unit): Map<String, IntArray> {
         val hit = LinkedHashMap<String, IntArray>()
         var id = ""
         fun mark(field: String, ok: Boolean, got: Any? = null) {
@@ -35,6 +43,7 @@ class HeldoutMoneyTest {
         val counts = setOf("posted", "reversed", "refund")
         for (m in TestJson.corpus(file)) {
             id = m["id"] as String
+            if (!take(id)) continue
             val address = m["address"] as String; val body = m["body"] as String
             val at = (m["sent_ms"] as Number).toLong(); val country = m["country"] as String
             val sorted = Sorter.sort(SortInput(address, body, true, at, country))
@@ -50,6 +59,11 @@ class HeldoutMoneyTest {
             num("amount_minor")?.let { mark("amount", got?.amount == it, got?.amount) }
             m["currency"]?.let { mark("currency", got?.currency == it, got?.currency) }
             if (status in counts || status == "own_transfer") m["direction"]?.let { mark("direction", got?.direction?.name.equals(it as String, true), got?.direction) }
+            // A wrong value in the totals is worse than one left for the user to fill in.
+            if (counted) {
+                num("amount_minor")?.let { mark("counted: amount", got?.amount == it, got?.amount) }
+                m["direction"]?.let { mark("counted: way", got?.direction?.name.equals(it as String, true), got?.direction) }
+            }
             m["ending"]?.let { mark("ending", got?.ending == it, got?.ending) }
             (m["merchant"] as? String)?.let { w -> val g = got?.merchant; mark("merchant", g != null && (w.equals(g, true) || w.contains(g, true) || g.contains(w, true)), g) }
             day("day")?.let { mark("day", got?.day == it, got?.day) }

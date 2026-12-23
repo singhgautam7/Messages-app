@@ -1,6 +1,8 @@
 package com.grs.sms.money
 
 import com.grs.sms.Category
+import com.grs.sms.sorting.SortInput
+import com.grs.sms.sorting.Sorter
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import org.junit.Assert.assertEquals
@@ -69,6 +71,36 @@ class MoneyWordingTest {
         assertNull(read("Your contribution of Rs 3,600 has been received.", Category.GOVERNMENT))
     }
 
+    /** COUNTRY | text | STATUS WAY CURRENCY MINOR | ending | merchant | one more field. Sorted by the real sorter first. */
+    @Test fun `sentences written before the reader saw them`() {
+        val misses = ArrayList<String>()
+        for (row in SENTENCES.trimIndent().lines()) {
+            val part = row.split("|").map { it.trim() }
+            fun want(i: Int) = part.getOrNull(i)?.takeIf { it.isNotEmpty() }
+            val at = OffsetDateTime.parse("2026-12-08T10:00:00+05:30").toInstant().toEpochMilli()
+            val sender = if (part[0] == "IN") "VM-QZXBNK-S" else "NorthBank"
+            val sorted = Sorter.sort(SortInput(sender, part[1], true, at, part[0]))
+            val f = MoneyReader.read(MoneyText(sender, part[1], at, part[0], sorted.category, sorted.isOtp, sorted.scam, "Asia/Kolkata"))
+            var got = "${f?.status} ${f?.direction ?: "-"} ${f?.currency} ${f?.amount} | ${f?.ending} | ${f?.merchant}"
+            val more = want(5)?.split(' ')
+            val extra = when (more?.get(0)) {
+                "ref" -> f?.reference == more[1]
+                "bal" -> f?.balance == more[1].toLong()
+                "limit" -> f?.limit == more[1].toLong()
+                "day" -> f?.day == due(more[1])
+                "due" -> f?.dueDay == due(more[1])
+                else -> true
+            }
+            if (!extra) got += " | not ${want(5)}"
+            // A name or an ending the row leaves out is not checked.
+            val wanted = "${part[2]} | ${want(3) ?: f?.ending} | ${want(4) ?: f?.merchant}"
+            if (wanted != got) misses += "$got <- $row"
+        }
+        misses.forEach { println("MISS $it") }
+        println("FIRST ${SENTENCES.trimIndent().lines().size - misses.size}/${SENTENCES.trimIndent().lines().size}")
+        assertTrue("${misses.size} missed", misses.size <= 15)
+    }
+
     @Test fun `hostile text is read quickly`() {
         val pieces = listOf(
             "1", "1 ", " ", "Rs.1 ", "(", "a.", "1-", "1/", "x", "x1 ", "A ", "AB ", "from ", "to your ", "from bank ", "upi/", "upi-a", "info: ", "ref 1a", "card for ", "for credit card ",
@@ -84,3 +116,60 @@ class MoneyWordingTest {
         }
     }
 }
+
+private const val SENTENCES = """
+    IN | Money sent! Rs 640.00 left A/c XX2291 for Kaveri Dairy over UPI on 08-12-26. RRN 634290117755 | POSTED OUT INR 64000 | 2291 | Kaveri Dairy | ref 634290117755
+    IN | IMPS outward: INR 12,500 from A/C *8830 to beneficiary Farhan Qureshi is successful. Ref 634211908877 | POSTED OUT INR 1250000 | 8830 | Farhan Qureshi | ref 634211908877
+    IN | NEFT inward of Rs 48,000.00 from ORBIT TEXTILES is now in your A/c XX7712. | POSTED IN INR 4800000 | 7712 | ORBIT TEXTILES
+    IN | You took out Rs 3,000 at our MG Road ATM with debit card XX6651. A/c balance is now Rs 7,215.40. | POSTED OUT INR 300000 | 6651 | | bal 721540
+    IN | POS alert: card XX9043 swiped for INR 1,180.00 at SHARMA OPTICALS, 07-12-2026 19:22. | POSTED OUT INR 118000 | 9043 | SHARMA OPTICALS | day 2026-12-07
+    IN | ₹250 added to your Zupay wallet from bank a/c XX1120. Wallet balance ₹610. | OWN_TRANSFER IN INR 25000 | 1120 | | bal 61000
+    IN | Your Zupay wallet paid ₹75 to Metro Canteen. ₹535 remains in wallet. | POSTED OUT INR 7500 | | Metro Canteen | bal 53500
+    IN | Credit card XX3377 was charged Rs 2,349.00 by Lumen Books on 06-12-26. You can still spend Rs 61,200. | POSTED OUT INR 234900 | 3377 | Lumen Books | limit 6120000
+    IN | EMI of Rs 5,410 for loan a/c XX0098 has been collected from your savings a/c XX4402. | POSTED OUT INR 541000 | 4402
+    IN | EMI 7 of 24: Rs 5,410 will be collected from a/c XX4402 on 12 Dec. | UPCOMING OUT INR 541000 | 4402 | | due 2026-12-12
+    IN | Standing order done: Rs 9,000 went to Meera Pillai from a/c XX5106 today. | POSTED OUT INR 900000 | 5106 | Meera Pillai
+    IN | Order cancelled, so Rs 899 from Tulip Fashion has come back to your card XX3377 as a refund. | REFUND IN INR 89900 | 3377 | Tulip Fashion
+    IN | UPI payment of Rs 1,020 to Gopal Sweets did not succeed, the money is back in A/c XX2291. | REVERSED IN INR 102000 | 2291
+    IN | Rs 760 at Nisha Salon was turned down on card XX9043 because the PIN was wrong. | FAILED OUT INR 76000 | 9043 | Nisha Salon
+    IN | Salary for November, Rs 71,350, is in your a/c XX7712 now. | POSTED IN INR 7135000 | 7712
+    IN | Quarterly interest INR 318.00 paid into SB A/c XX7712 on 05-12-26. Bal INR 90,114.00 | POSTED IN INR 31800 | 7712 | | bal 9011400
+    IN | We have taken Rs 118 as debit card annual fee from a/c XX4402. | POSTED OUT INR 11800 | 4402
+    IN | Cheque 004512 for Rs 22,000 given by you to Ajanta Traders has been paid from a/c XX5106. | POSTED OUT INR 2200000 | 5106 | Ajanta Traders
+    IN | Cheque 004513 for Rs 6,400 was returned for want of funds, a/c XX5106. | FAILED OUT INR 640000 | 5106
+    IN | Cheque of Rs 15,000 deposited by you is cleared into a/c XX5106. | POSTED IN INR 1500000 | 5106
+    IN | A/c XX4402 se Rs 320 nikal gaye, Pooja Kirana ko UPI se diye. | POSTED OUT INR 32000 | 4402 | Pooja Kirana
+    IN | Aapke khate XX7712 me Irfan Sheikh ne Rs 1,500 daale. | POSTED IN INR 150000 | 7712 | Irfan Sheikh
+    IN | Rs 2,100 ka bijli bill a/c XX4402 se bhar diya gaya. | POSTED OUT INR 210000 | 4402
+    IN | Card XX9043 par Rs 999 ka payment nahi ho saka, limit kam hai. | FAILED OUT INR 99900 | 9043
+    IN | 15 Dec ko a/c XX4402 se Rs 1,850 ki kist katne wali hai. | UPCOMING OUT INR 185000 | 4402 | | due 2026-12-15
+    IN | Rs 430 aapke a/c XX2291 me laut aaye, UPI txn adhura raha. | REVERSED IN INR 43000 | 2291
+    IN | आपके खाते XX4402 से ₹700 रमेश टी स्टॉल को ट्रांसफर किए गए। | POSTED OUT INR 70000 | 4402 | रमेश टी स्टॉल
+    IN | खाता XX7712 में ₹12,000 सुनीता देवी से आए। शेष ₹18,450। | POSTED IN INR 1200000 | 7712 | सुनीता देवी | bal 1845000
+    IN | कार्ड XX9043 से मोहन मेडिकल पर ₹365 का भुगतान सफल रहा। | POSTED OUT INR 36500 | 9043 | मोहन मेडिकल
+    IN | खाते XX4402 से ₹2,000 की किस्त 14 दिसंबर को कटेगी। | UPCOMING OUT INR 200000 | 4402 | | due 2026-12-14
+    IN | ₹540 का लेनदेन पूरा नहीं हुआ, खाता XX2291। | FAILED OUT INR 54000 | 2291
+    US | You made a ${'$'}42.18 purchase at Blue Fern Cafe with your debit card ending in 7731. | POSTED OUT USD 4218 | 7731 | Blue Fern Cafe
+    US | A direct deposit of ${'$'}1,930.55 from HOLLIS FREIGHT LLC posted to checking ...5520. | POSTED IN USD 193055 | 5520 | HOLLIS FREIGHT LLC
+    US | Zelle: you sent ${'$'}120.00 to Dana Whitlow from account ending 5520. | POSTED OUT USD 12000 | 5520 | Dana Whitlow
+    US | Your card ending 7731 was declined for ${'$'}310.00 at Corner Hardware. | FAILED OUT USD 31000 | 7731 | Corner Hardware
+    GB | £23.40 spent at Fenwick Deli on your card ending 4418. Balance £512.06. | POSTED OUT GBP 2340 | 4418 | Fenwick Deli | bal 51206
+    GB | Priya Nair has sent you £60.00. It's in your account ending 2087. | POSTED IN GBP 6000 | 2087 | Priya Nair
+    GB | Your direct debit of £38.00 to Northmoor Water will leave account ending 2087 on 14 Dec. | UPCOMING OUT GBP 3800 | 2087 | Northmoor Water | due 2026-12-14
+    AE | Purchase of AED 148.50 at Palm Grocers LLC with card ending 6620. Available balance AED 3,901.25 | POSTED OUT AED 14850 | 6620 | Palm Grocers LLC | bal 390125
+    AE | AED 9,500.00 salary has been transferred to your account ending 3312 on 05/12/2026. | POSTED IN AED 950000 | 3312 | | day 2026-12-05
+    AE | تم خصم 75.00 درهم من بطاقتك المنتهية 6620 لدى Oasis Pharmacy | POSTED OUT AED 7500 | 6620 | Oasis Pharmacy
+    SG | You have received SGD 35.00 from Lim Wei Jie via PayNow to your account ending 8145. | POSTED IN SGD 3500 | 8145 | Lim Wei Jie
+    SG | SGD 18.90 was charged to your card ending 2210 at Kopi Corner. | POSTED OUT SGD 1890 | 2210 | Kopi Corner
+    AU | ${'$'}64.00 was taken out of account ending 9034 by Coastal Gym. | POSTED OUT AUD 6400 | 9034 | Coastal Gym
+    AU | You've been paid ${'$'}2,310.00 by Redgum Nurseries into account ending 9034. | POSTED IN AUD 231000 | 9034 | Redgum Nurseries
+    DE | Kartenzahlung 27,95 EUR bei Blumen Adler mit Karte endend auf 3309. | POSTED OUT EUR 2795 | 3309 | Blumen Adler
+    DE | Gutschrift 1.450,00 EUR von Werkhaus GmbH auf Konto 118204. | POSTED IN EUR 145000 | | Werkhaus GmbH
+    IE | €12.60 refunded by Harbour Cinema to your card ending 5043. | REFUND IN EUR 1260 | 5043 | Harbour Cinema
+    IE | Payment of €75.00 to Liffey Energy has gone through from account ending 6116. | POSTED OUT EUR 7500 | 6116 | Liffey Energy
+    IN | Your card XX3377 bill payment of Rs 8,200 is received. Thank you. | CARD_BILL_RECEIVED IN INR 820000 | 3377
+    IN | Rs 8,200 from a/c XX4402 went towards your credit card XX3377 dues. | CARD_BILL_DEBIT OUT INR 820000 | 4402
+    IN | Autopay for Cinevault of Rs 299 is switched on for card XX3377. | NOTICE - INR 29900 | 3377 | Cinevault
+    IN | Rs 4,000 is held on card XX3377 by Hotel Vasant till checkout. | NOTICE - INR 400000 | 3377 | Hotel Vasant
+    IN | Moved Rs 10,000 from your a/c XX7712 to your a/c XX4402. | OWN_TRANSFER OUT INR 1000000 | 7712
+"""

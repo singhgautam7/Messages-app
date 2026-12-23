@@ -92,13 +92,13 @@ internal class Facts(val text: String, address: String, country: String) {
                 "(?:debited|credited|deducted) (?:by|for|with) \\d",
         )
         private val BARE_AMOUNT = Regex("(?<![\\d.,/:-])\\d{1,3}(?:,\\d{2,3}){0,4}\\.\\d{2}(?![\\d.:/-])|(?<![\\d.,/:-])\\d{4,7}\\.\\d{2}(?![\\d.:/-])")
-        private val BARE_NEXT = Regex(" \\d{2,7}(?![\\w/:-]|[.,]\\d)")
+        private val BARE_NEXT = Regex(" (?:\\d{1,3}(?:,\\d{2,3}){1,3}|\\d{2,7})(?![\\w/:-]|[.,]\\d)")
 
         val MASKED = words("(?:(?<![a-z])(?:x{1,12}|n{2,6})|[*•·#…]{1,12}|\\.{2,6}) ?-?\\d{3,6}(?!\\d)|(?<![a-z\\d])x{2,12}\\d{2}(?!\\w)")
         val ENDING = words(
-            "(?:\\bending(?: in| with| on)?|\\bends(?: in| with)|\\bendet auf|\\bendend auf|\\bendung|eindigend op|\\bberakhir|尾号为?|尾號|المنتهي\\p{L}{0,2}(?: ب\\p{L}{0,4})?|" +
+            "(?:\\bending(?: in| with| on)?|\\bends(?: in| with)|\\bendet auf|\\bendend auf|\\bendung|eindigend op|(?<![a-z])sb|\\bberakhir|尾号为?|尾號|المنتهي\\p{L}{0,2}(?: ب\\p{L}{0,4})?|" +
                 "(?:(?<![a-z])(?:a/?c|acct?|account|card|konto|karte|checking|savings|khat[ae]|khaat[ae]|kad|akaun|rekening)|खात[ाे]|कार्ड)(?: ?(?:no|number|नंबर)\\b\\.?)?)" +
-                " ?[(:#ـ-]? ?(?:x|\\*){0,12} ?\\d{3,6}(?![\\d/-])",
+                " ?[(:#ـ-]? ?(?:\\d{2,4}/)?(?:x|\\*){0,12} ?\\d{3,6}(?![\\d/-])",
         )
         /** Labels of numbers that are not an account. */
         val OTHER_NUMBER = words("(?:policy|consumer|customer|ca|bp|rr|meter|vehicle|mobile|phone|subscriber|connection|pnr|order|ref|flat|folio)\\b[^\\d]{0,12}$")
