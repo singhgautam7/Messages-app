@@ -54,6 +54,9 @@ List<Chip> visibleChips(List<String> order, Map<Chip, ChipCount> counts, Chip cu
       if (c != Chip.government || (counts[c]?.totalChats ?? (current == c ? 1 : 0)) > 0) c,
 ];
 
+/// The right end where chips fade under the category button. The last chip can scroll clear of it.
+const _fade = 112.0;
+
 /// The chip row with its fade and the category button (boards Home, ChipSheet).
 class ChipBar extends StatefulWidget {
   const ChipBar({
@@ -88,7 +91,9 @@ class _ChipBarState extends State<ChipBar> {
   @override
   void didUpdateWidget(ChipBar old) {
     super.didUpdateWidget(old);
-    if (old.selected != widget.selected || old.chips.length != widget.chips.length) _show(widget.selected);
+    // The first counts widen the chips. Later ones don't move a row the person may have scrolled.
+    final firstCounts = old.counts.isEmpty && widget.counts.isNotEmpty;
+    if (old.selected != widget.selected || old.chips.length != widget.chips.length || firstCounts) _show(widget.selected);
   }
 
   @override
@@ -122,7 +127,7 @@ class _ChipBarState extends State<ChipBar> {
           key: const PageStorageKey('chips'),
           controller: _scroll,
           scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.fromLTRB(MsgSpace.screenMargin, 0, 72, 0),
+          padding: const EdgeInsets.fromLTRB(MsgSpace.screenMargin, 0, _fade, 0),
           child: Row(
             spacing: MsgSpace.sm,
             children: [
@@ -134,7 +139,7 @@ class _ChipBarState extends State<ChipBar> {
           right: 0,
           top: 0,
           bottom: 0,
-          width: 112,
+          width: _fade,
           child: IgnorePointer(
             child: Stack(
               children: [

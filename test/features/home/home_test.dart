@@ -76,7 +76,8 @@ void main() {
     await settle(t);
     final chip = t.getRect(find.text('Others').first);
     expect(chip.left, greaterThan(0));
-    expect(chip.right, lessThan(320));
+    // Clear of the category button and its fade.
+    expect(chip.right, lessThan(360 - 72));
   });
 
   testWidgets('pages do not repeat rows while events arrive', (t) async {
