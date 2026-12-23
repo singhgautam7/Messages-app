@@ -12,6 +12,7 @@ import com.grs.sms.channel.SettingsApiImpl
 import com.grs.sms.channel.Status
 import com.grs.sms.channel.StatusEvent
 import com.grs.sms.channel.SystemApiImpl
+import com.grs.sms.notify.OnScreen
 import com.grs.sms.system.LaunchParser
 import com.grs.sms.system.Prompts
 import io.flutter.embedding.android.FlutterActivity
@@ -78,11 +79,13 @@ class MainActivity : FlutterActivity() {
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         channels.tearDown(flutterEngine.dartExecutor.binaryMessenger)
         Graph.features.forEach { it.connect(flutterEngine.dartExecutor.binaryMessenger, false) }
+        OnScreen.chat = 0
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
     override fun onResume() {
         super.onResume()
+        OnScreen.foreground = true
         Graph.prompts = prompts
         Graph.engine.wake()
         Graph.scope.launch(Dispatchers.Main) {
@@ -98,6 +101,11 @@ class MainActivity : FlutterActivity() {
         a.sims != b.sims -> "sim"
         a.storageFull != b.storageFull -> "storage"
         else -> "permission"
+    }
+
+    override fun onPause() {
+        OnScreen.foreground = false
+        super.onPause()
     }
 
     override fun onDestroy() {

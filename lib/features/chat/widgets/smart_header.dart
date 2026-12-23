@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/channel/api.g.dart';
 import '../../../core/motion/motion.dart';
+import '../../../core/settings/settings_store.dart';
 import '../../../core/theme/app_theme.dart';
 import 'chat_tokens.dart';
 
@@ -38,19 +40,28 @@ Widget? smartHeaderFor(BuildContext context, MessageRow row, {required void Func
       crossAxisAlignment: WrapCrossAlignment.center,
       spacing: MsgSpace.sm,
       children: [
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            code,
-            style: Theme.of(context).textTheme.headlineLarge!.copyWith(
-              color: t.onOtpContainer,
-              fontSize: 34,
-              height: 40 / 34,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 4,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          ),
+        Consumer(
+          builder: (context, ref, _) {
+            final text = Theme.of(context).textTheme;
+            final large = text.headlineLarge!.copyWith(fontSize: 34, height: 40 / 34);
+            final style = switch (ref.watch(settingProvider('otp.codeSize'))) {
+              'normal' => text.headlineMedium!,
+              'xlarge' => text.displayMedium!,
+              _ => large,
+            };
+            return FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                code,
+                style: style.copyWith(
+                  color: t.onOtpContainer,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 4,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            );
+          },
         ),
         CopyCodeButton(onCopy: () => onCopy(code)),
       ],

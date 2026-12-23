@@ -3713,6 +3713,24 @@ class SendApi {
     return (pigeonVar_replyValue! as List<Object?>).cast<Sim>();
   }
 
+  /// The chat whose page is open, 0 for none. A failed send there posts no notification.
+  Future<void> onScreen(int chatId) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.messages.SendApi.onScreen$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[chatId]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+
   /// Null unlocks.
   Future<SimChoice> lockSim(int chatId, int? subId) async {
     final pigeonVar_channelName = 'dev.flutter.pigeon.messages.SendApi.lockSim$pigeonVar_messageChannelSuffix';

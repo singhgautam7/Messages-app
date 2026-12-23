@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/channel/api.g.dart';
 import '../../core/data/apis.dart';
 import '../../core/data/events.dart';
+import '../../core/motion/animated_list.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/msg_app_bar.dart';
 import '../../shared/widgets/msg_empty_state.dart';
@@ -148,8 +149,13 @@ class _PagedBuilderState<T> extends ConsumerState<PagedBuilder<T>> {
       ListenableBuilder(listenable: _list, builder: (context, _) => widget.builder(context, ref, _list));
 }
 
-/// The rows of [list], lazily, or what stands for none.
-Widget pagedSliver<T>(Paged<T> list, {required Widget empty, required Widget Function(T row, int i) row}) {
+/// The rows of [list], lazily, or what stands for none. With an [id], rows that come and go are animated.
+Widget pagedSliver<T>(
+  Paged<T> list, {
+  required Widget empty,
+  required Widget Function(T row, int i, int count) row,
+  Object Function(T row)? id,
+}) {
   if (list.failed) {
     return SliverFillRemaining(
       hasScrollBody: false,
@@ -164,13 +170,17 @@ Widget pagedSliver<T>(Paged<T> list, {required Widget empty, required Widget Fun
     );
   }
   if (!list.loaded) return const SliverToBoxAdapter(child: SizedBox.shrink());
-  if (list.rows.isEmpty) return SliverFillRemaining(hasScrollBody: false, child: empty);
+  Widget paged(T r, int i, int count) {
+    if (i >= count - 10) Future.microtask(list.more);
+    return row(r, i, count);
+  }
+
+  final none = SliverFillRemaining(hasScrollBody: false, child: empty);
+  if (id != null) return MsgAnimatedRows<T>(rows: list.rows, id: id, row: paged, empty: none);
+  if (list.rows.isEmpty) return none;
   return SliverList.builder(
     itemCount: list.rows.length,
-    itemBuilder: (context, i) {
-      if (i >= list.rows.length - 10) Future.microtask(list.more);
-      return row(list.rows[i], i);
-    },
+    itemBuilder: (context, i) => paged(list.rows[i], i, list.rows.length),
   );
 }
 

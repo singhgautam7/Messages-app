@@ -27,6 +27,7 @@ import com.grs.sms.system.Engine
 import com.grs.sms.system.Prompts
 import com.grs.sms.system.Role
 import com.grs.sms.system.Settings
+import com.grs.sms.system.ShareTargets
 import com.grs.sms.system.Sims
 import com.grs.sms.system.Timings
 import kotlinx.coroutines.CoroutineScope
@@ -60,8 +61,11 @@ object Graph {
             .also {
                 it.onGone = notifier::cancelRead
                 com.grs.sms.safety.SafetyFeature.snapshots()
+                shareTargets
             }
     }
+    /** Keeps the share sheet's chats current, on its own coroutine. */
+    val shareTargets by lazy { ShareTargets(app, settings, db).also { it.watch(scope, allEvents) } }
     val importer by lazy { Importer(db, store, index, changes) }
     val sync by lazy { Sync(db, store, index) }
     val notifier by lazy { Notifier(app, settings) }

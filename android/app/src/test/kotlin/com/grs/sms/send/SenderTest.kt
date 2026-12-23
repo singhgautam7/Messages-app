@@ -113,6 +113,35 @@ class SenderTest {
 
     private val long = "0123456789".repeat(2) + "abc" // three parts
 
+    private fun draft() = f.db.chats().byId(chat)!!.draft
+
+    @Test
+    fun whatWasSentIsNoLongerADraft() = runBlocking {
+        settings.set("send.signature", "Asha")
+        f.index.saveDraft(chat, "hello \n")
+        send()
+        assertNull(draft())
+
+        // A reply from the notification leaves what was half typed.
+        f.index.saveDraft(chat, "half typed")
+        assertTrue(sender.reply(chat, "yes"))
+        assertEquals("half typed", draft())
+
+        // Refused before anything was stored: it stays.
+        f.role = false
+        f.index.saveDraft(chat, "not yet")
+        assertFalse(send("not yet", "c2").ok)
+        assertEquals("not yet", draft())
+        f.role = true
+
+        // Undo during the delay brings it back once.
+        settings.set("send.delay", 3)
+        val id = send("not yet", "c3").id!!
+        assertNull(draft())
+        assertTrue(sender.cancel(id).ok)
+        assertEquals("not yet", draft())
+    }
+
     @Test
     fun oneClientIdSendsOnce() = runBlocking {
         val first = send()

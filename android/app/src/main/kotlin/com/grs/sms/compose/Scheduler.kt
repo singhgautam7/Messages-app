@@ -29,6 +29,8 @@ class Scheduler(
     private val io: CoroutineDispatcher = Dispatchers.IO,
     /** The user or the clock dealt with this row: its notification goes. */
     private val withdraw: (Long) -> Unit = {},
+    /** A new row holds this text now: `Index.dropDraft`. */
+    private val accepted: suspend (chatId: Long, text: String) -> Unit = { _, _ -> },
 ) : Due {
     private val dao = db.scheduled()
     private val lock = Mutex()
@@ -96,7 +98,9 @@ class Scheduler(
         val saved = locked {
             val zone = TimeZone.getDefault().id
             if (id == 0L) {
-                dao.insert(ScheduledEntity(chatId = chatId, text = text, atMs = atMs, zone = zone, subId = subId, createdAt = now()))
+                val row = dao.insert(ScheduledEntity(chatId = chatId, text = text, atMs = atMs, zone = zone, subId = subId, createdAt = now()))
+                accepted(chatId, text)
+                row
             } else {
                 id.takeIf { dao.edit(id, text, atMs, zone, subId) == 1 }?.also(withdraw)
             }

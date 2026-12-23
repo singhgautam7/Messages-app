@@ -50,7 +50,7 @@ private const val BLANK = '¦'
 private class Reading(private val input: MoneyText) {
     private val text = normalise(input.body.take(MAX).replace('\n', BLANK)).take(MAX).replace("¦ ", "¦").replace("¦", " ¦ ")
     private val received = Instant.ofEpochMilli(input.timeMs).atZone(ZoneId.of(input.zone)).toLocalDate()
-    private val bank = Banks.name(Senders.header(input.address, input.country).name, input.country)
+    private val bank = Banks.nameOf(input.address, input.country)
     private val left = text.toCharArray()
     private val hits: List<Facts.Hit>
     /** Start of the sentence each character is in. */

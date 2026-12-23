@@ -30,6 +30,7 @@ object ComposeFeature : Feature {
             },
             failed = ::notifyFailed,
             withdraw = { Graph.notifier.withdraw("late:$it") },
+            accepted = { chatId, text -> Graph.index.dropDraft(chatId, text) },
         )
     }
 

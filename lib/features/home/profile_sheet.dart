@@ -209,9 +209,9 @@ class _ProfileSheet extends ConsumerWidget {
             (Icons.block_rounded, 'Spam and blocked', Routes.spam, c?.blocked),
             (Icons.delete_rounded, 'Recycle bin', Routes.bin, c?.bin),
           ]),
-          card(const [
+          card([
             (Icons.bar_chart_rounded, 'Analytics', Routes.analytics, null),
-            (Icons.cloud_upload_rounded, 'Backup', Routes.backup, null),
+            (Icons.cloud_upload_rounded, 'Backup', Routes.settingsPage('Backup'), null),
             (Icons.settings_rounded, 'Settings', Routes.settings, null),
             (Icons.verified_user_rounded, 'Permissions', Routes.permissions, null),
             (Icons.help_rounded, 'FAQ', Routes.faq, null),

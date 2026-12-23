@@ -591,6 +591,9 @@ abstract class SendApi {
   @async
   List<Sim> sims();
 
+  /// The chat whose page is open, 0 for none. A failed send there posts no notification.
+  void onScreen(int chatId);
+
   /// Null unlocks.
   @async
   SimChoice lockSim(int chatId, int? subId);

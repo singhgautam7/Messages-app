@@ -11,6 +11,7 @@ import com.grs.sms.data.Kind
 import com.grs.sms.data.SenderFlagEntity
 import com.grs.sms.notify.Notifier
 import com.grs.sms.notify.Post
+import com.grs.sms.notify.copyCode
 import com.grs.sms.rules.Outcome
 import com.grs.sms.store.IncomingSms
 import com.grs.sms.store.StoreRow
@@ -46,10 +47,12 @@ class Harness {
         giveUpMs: Long = 8_000,
         rule: (IncomingSms, Arrival) -> Outcome? = { _, _ -> null },
         muted: (StoreRow) -> Boolean = { false },
+        copy: (String) -> Unit = { copyCode(context, it) },
     ) = Receiver(
         context, Kind.SMS, store, row, sort, on, notify, index, derive = {},
         plain = notifier::plain, withdraw = notifier::withdraw, now = { f.clock },
         plainAfterMs = plainAfterMs, giveUpMs = giveUpMs, rule = rule, enrich = {}, muted = muted,
+        autoCopy = { settings.bool("otp.autoCopy") }, copy = copy,
     )
 
     fun sms(address: String, body: String, at: Long = f.clock) = IncomingSms(address, body, at, at, 1)

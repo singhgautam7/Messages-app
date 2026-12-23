@@ -27,6 +27,7 @@ class ChatTile extends StatelessWidget {
     this.previewLines = 1,
     this.photos = true,
     this.rowCopy = true,
+    this.warnScam = true,
     this.h24 = false,
     this.selected = false,
     this.icon,
@@ -42,6 +43,9 @@ class ChatTile extends StatelessWidget {
   final int previewLines;
   final bool photos;
   final bool rowCopy;
+
+  /// "Scam warnings": off draws a flagged row like any other.
+  final bool warnScam;
   final bool h24;
   final bool selected;
 
@@ -55,6 +59,7 @@ class ChatTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final warn = row.scam && warnScam;
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final large = largeText(context);
@@ -86,7 +91,7 @@ class ChatTile extends StatelessWidget {
         fontVariations: [FontVariation('wght', _unread ? 600 : 400)],
       ),
     );
-    final preview = _preview(context, strong, quiet, large ? 1 : previewLines);
+    final preview = _preview(context, strong, quiet, large ? 1 : previewLines, warn);
     final sims = [for (final s in row.simSlots) SimBadge(s)];
     final badge = _unread ? _Badge(row.unread) : null;
     final scheduled = row.scheduledMs == null
@@ -243,7 +248,7 @@ class ChatTile extends StatelessWidget {
   }
 
   /// The icons and the text of the preview line.
-  List<Widget> _preview(BuildContext context, Color strong, Color quiet, int lines) {
+  List<Widget> _preview(BuildContext context, Color strong, Color quiet, int lines, bool warn) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final base = theme.textTheme.bodyMedium!.copyWith(
@@ -270,7 +275,7 @@ class ChatTile extends StatelessWidget {
         ? accent(errorText(error), cs.error)
         : TextSpan(
             text:
-                '${row.scam ? 'Looks like a scam. ' : ''}'
+                '${warn ? 'Looks like a scam. ' : ''}'
                 '${row.previewSender == null ? '' : '${row.previewSender}: '}${row.preview}',
           );
     Widget mark(IconData i, String label, Color c, {double size = 16}) => Padding(
@@ -281,7 +286,7 @@ class ChatTile extends StatelessWidget {
       if (row.pinned) mark(Icons.push_pin_rounded, 'Pinned', quiet),
       if (row.muted) mark(Icons.notifications_off_rounded, 'Muted', quiet),
       if (error != null && draft == null) mark(Icons.error_rounded, 'Failed', cs.error),
-      if (row.scam) mark(Icons.gpp_maybe_rounded, 'Warning', context.msg.scam, size: 18),
+      if (warn) mark(Icons.gpp_maybe_rounded, 'Warning', context.msg.scam, size: 18),
       Expanded(
         child: Text.rich(span, maxLines: lines, overflow: TextOverflow.ellipsis, style: base),
       ),

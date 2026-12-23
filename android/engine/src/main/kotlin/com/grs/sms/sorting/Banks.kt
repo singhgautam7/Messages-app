@@ -51,6 +51,15 @@ object Banks {
         return (if (country == "IN") INDIA[header] else ELSEWHERE[key]) ?: extra[key]
     }
 
+    /**
+     * For naming a bank, by the sender's shape: only Indian senders have a route ("VM-HDFCBK-S"), also when the phone
+     * has a foreign SIM or none. The scam check stays with the SIM's country, as a header is easy to forge elsewhere.
+     */
+    fun nameOf(address: String, country: String): String? {
+        val header = Senders.header(address, country)
+        return name(header.name, if (header.route != null) "IN" else country)
+    }
+
     private fun table(vararg rows: Pair<String, String>) =
         rows.flatMap { (name, headers) -> headers.split(' ').map { it to name } }.toMap()
 }

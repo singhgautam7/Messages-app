@@ -11,6 +11,7 @@ import '../../core/data/apis.dart';
 import '../../core/data/events.dart';
 import '../../core/errors/error_table.dart';
 import '../../core/format/format.dart';
+import '../../core/motion/animated_list.dart';
 import '../../core/settings/settings_store.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/app_button.dart';
@@ -155,16 +156,15 @@ class _ScheduledPageState extends ConsumerState<ScheduledPage> {
                   onAction: _load,
                 ),
               )
-            else if (rows != null && rows.isEmpty)
-              const SliverFillRemaining(
-                hasScrollBody: false,
-                child: MsgEmptyState(icon: Icons.schedule_rounded, title: 'Nothing scheduled', description: 'Hold Send in any chat to pick a time.'),
-              )
             else if (rows != null) ...[
-              SliverList.builder(
-                itemCount: rows.length,
-                itemBuilder: (context, i) {
-                  final s = rows[i];
+              MsgAnimatedRows<ComposeScheduled>(
+                rows: rows,
+                id: (s) => s.id,
+                empty: const SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: MsgEmptyState(icon: Icons.schedule_rounded, title: 'Nothing scheduled', description: 'Hold Send in any chat to pick a time.'),
+                ),
+                row: (s, _, _) {
                   final when = '${formatScheduled(s.atMs, h24: _h24)}${s.simSlot == null ? '' : ', SIM ${s.simSlot}'}';
                   final problem = s.errorId != null
                       ? errorFor(s.errorId).message
@@ -187,6 +187,7 @@ class _ScheduledPageState extends ConsumerState<ScheduledPage> {
                   );
                 },
               ),
+              if (rows.isNotEmpty)
               SliverPadding(
                 padding: const EdgeInsets.all(MsgSpace.screenMargin),
                 sliver: SliverToBoxAdapter(child: Text('The phone must be on and have signal at that time.', style: muted)),

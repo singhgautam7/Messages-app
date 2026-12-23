@@ -4,6 +4,7 @@ import android.content.Context
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import com.grs.sms.R
@@ -12,7 +13,14 @@ import com.grs.sms.R
  * The collapsed and expanded views of boards N1 to N3, N7 and N8. Text views and a few drawables only.
  * The expanded one always holds the complete message.
  */
-internal class Layouts(private val context: Context) {
+internal class Layouts(private val context: Context, codeSize: String = "") {
+    /** "Code size" scales the digits inside cells that keep their size, so the height never changes. Null: as drawn. */
+    private val scale = when (codeSize) {
+        "normal" -> 0.8f
+        "xlarge" -> 1.2f
+        else -> null
+    }
+
     class Pair(val small: RemoteViews, val big: RemoteViews)
 
     /** ponytail: a guess at what fits under Android's height limit, not a measurement: tiles go first. */
@@ -35,8 +43,18 @@ internal class Layouts(private val context: Context) {
         code.forEachIndexed { i, digit ->
             // In threes, as the board groups them.
             if (i > 0 && i % 3 == 0 && code.length >= 6) addView(R.id.cells, views(R.layout.n_cell_gap))
-            addView(R.id.cells, views(cell).apply { setTextViewText(R.id.cell, digit.toString()) })
+            val view = views(cell).apply { setTextViewText(R.id.cell, digit.toString()) }
+            scale?.let { view.setTextViewTextSize(R.id.cell, TypedValue.COMPLEX_UNIT_DIP, drawn(cell) * it) }
+            addView(R.id.cells, view)
         }
+    }
+
+    /** The text size in the cell's layout file, in dp. */
+    private fun drawn(cell: Int) = when (cell) {
+        R.layout.n_cell_big -> 30f
+        R.layout.n_cell_big_narrow -> 26f
+        R.layout.n_cell -> 22f
+        else -> 20f
     }
 
     fun otp(code: String, money: MoneyLine?, from: String, body: String, note: String?): Pair {

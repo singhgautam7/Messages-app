@@ -19,11 +19,13 @@ import com.grs.sms.MainActivity
 import com.grs.sms.R
 import com.grs.sms.rules.Outcome
 import com.grs.sms.rules.Style
+import com.grs.sms.safety.SafetyFeature
 import com.grs.sms.sorting.Otp
 import com.grs.sms.sorting.Senders
 import com.grs.sms.store.IncomingSms
 import com.grs.sms.system.LaunchParser
 import com.grs.sms.system.Settings
+import com.grs.sms.system.ShareTargets
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 
@@ -123,8 +125,10 @@ class Notifier(
             null
         }
         val moneyCard = code == null && line != null
+        // "Scam warnings" off changes what is said, never what the message is: no code or money card for it either way.
+        val warn = p.scam && runCatching { settings.bool("sorting.scamWarnings") }.getOrDefault(true)
         val title = when {
-            p.scam -> string(R.string.notify_scam)
+            warn -> string(R.string.notify_scam)
             code != null && line?.party != null -> context.getString(R.string.notify_otp_title, code, line.amount, line.party)
             moneyCard -> listOfNotNull(Layouts.signed(line!!), line.party?.let { context.getString(if (line.incoming) R.string.notify_from_party else R.string.notify_to, it) }).joinToString(" ")
             else -> p.title
@@ -133,10 +137,10 @@ class Notifier(
         val builder = base(p, channelFor(p), title, text).setStyle(NotificationCompat.BigTextStyle().bigText(p.body))
         // Any failure here leaves the plain template.
         runCatching {
-            val layouts = Layouts(context)
+            val layouts = Layouts(context, runCatching { settings.string("otp.codeSize") }.getOrDefault(""))
             val note = p.rule?.note
             when {
-                p.scam -> layouts.scam(p.title, p.body, note)
+                warn -> layouts.scam(p.title, p.body, note)
                 code != null && code.length <= MAX_CELLS -> layouts.otp(code, line, p.title, p.body, note)
                 moneyCard -> layouts.money(line!!, p.body, note)
                 note != null -> layouts.noted(p.title, p.body, note)
@@ -152,7 +156,7 @@ class Notifier(
         val read = if (p.ref != 0L) read(tag, R.string.notify_mark_read) else null
         val delete = if (p.ref != 0L && binMessages != null) guarded(R.string.notify_delete, tag, ActionReceiver.DELETE) else null
         when {
-            p.scam -> {
+            warn -> {
                 (delete ?: read)?.let { builder.addAction(it) }
                 if (blockSender != null) builder.addAction(guarded(R.string.notify_block, tag, ActionReceiver.BLOCK, ActionReceiver.ADDRESS to p.address))
             }
@@ -232,6 +236,8 @@ class Notifier(
         val builder = base(p, channelFor(p), p.title, lines.last().text)
             .setStyle(style)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            // The chat's sharing shortcut, when [ShareTargets] has published one.
+            .setShortcutId(ShareTargets.id(p.chatId))
         // A letters sender can't be answered, and a group (one address a line) isn't answered from here.
         if (Senders.type(p.address) != Senders.Type.LETTERS && p.address.isNotBlank() && '\n' !in p.address) {
             builder.addAction(reply(tag, p.chatId))
@@ -552,6 +558,8 @@ class Notifier(
 
     /** [reason] is a whole sentence from the error catalogue: "Not sent. No signal." */
     fun failed(messageId: Long, chatId: Long, to: String, body: String, reason: String, ref: Long = 0) {
+        // The open chat already says so under the message.
+        if (OnScreen.shows(chatId) && !runCatching { SafetyFeature.lock.locked }.getOrDefault(false)) return
         val tag = "fail:$messageId"
         val builder = simple(SENDING, reason, context.getString(R.string.notify_to_line, to, body), chatId)
             .addAction(button(R.string.notify_retry, tag, ActionReceiver.RETRY, ActionReceiver.MESSAGE to "$messageId"))

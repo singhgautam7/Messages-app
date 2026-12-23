@@ -6,11 +6,13 @@ import 'package:messages/app/feature_ui.dart';
 import 'package:messages/core/settings/setting_def.dart';
 import 'package:messages/app/router.dart';
 import 'package:messages/app/routes.dart';
+import 'package:messages/core/channel/safety.g.dart';
 import 'package:messages/core/settings/settings_store.dart';
 import 'package:messages/features/settings/settings_model.dart';
 import 'package:messages/features/settings/swipe_picture.dart';
 import 'package:messages/shared/widgets/settings_anchor.dart';
 
+import '../safety/support.dart' show FakeSafety;
 import 'support.dart';
 
 void main() {
@@ -93,6 +95,19 @@ void main() {
     return c;
   }
 
+  testWidgets('a refused app lock says why and stays off', (t) async {
+    const why = 'Set a screen lock on your phone first.';
+    final safety = FakeSafety()..lock = SafetyLock(enabled: false, locked: false, deviceSecure: false, reason: why);
+    final c = await app(t, at: Routes.settingsPage('Privacy and security'), overrides: safety.overrides);
+    await t.tap(find.text('App lock'));
+    // Not until settled: that runs the snackbar's time out.
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 500));
+    expect(find.text(why), findsOneWidget);
+    expect(c.read(settingProvider('privacy.appLock')), false);
+    await t.pump(const Duration(seconds: 10));
+  });
+
   testWidgets('home opens settings', (t) async {
     useBoard(t, 780);
     await t.pumpWidget(await scope(const MsgApp()));
@@ -102,6 +117,17 @@ void main() {
     await t.tap(find.text('Settings'));
     await t.pumpAndSettle();
     expect(find.text('What Messages sorts'.toUpperCase()), findsOneWidget);
+  });
+
+  testWidgets('the profile sheet\'s Backup opens the choices, not the progress page', (t) async {
+    useBoard(t, 780);
+    await t.pumpWidget(await scope(const MsgApp()));
+    await t.pumpAndSettle();
+    await t.tap(find.bySemanticsLabel(RegExp('profile', caseSensitive: false)));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Backup'));
+    await t.pumpAndSettle();
+    expect(find.text('Export'), findsOneWidget);
   });
 
   testWidgets('search opens in the header, jumps to the row and highlights it', (t) async {

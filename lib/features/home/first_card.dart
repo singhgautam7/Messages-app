@@ -70,7 +70,7 @@ class FirstCard extends ConsumerWidget {
                 label: 'Import a backup file',
                 type: AppButtonType.text,
                 height: 48,
-                onPressed: () => context.push(Routes.backup),
+                onPressed: () => context.push(Routes.settingsPage('Backup')),
               ),
             ),
           ],

@@ -55,6 +55,12 @@ class ChatPage extends ConsumerStatefulWidget {
 }
 
 class _ChatPageState extends ConsumerState<ChatPage> with WidgetsBindingObserver implements BubbleActions {
+  /// The chat pages on the stack, the one on top last.
+  static final _open = <_ChatPageState>[];
+
+  /// So a failed send in the chat on screen posts no notification.
+  void _tellOnScreen() => unawaited(_send.onScreen(_open.lastOrNull?.widget.chatId ?? 0).catchError((_) {}));
+
   final _opened = Stopwatch()..start();
   late final ThreadApi _thread = ref.read(threadApiProvider);
   late final SendApi _send = ref.read(sendApiProvider);
@@ -116,6 +122,8 @@ class _ChatPageState extends ConsumerState<ChatPage> with WidgetsBindingObserver
     _loadSims();
     _loadScheduled();
     _takeHandedOver();
+    _open.add(this);
+    _tellOnScreen();
   }
 
   void _redraw() => setState(() {});
@@ -143,6 +151,8 @@ class _ChatPageState extends ConsumerState<ChatPage> with WidgetsBindingObserver
 
   @override
   void dispose() {
+    _open.remove(this);
+    _tellOnScreen();
     WidgetsBinding.instance.removeObserver(this);
     _saveDraft();
     _events?.cancel();
@@ -1053,7 +1063,10 @@ class _ChatPageState extends ConsumerState<ChatPage> with WidgetsBindingObserver
             _ => null,
           };
 
-    final scam = [..._list.newer.reversed, ..._list.older].where((n) => n.value.scam).firstOrNull?.value;
+    // Off hides the warning only: the message stays flagged, and its links are still confirmed.
+    final scam = ref.watch(settingProvider('sorting.scamWarnings')) == true
+        ? [..._list.newer.reversed, ..._list.older].where((n) => n.value.scam).firstOrNull?.value
+        : null;
     final selecting = _selected != null;
 
     return PopScope(

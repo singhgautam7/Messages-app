@@ -153,6 +153,8 @@ class Sender(
                 StoreRow(Kind.SMS, providerId, to[0], body, at, box = Sms.MESSAGE_TYPE_OUTBOX, read = true, subId = sim)
             }
             val id = index.addOutgoing(row, if (batches.size > 1) "$clientId#$i" else clientId, if (wait > 0) at + wait else 0)
+            // Here, under the lock. [text] is as typed, so our signature doesn't come into it.
+            if (i == 0) index.dropDraft(chatId, text)
             step("indexed")
             if (wait > 0) later(id, wait) else dispatch(id)
             if (first == null) first = messages.byId(id)

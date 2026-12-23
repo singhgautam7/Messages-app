@@ -546,6 +546,38 @@ void main() {
       await _done(t);
     });
 
+    testWidgets('with scam warnings off the warning goes and links are still confirmed', (t) async {
+      usePhone(t);
+      final e = engineWith([msg(2, 'Pay at http://bad.example.net', scam: true)]);
+      when(e.settings.getAll).thenAnswer((_) async => {'sorting.scamWarnings': false});
+      await pumpChat(t, e);
+      expect(find.text('Looks like a scam'), findsNothing);
+      await t.tapOnText(find.textRange.ofSubstring('http://bad.example.net'));
+      await t.pumpAndSettle();
+      expect(find.text('Open anyway'), findsOneWidget);
+      await _done(t);
+    });
+
+    testWidgets('the code is drawn at the chosen size', (t) async {
+      usePhone(t);
+      for (final (value, size) in [('normal', 28.0), ('large', 34.0), ('xlarge', 45.0)]) {
+        final e = engineWith([msg(1, '482913 is your OTP', otp: '482913')]);
+        when(e.settings.getAll).thenAnswer((_) async => {'otp.codeSize': value});
+        await pumpChat(t, e);
+        expect(t.widget<Text>(find.text('482913')).style!.fontSize, size, reason: value);
+        await _done(t);
+      }
+    });
+
+    testWidgets('the engine is told which chat is on screen, and when it is left', (t) async {
+      usePhone(t);
+      final e = engineWith([msg(1, 'hello')]);
+      await pumpChat(t, e);
+      verify(() => e.send.onScreen(1)).called(1);
+      await _done(t);
+      verify(() => e.send.onScreen(0)).called(1);
+    });
+
     testWidgets('star asks the engine', (t) async {
       usePhone(t);
       final e = engineWith([msg(1, 'keep this')]);

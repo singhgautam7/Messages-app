@@ -353,6 +353,11 @@ class Index(
 
     suspend fun setSimLock(chatId: Long, subId: Int?) = chats(listOf(chatId)) { it.copy(simLock = subId) }
 
+    /** What was just sent or scheduled is no longer a draft. Any other draft stays. */
+    suspend fun dropDraft(chatId: Long, text: String) = chats(listOf(chatId)) {
+        if (it.draft?.trim() != text.trim()) it else it.copy(draft = null, draftAt = now())
+    }
+
     suspend fun saveDraft(chatId: Long, text: String) = chats(listOf(chatId)) {
         val draft = text.ifBlank { null }
         if (draft == it.draft) it else it.copy(draft = draft, draftAt = now())

@@ -55,7 +55,11 @@ Checked by the main session on 24 Dec 2026: receive path, rules, safety crypto, 
 
 ## Seen on the Android 16 emulator, build 1ce123e
 Install, role, import, Home, Transactions chip, category sheet, one live text of each kind notified on its own channel with no crash. **Not yet:** the app killed (the kill did not take, the process was alive), screens beyond Home, sending a picture, scheduling, the alert, app lock, backup.
-- [ ] A failed send also notifies while its chat is open: nothing tracks the open chat yet.
+- [x] A failed send also notifies while its chat is open: nothing tracks the open chat yet.
 - [ ] Emulator: the rowThrows fix is a likely cause, not a reproduced one. Watch for it in full runs.
-- [ ] Four settings do nothing yet: `sorting.scamWarnings`, `otp.autoCopy`, `otp.codeSize`, `privacy.shareTargets`.
-- [ ] Scheduled, bin and starred lists don't animate insert and remove. App lock's refusal has no test.
+- [x] Four settings do nothing yet: `sorting.scamWarnings`, `otp.autoCopy`, `otp.codeSize`, `privacy.shareTargets`.
+- [x] Scheduled, bin and starred lists don't animate insert and remove. App lock's refusal has no test.
+- [ ] Parcels, seen on the emulator: "Your BlueKart parcel SW… (Desk lamp) is out for delivery … Pay Rs.349" shows neither the item nor the cash. A case for the next round.
+
+## Seen on the Android 16 emulator, build d987a9f
+Works: a text with the app dead (notified in 336 ms, Flutter not started), opening and answering a chat, bank groups, parcel cards, search over 20,030 messages, scheduling, app lock (no screen lock, turning on, reopening). Found and fixed: a sent text came back as a draft, Backup in the profile sheet was a dead end, Indian banks lost their names with a foreign SIM.

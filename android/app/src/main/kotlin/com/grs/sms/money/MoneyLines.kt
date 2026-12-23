@@ -41,7 +41,7 @@ object MoneyLines {
         val minor = f.amount ?: return null
         val direction = f.direction ?: return null
         val currency = f.currency ?: return null
-        val bank = f.bank ?: Banks.name(Senders.header(address, country).name, country)
+        val bank = f.bank ?: Banks.nameOf(address, country)
         return MoneyLine(
             amount(minor, currency), direction == Direction.IN, bank, f.ending?.let { "XX$it" }, f.merchant, minor, currency, means(body),
         )

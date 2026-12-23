@@ -5,12 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'settings_test.dart' show catalog;
 
 /// Keys nothing acts on yet. Take a key out in the change that starts reading it.
-const pending = <String>{
-  'sorting.scamWarnings',
-  'otp.autoCopy',
-  'otp.codeSize',
-  'privacy.shareTargets',
-};
+const pending = <String>{};
 
 const _notByCategory = {'notify.rules', 'notify.sound', 'notify.check'};
 

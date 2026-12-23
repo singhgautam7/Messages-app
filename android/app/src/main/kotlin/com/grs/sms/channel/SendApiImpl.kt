@@ -1,8 +1,13 @@
 package com.grs.sms.channel
 
+import com.grs.sms.notify.OnScreen
 import com.grs.sms.send.Sender
 
 class SendApiImpl(private val sender: Sender) : SendApi {
+    override fun onScreen(chatId: Long) {
+        OnScreen.chat = chatId
+    }
+
     override suspend fun send(clientId: String, chatId: Long, text: String, subId: Long) = sender.send(clientId, chatId, text, subId)
     // Too late to cancel is ok=false with no errorId: channel-api.md has no id for it.
     override suspend fun cancel(messageId: Long) = sender.cancel(messageId)

@@ -43,7 +43,8 @@ class LaunchParser(
         val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.take(MAX_TEXT)
         if (files.isEmpty() && text.isNullOrEmpty()) return null
         shared(files)
-        return Launch(text = text.orEmpty())
+        // Picked from the share sheet's row of chats. It only fills that chat's composer.
+        return Launch(chatId = ShareTargets.chatId(intent.getStringExtra(Intent.EXTRA_SHORTCUT_ID)), text = text.orEmpty())
     }
 
     private suspend fun link(uri: Uri, extraBody: String?): Launch? {

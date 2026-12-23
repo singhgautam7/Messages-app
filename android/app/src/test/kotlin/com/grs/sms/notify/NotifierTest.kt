@@ -2,6 +2,9 @@ package com.grs.sms.notify
 
 import android.app.Notification
 import android.content.ClipboardManager
+import android.widget.FrameLayout
+import android.widget.TextView
+import com.grs.sms.R
 import com.grs.sms.Category
 import com.grs.sms.data.Kind
 import com.grs.sms.receive.Harness
@@ -103,5 +106,59 @@ class NotifierTest {
         val clip = h.context.getSystemService(ClipboardManager::class.java).primaryClip!!
         assertEquals("482913", clip.getItemAt(0).text.toString())
         assertTrue(clip.description.extras.getBoolean("android.content.extra.IS_SENSITIVE"))
+    }
+
+    @Test fun aNewCodeIsCopiedOnlyWhenAskedAndOnlyOnceItIsUp() {
+        val clipboard = h.context.getSystemService(ClipboardManager::class.java)
+        clipboard.clearPrimaryClip()
+        val copied = mutableListOf<Pair<String, Int>>()
+        val receiver = h.receiver(copy = { copied += it to h.shown.size })
+        with(h) { receiver.receive(sms("VM-HDFCBK", body)) }
+        assertEquals(emptyList<Pair<String, Int>>(), copied)
+        h.settings.set("otp.autoCopy", true)
+        with(h) { receiver.receive(sms("VM-HDFCBK", "771204 is your OTP. Do not share it.", f.clock + 1)) }
+        assertEquals("771204", copied.single().first)
+        assertTrue(copied.single().second > 0)
+        // A failing clipboard leaves the notification alone.
+        with(h) { receiver(copy = { error("no clipboard") }).receive(sms("VM-BLUEKT", "993311 is your OTP.", f.clock + 2)) }
+        assertTrue(h.shown.any { "993311" in words(it.notification) })
+    }
+
+    @Test fun codeSizeScalesTheDigitsAndKeepsLargeAsDrawn() {
+        fun size(value: String): Float {
+            h.settings.set("otp.codeSize", value)
+            val n = posted(plain = false)
+            val view = n.bigContentView.apply(h.context, FrameLayout(h.context))
+            return view.findViewById<TextView>(R.id.cell).textSize / h.context.resources.displayMetrics.density
+        }
+        assertEquals(30f, size("large"), 0.1f)
+        assertEquals(24f, size("normal"), 0.1f)
+        assertEquals(36f, size("xlarge"), 0.1f)
+    }
+
+    @Test fun scamWarningsOffTakesTheWordingOut() {
+        fun scam(): Notification {
+            h.notifier.post(Post(Category.OTHERS, "+919800000009", "+919800000009", "Pay at http://x.example", 1, ref = 2, scam = true))
+            return h.only.also { h.notifier.withdraw(h.shown.single().tag) }
+        }
+        assertEquals("Looks like a scam", h.title(scam()))
+        h.settings.set("sorting.scamWarnings", false)
+        assertEquals("+919800000009", h.title(scam()))
+    }
+
+    @Test fun aFailedSendIsNotAnnouncedOverItsOwnChat() {
+        OnScreen.chat = 3
+        OnScreen.foreground = true
+        try {
+            h.notifier.failed(1, 3, "Asha", "hi", "Not sent. No signal.")
+            assertEquals(0, h.shown.size)
+            h.notifier.failed(2, 4, "Ravi", "hi", "Not sent. No signal.")
+            OnScreen.foreground = false
+            h.notifier.failed(1, 3, "Asha", "hi", "Not sent. No signal.")
+            assertEquals(2, h.shown.size)
+        } finally {
+            OnScreen.chat = 0
+            OnScreen.foreground = false
+        }
     }
 }

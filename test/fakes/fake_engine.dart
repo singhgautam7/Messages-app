@@ -30,6 +30,7 @@ class FakeEngine {
     when(system.takeLaunch).thenAnswer((_) async => null);
     when(system.timings).thenAnswer((_) async => []);
     when(system.listShown).thenAnswer((_) async {});
+    when(() => send.onScreen(any())).thenAnswer((_) async {});
     when(() => system.addTiming(any(), any())).thenAnswer((_) async {});
     when(() => system.copy(any(), any())).thenAnswer((_) async {});
     when(settings.getAll).thenAnswer((_) async => {});

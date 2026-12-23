@@ -118,13 +118,14 @@ class _BinPageState extends ConsumerState<BinPageView> {
                 title: 'Recycle bin is empty',
                 description: 'Deleted messages wait here before they are gone for good.',
               ),
-              row: (r, i) {
+              id: (r) => r.binId,
+              row: (r, i, count) {
                 final on = _selected.contains(r.binId);
                 final left = r.daysLeft;
                 return CardSlice(
                   key: ValueKey(r.binId),
                   first: i == 0,
-                  last: i == list.rows.length - 1,
+                  last: i == count - 1,
                   child: Semantics(
                     selected: on,
                     child: MsgListRow(

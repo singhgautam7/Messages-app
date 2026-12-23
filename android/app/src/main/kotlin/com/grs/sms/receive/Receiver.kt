@@ -12,11 +12,13 @@ import com.grs.sms.data.Arrival
 import com.grs.sms.data.Kind
 import com.grs.sms.notify.Notifier
 import com.grs.sms.notify.Post
+import com.grs.sms.notify.copyCode
 import com.grs.sms.parcels.ParcelLines
 import com.grs.sms.rules.Decision
 import com.grs.sms.rules.Outcome
 import com.grs.sms.rules.RulesFeature
 import com.grs.sms.rules.Style
+import com.grs.sms.sorting.Otp
 import com.grs.sms.store.IncomingSms
 import com.grs.sms.store.StoreRow
 import java.util.concurrent.CountDownLatch
@@ -56,6 +58,8 @@ class Receiver(
     private val enrich: (ref: Long) -> Unit = { runBlocking { RulesFeature.enrich(it) } },
     /** Whether it belongs to a parcel the user muted. It may index the message to find out. */
     private val muted: (StoreRow) -> Boolean = { runBlocking { ParcelLines.muted(it) } },
+    private val autoCopy: () -> Boolean = { Graph.settings.bool("otp.autoCopy") },
+    private val copy: (String) -> Unit = { copyCode(context, it) },
 ) {
     /**
      * Returns at once. [finish] is called exactly once, also when a step hangs. [after] runs after the last step,
@@ -157,6 +161,8 @@ class Receiver(
         run.replace()
         // The timer fired while this one was going up.
         run.tag?.takeIf { it != used }?.let(withdraw)
+        // Only now that the notification is up.
+        if (post.isOtp && !post.scam) runCatching { if (autoCopy()) Otp.code(post.body)?.let(copy) }
     }
 
     private inner class Run(val message: IncomingSms, private val end: () -> Unit) {

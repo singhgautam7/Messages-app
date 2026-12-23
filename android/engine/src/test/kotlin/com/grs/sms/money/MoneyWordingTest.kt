@@ -14,6 +14,13 @@ class MoneyWordingTest {
         MoneyText(sender, body, OffsetDateTime.parse("2026-12-08T10:00:00+05:30").toInstant().toEpochMilli(), "IN", category, zone = "Asia/Kolkata"),
     )
 
+    @Test fun `an Indian bank keeps its name on a phone with a foreign SIM`() {
+        fun bank(sender: String, country: String) =
+            MoneyReader.read(MoneyText(sender, "Rs.500 debited from A/c XX1234 on 08-12-26", 1_796_700_000_000, country, Category.TRANSACTIONS))?.bank
+        for (country in listOf("IN", "US", "")) assertEquals("HDFC Bank", bank("VM-HDFCBK-S", country))
+        assertNull(bank("HDFCBK", "US"))
+    }
+
     private fun due(day: String) = LocalDate.parse(day).toEpochDay()
 
     @Test fun `the event is read from who did what, and when`() {

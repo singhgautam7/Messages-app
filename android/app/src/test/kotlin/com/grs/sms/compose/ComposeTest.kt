@@ -33,6 +33,7 @@ class ComposeTest {
         failed = { _, m -> missed += m },
         now = { clock },
         io = Dispatchers.Unconfined,
+        accepted = { chatId, text -> f.index.dropDraft(chatId, text) },
     )
 
     private suspend fun later(at: Long = clock + 1000) = scheduler.schedule(0, 1, "later", at, 1).id!!
@@ -50,6 +51,14 @@ class ComposeTest {
         scheduler.sendNow(id)
         assertEquals(1, sent.size)
         assertNull(row(id))
+    }
+
+    @Test
+    fun schedulingTakesTheDraftWithIt() = runBlocking {
+        val chat = f.index.chatFor(listOf("+919800000001"))
+        f.index.saveDraft(chat, "later ")
+        scheduler.schedule(0, chat, "later", clock + 1000, 1)
+        assertNull(f.db.chats().byId(chat)!!.draft)
     }
 
     @Test

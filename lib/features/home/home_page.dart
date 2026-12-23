@@ -300,6 +300,7 @@ class _HomeRow extends ConsumerWidget {
       previewLines: ref.watch(settingProvider('ui.previewLines')) as int,
       photos: ref.watch(settingProvider('ui.contactPhotos')) == true,
       rowCopy: ref.watch(settingProvider('otp.rowCopy')) == true,
+      warnScam: ref.watch(settingProvider('sorting.scamWarnings')) == true,
       h24: format == 'h24' || (format == 'system' && MediaQuery.alwaysUse24HourFormatOf(context)),
       selected: selected,
       // Under All the row does not say what kind of business it is.

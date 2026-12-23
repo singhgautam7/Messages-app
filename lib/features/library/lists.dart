@@ -133,10 +133,11 @@ class StarredPage extends ConsumerWidget {
               title: 'No starred messages',
               description: 'Hold a message and choose Star to keep it here.',
             ),
-            row: (f, i) => CardSlice(
+            id: (f) => f.message.id,
+            row: (f, i, count) => CardSlice(
               key: ValueKey(f.message.id),
               first: i == 0,
-              last: i == list.rows.length - 1,
+              last: i == count - 1,
               child: FoundTile(
                 found: f,
                 onLongPress: () async {
@@ -181,6 +182,7 @@ Widget _chatRow(WidgetRef ref, ChatRow row, {bool selected = false, VoidCallback
       compact: ref.watch(settingProvider('ui.density')) == 'compact',
       previewLines: ref.watch(settingProvider('ui.previewLines')) as int,
       photos: ref.watch(settingProvider('ui.contactPhotos')) == true,
+      warnScam: ref.watch(settingProvider('sorting.scamWarnings')) == true,
       selected: selected,
       onTap: onTap,
       onLongPress: onLongPress,
@@ -242,7 +244,7 @@ class ArchivedPage extends ConsumerWidget {
               title: 'Nothing archived',
               description: 'Swipe a chat left to archive it.',
             ),
-            row: (row, _) => _chatRow(
+            row: (row, _, _) => _chatRow(
               ref,
               row,
               onTap: () => context.push(Routes.chat(row.chatId)),
@@ -290,7 +292,7 @@ class _SpamPageState extends ConsumerState<SpamPage> {
               title: 'Nothing blocked',
               description: 'Messages from blocked senders arrive here without a notification.',
             ),
-            row: (row, _) => _chatRow(
+            row: (row, _, _) => _chatRow(
               ref,
               row,
               selected: _selected.contains(row.chatId),
@@ -583,7 +585,7 @@ class MovedPage extends ConsumerWidget {
             title: 'No moved messages',
             description: 'Messages you move one at a time show here.',
           ),
-          row: (f, i) => CardSlice(
+          row: (f, i, _) => CardSlice(
             key: ValueKey(f.message.id),
             first: i == 0,
             last: i == list.rows.length - 1,

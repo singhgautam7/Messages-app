@@ -3634,6 +3634,8 @@ interface SendApi {
   suspend fun retry(messageId: Long, subId: Long): Result
   suspend fun deleteUnsent(messageId: Long): Result
   suspend fun sims(): List<Sim>
+  /** The chat whose page is open, 0 for none. A failed send there posts no notification. */
+  fun onScreen(chatId: Long)
   /** Null unlocks. */
   suspend fun lockSim(chatId: Long, subId: Long?): SimChoice
   suspend fun count(text: String): PartCount
@@ -3739,6 +3741,24 @@ interface SendApi {
               }
               reply.reply(wrapped)
             }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.messages.SendApi.onScreen$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val chatIdArg = args[0] as Long
+            val wrapped: List<Any?> = try {
+              api.onScreen(chatIdArg)
+              listOf(null)
+            } catch (exception: Throwable) {
+              ApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
           }
         } else {
           channel.setMessageHandler(null)
