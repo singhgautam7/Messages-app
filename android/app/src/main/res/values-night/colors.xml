@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="splash_ground">#0C1626</color>
+    <color name="splash_pocket">#5B99F7</color>
+    <color name="splash_flap">#B7D2FE</color>
+</resources>

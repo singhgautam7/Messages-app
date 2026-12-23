@@ -1,0 +1,36 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="dev.study.seeder">
+  <!-- Test tooling only. The components below are the minimum needed to qualify for the default SMS role. -->
+  <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="30"/>
+  <uses-permission android:name="android.permission.READ_SMS"/>
+  <uses-permission android:name="android.permission.SEND_SMS"/>
+  <uses-permission android:name="android.permission.RECEIVE_SMS"/>
+  <uses-permission android:name="android.permission.RECEIVE_MMS"/>
+  <uses-permission android:name="android.permission.RECEIVE_WAP_PUSH"/>
+  <uses-permission android:name="android.permission.READ_PHONE_STATE"/>
+  <!-- Android 16: without this getDefaultSmsPackage() returns null for the role holder. -->
+  <uses-permission android:name="android.permission.READ_CELL_BROADCASTS"/>
+  <application android:label="SMS seeder" android:debuggable="true">
+    <activity android:name=".Main" android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.SENDTO"/>
+        <category android:name="android.intent.category.DEFAULT"/>
+        <data android:scheme="smsto"/>
+      </intent-filter>
+    </activity>
+    <receiver android:name=".Main$Sms" android:exported="true" android:permission="android.permission.BROADCAST_SMS">
+      <intent-filter><action android:name="android.provider.Telephony.SMS_DELIVER"/></intent-filter>
+    </receiver>
+    <receiver android:name=".Main$Mms" android:exported="true" android:permission="android.permission.BROADCAST_WAP_PUSH">
+      <intent-filter>
+        <action android:name="android.provider.Telephony.WAP_PUSH_DELIVER"/>
+        <data android:mimeType="application/vnd.wap.mms-message"/>
+      </intent-filter>
+    </receiver>
+    <service android:name=".Main$Respond" android:exported="true" android:permission="android.permission.SEND_RESPOND_VIA_MESSAGE">
+      <intent-filter>
+        <action android:name="android.intent.action.RESPOND_VIA_MESSAGE"/>
+        <data android:scheme="smsto"/>
+      </intent-filter>
+    </service>
+  </application>
+</manifest>

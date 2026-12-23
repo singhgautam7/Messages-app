@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_ground">#DCE9FF</color>
+    <color name="splash_ground">#DCE9FF</color>
+    <color name="splash_pocket">#2062CE</color>
+    <color name="splash_flap">#5B99F7</color>
+</resources>

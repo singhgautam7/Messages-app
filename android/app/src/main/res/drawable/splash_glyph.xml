@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- From app-icon/splash_icon.svg. 288 dp is the size Android 12 gives a splash icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="@color/splash_pocket"
+        android:pathData="M28.96 41.98 49.04 55.63Q54 58.95 58.94 55.64L79.04 41.98C79.69 43.82 80.04 45.8 80.04 47.86V50.65C80.04 60.41 72.13 68.32 62.37 68.32H54.47C50.74 72.97 45.82 76.32 39.86 77.9C38.19 78.37 37.07 76.69 38 75.3C39.58 72.97 40.33 70.37 40.24 67.49C32.92 65.14 27.96 58.34 27.96 50.65V47.86C27.96 45.8 28.31 43.82 28.96 41.98Z" />
+    <path
+        android:fillColor="@color/splash_flap"
+        android:pathData="M45.63 30.19H62.37C68.48 30.19 73.87 33.3 77.04 38.01L56.5 51.98Q54 53.65 51.52 51.99L30.96 38.01C34.13 33.3 39.52 30.19 45.63 30.19Z" />
+</vector>

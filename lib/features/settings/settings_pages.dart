@@ -1,0 +1,221 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../app/routes.dart';
+import '../../core/settings/settings_store.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/theme/theme_settings.dart';
+import '../../core/utils/breakpoints.dart';
+import '../../shared/widgets/settings_anchor.dart';
+import '../../shared/widgets/settings_section.dart';
+import '../../shared/widgets/msg_app_bar.dart';
+import 'search_page.dart';
+import 'setting_rows.dart';
+import 'settings_model.dart';
+
+/// The shared header over a scrolling column. A column, not a lazy list: pages
+/// are short, and a search hit has to be built to be scrolled to.
+class SettingsFrame extends StatelessWidget {
+  const SettingsFrame({
+    super.key,
+    required this.title,
+    this.parent,
+    this.highlight,
+    this.bottom,
+    required this.children,
+  });
+
+  final String title;
+
+  /// The page this one is inside, said under the title.
+  final String? parent;
+  final String? highlight;
+
+  /// A button pinned under the list.
+  final Widget? bottom;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: SettingsHighlight(
+      rowId: highlight,
+      child: MsgHeaderPage(
+        header: MsgAppBar(showBack: true, title: title, subtitle: parent),
+        body: Column(
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(
+                  MsgSpace.screenMargin,
+                  0,
+                  MsgSpace.screenMargin,
+                  bottom == null ? navBarBottomPadding(context) : MsgSpace.lg,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [MsgHeaderPage.gap(), const SizedBox(height: MsgSpace.xs), ...children],
+                ),
+              ),
+            ),
+            if (bottom case final b?)
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  MsgSpace.screenMargin,
+                  MsgSpace.sm,
+                  MsgSpace.screenMargin,
+                  MsgSpace.lg + systemNavBarInset(context),
+                ),
+                child: b,
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// The line under a link: fixed words, or what is chosen there now.
+class _LinkTile extends ConsumerWidget {
+  const _LinkTile({required this.page, required this.name, required this.info, required this.route});
+  final String page;
+  final String name;
+  final PageInfo info;
+  final String route;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    Object? get(String key) => ref.watch(settingProvider(key));
+    String chosen(String key) => ref.read(catalogProvider)[key].display(get(key));
+    final line = switch (page) {
+      'Network › Proxy' => chosen('net.proxy.enabled'),
+      'Network › DNS' => chosen('net.dns.mode'),
+      'Notifications › Floating window' => chosen('ov.enabled'),
+      'Queue and schedule › Schedule' => get('q.schedule.enabled') == true ? _window(ref, get, chosen) : 'Off',
+      'Appearance › Theme' =>
+        '${chosen('ui.theme')}, ${themeFamilyName(ref.watch(themeSettingsProvider.select((s) => s.variant)))}',
+      'Appearance › Header' =>
+        get('ui.floatingHeader') == true ? 'Floating, ${chosen('ui.showPill').toLowerCase()}' : 'Scrolls away',
+      _ => info.line,
+    };
+    return SettingsTile(
+      icon: info.icon,
+      label: name,
+      subtitle: line,
+      trailing: Icon(Icons.chevron_right_rounded, color: Theme.of(context).colorScheme.onSurfaceVariant),
+      onTap: () => context.push(route),
+    );
+  }
+
+  String _window(WidgetRef ref, Object? Function(String) get, String Function(String) chosen) =>
+      '${chosen('q.schedule.days')}, ${chosen('q.schedule.start')} to ${chosen('q.schedule.stop')}';
+}
+
+/// Board `Settings`, with its search in the header as on Downloads.
+class SettingsIndexPage extends StatefulWidget {
+  const SettingsIndexPage({super.key});
+
+  @override
+  State<SettingsIndexPage> createState() => _SettingsIndexPageState();
+}
+
+class _SettingsIndexPageState extends State<SettingsIndexPage> {
+  final _search = TextEditingController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final query = _search.text.trim();
+    return Scaffold(
+      body: MsgHeaderPage(
+        header: MsgAppBar(
+          showBack: true,
+          title: 'Settings',
+          search: MsgHeaderSearch(controller: _search, hint: 'Search settings', onChanged: (_) => setState(() {})),
+        ),
+        body: CustomScrollView(
+          slivers: [
+            MsgHeaderPage.sliverGap(),
+            if (query.isNotEmpty)
+              SettingsHits(query: query, onClear: () => setState(_search.clear))
+            else
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(MsgSpace.screenMargin, MsgSpace.xs, MsgSpace.screenMargin, 0),
+                sliver: SliverList.list(
+                  children: [
+                    for (final MapEntry(key: title, value: pages) in settingsIndex.entries)
+                      SettingsBlock(
+                        title: title,
+                        children: [
+                          for (final MapEntry(key: name, value: info) in pages.entries)
+                            _LinkTile(
+                              page: name,
+                              name: name,
+                              info: info,
+                              route: switch (name) {
+                                'Backup' => Routes.backup,
+                                'About' => Routes.about,
+                                _ => Routes.settingsPage(name),
+                              },
+                            ),
+                        ],
+                      ),
+                  ],
+                ),
+              ),
+            SliverToBoxAdapter(child: SizedBox(height: navBarBottomPadding(context))),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Any page of the catalogue: its groups of rows, and links to its inner pages.
+class SettingsGenericPage extends ConsumerWidget {
+  const SettingsGenericPage(this.page, {super.key, this.highlight});
+  final String page;
+  final String? highlight;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final path = page.split(' › ');
+    final groups = groupsOn(ref.watch(catalogProvider), page);
+    final inner = subPages[page] ?? const {};
+    // Appearance leads with its links (board SetAppearance); the rest end with them.
+    final linksFirst = page == 'Appearance';
+    final links = inner.isEmpty
+        ? null
+        : SettingsBlock(
+            title: linksFirst || groups.isEmpty ? null : 'More',
+            children: [
+              for (final MapEntry(key: name, value: info) in inner.entries)
+                _LinkTile(
+                  page: '$page › $name',
+                  name: name,
+                  info: info,
+                  route: Routes.settingsPage('$page › $name'),
+                ),
+            ],
+          );
+    return SettingsFrame(
+      title: path.last,
+      parent: path.length > 1 ? path.first : null,
+      highlight: highlight,
+      children: [
+        if (linksFirst) ?links,
+        for (final MapEntry(key: group, value: rows) in groups.entries)
+          SettingsBlock(
+            title: group,
+            children: [for (final d in rows) SettingsAnchor(d.key, child: SettingRow(d))],
+          ),
+        if (!linksFirst) ?links,
+      ],
+    );
+  }
+}

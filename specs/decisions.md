@@ -1,0 +1,35 @@
+# Decisions
+
+Newest first. This file wins over every other spec. "User" means decided in chat. "Plan" means a recommendation in `plan.md` the user accepted on 23 Dec 2026.
+
+| # | Decision | By | Notes |
+|---|---|---|---|
+| D26 | Toolchain and libraries as in `plan.md` §4. Room 2.8.5, FTS4, no Coil, biometric, DataStore, serialization, flutter_svg or flutter_native_splash | Plan | A new package needs approval |
+| D25 | Refund texts stay in Transactions. If the order ID matches a return card, that card also shows Refunded | Plan | |
+| D24 | "Move to Delivery" on a mobile number moves the message and never makes a card | Plan | |
+| D23 | SIM setting "Ask each time" asks before the first send of a new chat. After that the pill always shows a real SIM | Plan | |
+| D22 | Search shows senders and messages only, no totals | Plan | Handoff §2.17 over study `03` §16.3 |
+| D21 | Theme page has all of Kuber's families plus Airmail, the default. Wallpaper colours are off by default | User | The board leaves out three of Kuber's |
+| D20 | Notification buttons are fixed per kind, as handoff §10 | Plan | The study's setting is gone |
+| D19 | Lock screen default is "Sender only" | Plan | From the board. The study said sender and text |
+| D18 | Full screen alerts ship, off until the user allows them, with a pop-up fallback | User | Over the advice in study `04b` |
+| D17 | Header default is Tall | Plan | Handoff §2.3 |
+| D16 | The main button is always the lowest one | Plan | Handoff §2.8, unlike Kuber |
+| D15 | Motion setting as in Kuber: Auto, Expressive, Subtle, Off | User | Over polish prompt B2 |
+| D14 | `specs/design` is never committed | User | Listed as read-only. It is in `.gitignore` |
+| D13 | Build and test as a whole, without stopping after each phase | User | Stops: a failed speed gate, a decision only the user can make, anything needing the phone |
+| D12 | Blocked words and saved searches are gone. Search history keeps the last 20 | User | |
+| D11 | Out of v1: bubbles, widgets, two panes, custom bill reminders, automatic backups, blocking by number pattern, card-to-account links | Plan | As the study tags them |
+| D10 | "Did this arrive?" gets one silent standard notification under the Delivery switch, plus the card | Plan | |
+| D9 | Scheduling is for text only in v1. With a picture attached, Schedule is disabled and says so | Plan | |
+| D8 | Repo `github.com/singhgautam7/Sorted-SMS`, public before submission. Support email singhgautam.dev@gmail.com. Privacy link: `PRIVACY_POLICY.md` in the repo | Plan | |
+| D7 | Android 10, 14 and 17 emulator images may be downloaded. One new emulator runs at a time | Plan | 18 GB was free on 23 Dec 2026 |
+| D6 | Add to Kuber uses its existing link with type, amount and name, and the sheet shows only those. The rest goes in `kuber-link.md` | Plan | Hidden for foreign currencies |
+| D5 | The user creates the release key before the speed gate | Plan | A later key change would mean uninstalling |
+| D4 | MMS receiving moves to Phase 2. Sending MMS stays in Phase 6 | Plan | Otherwise a picture message could be lost at the phone gate |
+| D3 | Screens with no board are built from existing components with the study's wording. Each is listed below | Plan | |
+| D2 | No numbers button per chip. One line above the list. Analytics counts messages only | Plan | Handoff §2.1 and §2.11 |
+| D1 | One on/off switch per notification kind. No levels, no quiet hours: anything finer is a rule | Plan | Handoff §2.18. Order: blocked sender, first matching rule, muted chat, the kind's switch |
+
+## Screens built without a board
+None yet.
