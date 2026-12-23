@@ -4,6 +4,7 @@ import com.grs.sms.Graph
 import com.grs.sms.channel.ImportEvent
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -23,24 +24,28 @@ class Engine {
         listShown.complete(Unit)
     }
 
-    /** Returns at once and is harmless to repeat. */
-    fun wake() {
-        if (!Graph.role.held()) return
+    @Volatile
+    private var work: Job? = null
+
+    /** Returns at once and is harmless to repeat. The job of the run going on, for a receiver to wait for. */
+    fun wake(): Job? {
+        if (!Graph.role.held()) return null
         if (watching.compareAndSet(false, true)) watch()
-        if (!running.compareAndSet(false, true)) return
-        Graph.scope.launch {
+        if (!running.compareAndSet(false, true)) return work
+        return Graph.scope.launch {
             try {
+                // First: it needs only the index, and a receiver has little time.
+                Graph.sender.settle()
                 // Nothing to import: let the list come first. A boot or a receiver has no list, so not for long.
                 if (Graph.importer.done()) withTimeoutOrNull(LIST_MS) { listShown.await() }
                 Graph.importer.run()
                 Graph.sync.quickCheck()
-                Graph.sender.settle()
                 Graph.derive()
                 Graph.alarms.run()
             } finally {
                 running.set(false)
             }
-        }
+        }.also { work = it }
     }
 
     private fun watch() {

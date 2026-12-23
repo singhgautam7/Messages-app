@@ -149,4 +149,15 @@ class SystemTest {
         assertNull(parser.parse(Intent(Intent.ACTION_MAIN)))
         assertNull(parser.parse(null))
     }
+
+    @Test
+    fun aTimedSettingSetsTheAlarmAgain() = runBlocking {
+        val settings = com.grs.sms.system.Settings(androidx.test.core.app.ApplicationProvider.getApplicationContext()).also { it.resetAll() }
+        var planned = 0
+        val api = com.grs.sms.channel.SettingsApiImpl(settings) { planned++ }
+        api.set("money.reminderTime", 540L)
+        api.set("send.late", "ask")
+        api.set("otp.autoCopy", true)
+        assertEquals(2, planned)
+    }
 }

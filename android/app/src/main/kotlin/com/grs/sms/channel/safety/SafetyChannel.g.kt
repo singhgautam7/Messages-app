@@ -240,7 +240,9 @@ data class SafetyLock (
   val enabled: Boolean,
   val locked: Boolean,
   /** False without a screen lock: the app can't be locked then. */
-  val deviceSecure: Boolean
+  val deviceSecure: Boolean,
+  /** Why the app lock can't be turned on, in words to show. Null when it can. */
+  val reason: String? = null
 )
  {
   override fun toString() = "SafetyLock"
@@ -249,7 +251,8 @@ data class SafetyLock (
       val enabled = pigeonVar_list[0] as Boolean
       val locked = pigeonVar_list[1] as Boolean
       val deviceSecure = pigeonVar_list[2] as Boolean
-      return SafetyLock(enabled, locked, deviceSecure)
+      val reason = pigeonVar_list[3] as String?
+      return SafetyLock(enabled, locked, deviceSecure, reason)
     }
   }
   fun toList(): List<Any?> {
@@ -257,6 +260,7 @@ data class SafetyLock (
       enabled,
       locked,
       deviceSecure,
+      reason,
     )
   }
   override fun equals(other: Any?): Boolean {
@@ -267,7 +271,7 @@ data class SafetyLock (
       return true
     }
     val other = other as SafetyLock
-    return SafetyChannelPigeonUtils.deepEquals(this.enabled, other.enabled) && SafetyChannelPigeonUtils.deepEquals(this.locked, other.locked) && SafetyChannelPigeonUtils.deepEquals(this.deviceSecure, other.deviceSecure)
+    return SafetyChannelPigeonUtils.deepEquals(this.enabled, other.enabled) && SafetyChannelPigeonUtils.deepEquals(this.locked, other.locked) && SafetyChannelPigeonUtils.deepEquals(this.deviceSecure, other.deviceSecure) && SafetyChannelPigeonUtils.deepEquals(this.reason, other.reason)
   }
 
   override fun hashCode(): Int {
@@ -275,6 +279,7 @@ data class SafetyLock (
     result = 31 * result + SafetyChannelPigeonUtils.deepHash(this.enabled)
     result = 31 * result + SafetyChannelPigeonUtils.deepHash(this.locked)
     result = 31 * result + SafetyChannelPigeonUtils.deepHash(this.deviceSecure)
+    result = 31 * result + SafetyChannelPigeonUtils.deepHash(this.reason)
     return result
   }
 }

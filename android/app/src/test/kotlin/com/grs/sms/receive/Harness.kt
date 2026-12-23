@@ -45,10 +45,11 @@ class Harness {
         plainAfterMs: Long = 5_000,
         giveUpMs: Long = 8_000,
         rule: (IncomingSms, Arrival) -> Outcome? = { _, _ -> null },
+        muted: (StoreRow) -> Boolean = { false },
     ) = Receiver(
-        context, Kind.SMS, store, row, sort, on, notify, index,
+        context, Kind.SMS, store, row, sort, on, notify, index, derive = {},
         plain = notifier::plain, withdraw = notifier::withdraw, now = { f.clock },
-        plainAfterMs = plainAfterMs, giveUpMs = giveUpMs, rule = rule, enrich = {},
+        plainAfterMs = plainAfterMs, giveUpMs = giveUpMs, rule = rule, enrich = {}, muted = muted,
     )
 
     fun sms(address: String, body: String, at: Long = f.clock) = IncomingSms(address, body, at, at, 1)

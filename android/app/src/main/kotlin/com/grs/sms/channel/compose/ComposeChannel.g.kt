@@ -415,6 +415,8 @@ data class ComposeLimits (
 data class ComposeScheduled (
   val id: Long,
   val chatId: Long,
+  /** The sender's avatar colour, as in the chat list. */
+  val colorSeed: Long? = null,
   val title: String,
   val text: String,
   val atMs: Long,
@@ -431,20 +433,22 @@ data class ComposeScheduled (
     fun fromList(pigeonVar_list: List<Any?>): ComposeScheduled {
       val id = pigeonVar_list[0] as Long
       val chatId = pigeonVar_list[1] as Long
-      val title = pigeonVar_list[2] as String
-      val text = pigeonVar_list[3] as String
-      val atMs = pigeonVar_list[4] as Long
-      val subId = pigeonVar_list[5] as Long?
-      val simSlot = pigeonVar_list[6] as Long?
-      val errorId = pigeonVar_list[7] as String?
-      val missed = pigeonVar_list[8] as Boolean
-      return ComposeScheduled(id, chatId, title, text, atMs, subId, simSlot, errorId, missed)
+      val colorSeed = pigeonVar_list[2] as Long?
+      val title = pigeonVar_list[3] as String
+      val text = pigeonVar_list[4] as String
+      val atMs = pigeonVar_list[5] as Long
+      val subId = pigeonVar_list[6] as Long?
+      val simSlot = pigeonVar_list[7] as Long?
+      val errorId = pigeonVar_list[8] as String?
+      val missed = pigeonVar_list[9] as Boolean
+      return ComposeScheduled(id, chatId, colorSeed, title, text, atMs, subId, simSlot, errorId, missed)
     }
   }
   fun toList(): List<Any?> {
     return listOf(
       id,
       chatId,
+      colorSeed,
       title,
       text,
       atMs,
@@ -462,13 +466,14 @@ data class ComposeScheduled (
       return true
     }
     val other = other as ComposeScheduled
-    return ComposeChannelPigeonUtils.deepEquals(this.id, other.id) && ComposeChannelPigeonUtils.deepEquals(this.chatId, other.chatId) && ComposeChannelPigeonUtils.deepEquals(this.title, other.title) && ComposeChannelPigeonUtils.deepEquals(this.text, other.text) && ComposeChannelPigeonUtils.deepEquals(this.atMs, other.atMs) && ComposeChannelPigeonUtils.deepEquals(this.subId, other.subId) && ComposeChannelPigeonUtils.deepEquals(this.simSlot, other.simSlot) && ComposeChannelPigeonUtils.deepEquals(this.errorId, other.errorId) && ComposeChannelPigeonUtils.deepEquals(this.missed, other.missed)
+    return ComposeChannelPigeonUtils.deepEquals(this.id, other.id) && ComposeChannelPigeonUtils.deepEquals(this.chatId, other.chatId) && ComposeChannelPigeonUtils.deepEquals(this.colorSeed, other.colorSeed) && ComposeChannelPigeonUtils.deepEquals(this.title, other.title) && ComposeChannelPigeonUtils.deepEquals(this.text, other.text) && ComposeChannelPigeonUtils.deepEquals(this.atMs, other.atMs) && ComposeChannelPigeonUtils.deepEquals(this.subId, other.subId) && ComposeChannelPigeonUtils.deepEquals(this.simSlot, other.simSlot) && ComposeChannelPigeonUtils.deepEquals(this.errorId, other.errorId) && ComposeChannelPigeonUtils.deepEquals(this.missed, other.missed)
   }
 
   override fun hashCode(): Int {
     var result = javaClass.hashCode()
     result = 31 * result + ComposeChannelPigeonUtils.deepHash(this.id)
     result = 31 * result + ComposeChannelPigeonUtils.deepHash(this.chatId)
+    result = 31 * result + ComposeChannelPigeonUtils.deepHash(this.colorSeed)
     result = 31 * result + ComposeChannelPigeonUtils.deepHash(this.title)
     result = 31 * result + ComposeChannelPigeonUtils.deepHash(this.text)
     result = 31 * result + ComposeChannelPigeonUtils.deepHash(this.atMs)

@@ -7,48 +7,18 @@ import com.grs.sms.data.MessageEntity
 import com.grs.sms.data.MmsState
 
 /**
- * FTS prefix match with the filters as SQL, newest first, by keyset. An amount is the one filter SQLite can't
- * answer, so those rows are read in batches and checked here.
+ * FTS prefix match with the filters as SQL, newest first, by keyset. An amount matches transactions only, by the
+ * `money_txn` table's parsed amount.
  */
 class Search(private val db: Db) {
     private val messages = db.messages()
 
-    fun page(q: SearchQuery, date: Long, id: Long, limit: Int): List<MessageEntity> {
-        if (q.amountFrom == null && q.amountTo == null) return messages.byIds(ids(q, date, id, limit))
-        val out = ArrayList<MessageEntity>()
-        scan(q, date, id) { found ->
-            out += found
-            out.size < limit
-        }
-        return out.take(limit)
-    }
+    fun page(q: SearchQuery, date: Long, id: Long, limit: Int): List<MessageEntity> = messages.byIds(ids(q, date, id, limit))
 
-    // ponytail: with an amount every candidate is read once to count. A column of amounts if 150 ms is ever missed.
     fun count(q: SearchQuery): Long {
-        if (q.amountFrom == null && q.amountTo == null) {
-            val (where, args) = where(q)
-            return db.query(SimpleSQLiteQuery("SELECT COUNT(*) FROM message m WHERE $where", args.toTypedArray()))
-                .use { if (it.moveToFirst()) it.getLong(0) else 0 }
-        }
-        var n = 0L
-        scan(q, Long.MAX_VALUE, Long.MAX_VALUE) { n += it.size; true }
-        return n
-    }
-
-    private fun scan(q: SearchQuery, fromDate: Long, fromId: Long, take: (List<MessageEntity>) -> Boolean) {
-        var date = fromDate
-        var id = fromId
-        while (true) {
-            val batch = messages.byIds(ids(q, date, id, BATCH))
-            if (batch.isEmpty()) return
-            val bodies = messages.bodies(batch.map { it.id }).associate { it.id to it.body }
-            val found = batch.filter { m ->
-                amounts(bodies[m.id].orEmpty()).any { it >= (q.amountFrom ?: 0.0) && it <= (q.amountTo ?: Double.MAX_VALUE) }
-            }
-            if (!take(found) || batch.size < BATCH) return
-            date = batch.last().dateMs
-            id = batch.last().id
-        }
+        val (where, args) = where(q)
+        return db.query(SimpleSQLiteQuery("SELECT COUNT(*) FROM message m WHERE $where", args.toTypedArray()))
+            .use { if (it.moveToFirst()) it.getLong(0) else 0 }
     }
 
     private fun ids(q: SearchQuery, date: Long, id: Long, limit: Int): List<Long> {
@@ -77,6 +47,18 @@ class Search(private val db: Db) {
         if (q.unread) add("m.read = 0 AND m.incoming = 1")
         if (q.starred) add("m.starred = 1")
         if (q.hasAttachment) add("m.kind = 1 AND m.mms_state = ${MmsState.READY}")
+        if (q.amountFrom != null || q.amountTo != null) {
+            // The amount the money reader found, or the user's correction of it.
+            val from = q.amountFrom?.let { Math.round(it * 100) } ?: 0L
+            val to = q.amountTo?.let { Math.round(it * 100) } ?: Long.MAX_VALUE
+            add(
+                "m.id IN (SELECT message_id FROM money_txn WHERE ${hundredths("amount", "currency")} BETWEEN ? AND ? " +
+                    "AND fingerprint NOT IN (SELECT fingerprint FROM money_edit WHERE amount IS NOT NULL) " +
+                    "UNION ALL SELECT t.message_id FROM money_edit e JOIN money_txn t ON t.fingerprint = e.fingerprint " +
+                    "WHERE ${hundredths("e.amount", "IFNULL(e.currency, t.currency)")} BETWEEN ? AND ?)",
+                from, to, from, to,
+            )
+        }
         if (q.hasLink) {
             add("m.id IN (SELECT rowid FROM message_fts WHERE body LIKE '%http://%' OR body LIKE '%https://%' OR body LIKE '%www.%')")
         }
@@ -84,15 +66,17 @@ class Search(private val db: Db) {
     }
 
     companion object {
-        private const val BATCH = 500
+        /** Amounts are kept in each currency's smallest unit: yen has no decimals, the dinar three. */
+        private val PLACES = java.util.Currency.getAvailableCurrencies().groupBy({ it.defaultFractionDigits }, { "'${it.currencyCode}'" })
+
+        private fun hundredths(amount: String, currency: String) =
+            "$amount * CASE WHEN $currency IN (${PLACES[0].orEmpty().joinToString()}) THEN 100 " +
+                "WHEN $currency IN (${PLACES[3].orEmpty().joinToString()}) THEN 0.1 ELSE 1 END"
+
         private val WORD = Regex("[\\p{L}\\p{M}\\p{N}]+")
-        private val AMOUNT = Regex("(?i)(?:₹|\\brs\\.?|\\binr)\\s*([\\d,]+(?:\\.\\d+)?)")
 
         /** Every word as a prefix. Lower case, so that AND, OR and NEAR are only words. Null matches everything. */
         fun match(text: String): String? =
             WORD.findAll(text.lowercase()).map { "${it.value}*" }.joinToString(" ").ifEmpty { null }
-
-        fun amounts(body: String): List<Double> =
-            AMOUNT.findAll(body).mapNotNull { it.groupValues[1].replace(",", "").toDoubleOrNull() }.toList()
     }
 }

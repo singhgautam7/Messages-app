@@ -2,6 +2,8 @@ package com.grs.sms.receive
 
 import android.app.Notification
 import com.grs.sms.data.Kind
+import com.grs.sms.rules.Outcome
+import com.grs.sms.rules.Style
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -24,7 +26,11 @@ class ReceiverTest {
         error("released")
     }
 
-    @After fun release() = stuck.countDown()
+    /** Waits for the threads let go: a late one would post into the next test's notifications. */
+    @After fun release() {
+        stuck.countDown()
+        Thread.getAllStackTraces().keys.filter { it.name.startsWith("receive") }.forEach { it.join(10_000) }
+    }
 
     private fun Harness.check(receiver: Receiver, stored: Int = 1) = with(receiver) {
         h.notifier.cancelRead(emptyList())
@@ -116,6 +122,23 @@ class ReceiverTest {
             receiver().receive(sms("+919800000001", "three", f.clock + 2))
             assertEquals(1, shown.size)
             assertEquals(3, stored())
+        }
+    }
+
+    @Test fun aMutedParcelIsQuietUnlessARuleIsLoud() {
+        with(h) {
+            receiver(muted = { true }).receive(sms("VM-SWFTEX", "Your parcel is out for delivery"))
+            assertEquals(0, shown.size)
+            receiver(muted = { error("x") }).receive(sms("VM-SWFTEX", "Your parcel has arrived", f.clock + 1))
+            assertEquals(1, shown.size)
+            notifier.withdraw(shown.single().tag)
+            val loud = Outcome(1, Style.LOUD, null, false, null)
+            receiver(muted = { true }, rule = { _, _ -> loud }).receive(sms("VM-SWFTEX", "Delivery code 1234", f.clock + 2))
+            assertEquals(1, shown.size)
+            notifier.withdraw(shown.single().tag)
+            // Only a delivery text waits for the parcels.
+            receiver(muted = { true }).receive(sms("+919800000001", "Reached home", f.clock + 3))
+            assertEquals(1, shown.size)
         }
     }
 

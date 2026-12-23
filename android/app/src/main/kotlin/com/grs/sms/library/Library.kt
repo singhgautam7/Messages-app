@@ -19,7 +19,9 @@ import com.grs.sms.channel.ScamReason
 import com.grs.sms.channel.SearchQuery
 import com.grs.sms.channel.SenderEntry
 import com.grs.sms.channel.SenderKind
+import com.grs.sms.channel.colorSeed
 import com.grs.sms.channel.failed
+import com.grs.sms.compose.ScheduledState
 import com.grs.sms.data.ChatEntity
 import com.grs.sms.data.Contacts
 import com.grs.sms.data.Db
@@ -107,6 +109,9 @@ class Library(
             }
             if (error != null) break
         }
+        // A chat with nothing left takes its texts for later with it.
+        val parkAs = if (keep) ScheduledState.PARKED else ScheduledState.DELETED
+        rows.map { it.chatId }.distinct().chunked(500).forEach { db.scheduled().park(it, parkAs) }
         return done(batch, keep, error)
     }
 
@@ -162,7 +167,10 @@ class Library(
             try {
                 val id = binStore.write(item.kind, org.json.JSONObject(item.row), dir(item.id))
                 // A read that fails here is put right by the next sync.
-                store.rows(item.kind, listOf(id)).orNull()?.let { index.add(it) }
+                store.rows(item.kind, listOf(id)).orNull()?.let { rows ->
+                    val chatIds = index.add(rows).mapNotNull { messages.byId(it)?.chatId }
+                    db.scheduled().unpark(chatIds, now())
+                }
                 forget(listOf(item.id))
             } catch (e: Exception) {
                 error = StoreError.FAILED
@@ -188,7 +196,7 @@ class Library(
         val rows = items.map {
             BinRow(
                 binId = it.id, title = it.title, kind = SenderKind.ofRaw(it.type) ?: SenderKind.NUMBER,
-                colorSeed = it.senderKey.hashCode().toLong(), photoUri = it.photoUri, isContact = it.isContact,
+                colorSeed = colorSeed(it.senderKey), photoUri = it.photoUri, isContact = it.isContact,
                 text = if (it.isOtp) "OTP message" else it.preview, otp = it.isOtp, timeMs = it.dateMs,
                 daysLeft = if (days == 0) null else (days - (now() - it.deletedAt) / DAY).coerceAtLeast(0),
             )
@@ -267,7 +275,7 @@ class Library(
         senderKey = key,
         title = chat?.contactName ?: chat?.address ?: key,
         kind = chat?.let { SenderKind.ofRaw(it.type) } ?: SenderKind.NUMBER,
-        colorSeed = key.hashCode().toLong(),
+        colorSeed = colorSeed(key),
         photoUri = chat?.photoUri,
         isContact = chat != null && chat.type != SenderType.GROUP && chat.contactName != null,
         address = chat?.address ?: key,

@@ -38,8 +38,9 @@ class ChatsApiImpl(
         val pinned = if (after == null) chats.pinned(chip.raw, unreadOnly) else emptyList()
         val rest = chats.page(chip.raw, unreadOnly, after?.first ?: Long.MAX_VALUE, after?.second ?: Long.MAX_VALUE, size)
         val sims = slots()
+        val later = scheduled(pinned + rest)
         ChatPage(
-            (pinned + rest).map { row(it, sims) },
+            (pinned + rest).map { row(it, sims, later) },
             rest.lastOrNull()?.takeIf { rest.size == size }?.let { "${it.lastDate}:${it.chatId}" },
         ).also { mark("start 2, list read") }
     }
@@ -49,11 +50,14 @@ class ChatsApiImpl(
         return if (parts.size == 2) parts[0] to parts[1] else null
     }
 
-    private fun row(r: ListRow, sims: Map<Int, Int>) = ChatRow(
+    /** One read for the whole page. */
+    private fun scheduled(rows: List<ListRow>) = db.scheduled().nextPerChat(rows.map { it.chatId }).associate { it.chatId to it.atMs }
+
+    private fun row(r: ListRow, sims: Map<Int, Int>, later: Map<Long, Long>) = ChatRow(
         chatId = r.chatId,
         title = r.contactName ?: r.address,
         kind = SenderKind.ofRaw(r.type) ?: SenderKind.NUMBER,
-        colorSeed = r.senderKey.hashCode().toLong(),
+        colorSeed = colorSeed(r.senderKey),
         photoUri = r.photoUri,
         isContact = r.type != SenderType.GROUP && r.contactName != null,
         preview = r.preview,
@@ -66,7 +70,7 @@ class ChatsApiImpl(
         muted = r.mutedUntil == -1L || r.mutedUntil > now(),
         scam = r.scam,
         errorId = errorId(r.error),
-        scheduledMs = r.sendAt.takeIf { r.state == SendState.QUEUED && it > 0 },
+        scheduledMs = later[r.chatId] ?: r.sendAt.takeIf { r.state == SendState.QUEUED && it > 0 },
         otpCode = if (r.isOtp) codeOf(db.messages().body(r.messageId).orEmpty()) else null,
         messageId = r.messageId,
     )
@@ -143,7 +147,8 @@ class ChatsApiImpl(
         val after = parseCursor(cursor)
         val rows = db.chats().listed(if (blocked) Place.BLOCKED else Place.ARCHIVED, after?.first ?: Long.MAX_VALUE, after?.second ?: Long.MAX_VALUE, size)
         val sims = slots()
-        ChatPage(rows.map { row(it, sims) }, rows.lastOrNull()?.takeIf { rows.size == size }?.let { "${it.lastDate}:${it.chatId}" })
+        val later = scheduled(rows)
+        ChatPage(rows.map { row(it, sims, later) }, rows.lastOrNull()?.takeIf { rows.size == size }?.let { "${it.lastDate}:${it.chatId}" })
     }
 
     override suspend fun libraryCounts() = withContext(io) { library().counts() }
@@ -158,6 +163,9 @@ class ChatsApiImpl(
 
     override suspend fun removeSearch(query: String?) = withContext(io) { library().removeSearch(query) }
 }
+
+/** The avatar colour of a sender, the same on every screen. */
+internal fun colorSeed(senderKey: String): Long = senderKey.hashCode().toLong()
 
 /** Rows A and E of the study's `07`: role lost, no SMS permission, write failed. */
 internal fun failed(error: StoreError) = Result(

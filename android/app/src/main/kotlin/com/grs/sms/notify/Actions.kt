@@ -16,6 +16,7 @@ import com.grs.sms.Category
 import com.grs.sms.Graph
 import com.grs.sms.MainActivity
 import com.grs.sms.R
+import com.grs.sms.compose.ComposeFeature
 import com.grs.sms.data.Db
 import com.grs.sms.data.Index
 import com.grs.sms.store.SmsStore
@@ -135,9 +136,9 @@ class ActionReceiver : BroadcastReceiver() {
             CLOSE -> parcel?.let { closeParcel(it) }.also { notifier.withdraw(tag) }
             DISMISS -> notifier.withdraw(tag)
             // The one send a button does, asked for by a tap. The sender refuses a second.
-            RETRY -> intent.getStringExtra(MESSAGE)?.toLongOrNull()?.let {
-                if (Graph.sender.retry(it, -1).ok) notifier.withdraw(tag)
-            }
+            // The sender takes this notification down, and puts it up again if it fails at once.
+            RETRY -> intent.getStringExtra(MESSAGE)?.toLongOrNull()?.let { Graph.sender.retry(it, -1) }
+            SEND_NOW -> intent.getStringExtra(MESSAGE)?.toLongOrNull()?.let { ComposeFeature.sendNow(it) }
         }
     }
 
@@ -152,6 +153,8 @@ class ActionReceiver : BroadcastReceiver() {
         const val CLOSE = "com.grs.sms.CLOSE"
         const val DISMISS = "com.grs.sms.DISMISS"
         const val RETRY = "com.grs.sms.RETRY"
+        /** A missed scheduled text; [MESSAGE] is its scheduled row. */
+        const val SEND_NOW = "com.grs.sms.SEND_NOW"
         /** Only for [CopyActivity]: opens a chat. */
         const val OPEN = "com.grs.sms.OPEN"
         const val TAG = "tag"

@@ -57,9 +57,13 @@ class ComposeScheduled {
     this.simSlot,
     this.errorId,
     required this.missed,
+    this.colorSeed,
   });
   int id;
   int chatId;
+
+  /// The sender's avatar colour, as in the chat list.
+  int? colorSeed;
   String title;
   String text;
   int atMs;

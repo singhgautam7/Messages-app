@@ -16,7 +16,7 @@ import org.json.JSONObject
 
 /**
  * What the user decided in the index itself: stars, moved messages, sender rules, blocked senders, and pinned,
- * archived, muted and half written chats. Keyed by fingerprint and sender.
+ * archived, muted, SIM locked and half written chats. Keyed by fingerprint and sender.
  */
 class CoreKeep(private val db: Db, private val index: Index, private val changes: Changes) : Keep {
     override val name = NAME
@@ -50,7 +50,7 @@ class CoreKeep(private val db: Db, private val index: Index, private val changes
                     db.safety().decidedChats().forEach {
                         a.put(
                             JSONObject().put("s", it.senderKey).put("pinned", it.pinned).put("archived", it.place == Place.ARCHIVED)
-                                .put("muted", it.mutedUntil).put("draft", it.draft ?: "").put("draftAt", it.draftAt),
+                                .put("muted", it.mutedUntil).putOpt("sim", it.simLock).put("draft", it.draft ?: "").put("draftAt", it.draftAt),
                         )
                     }
                 },
@@ -88,12 +88,16 @@ class CoreKeep(private val db: Db, private val index: Index, private val changes
             }
         }
         if (db.safety().block() > 0) changes.chats(emptyList(), emptyList())
+        // Rules and blocks reach the messages already here.
+        val senders = (saved.objects("rules") + saved.objects("flags")).mapNotNull { db.chats().byKey(it.getString("s"))?.id }.distinct()
+        senders.chunked(500).flatMap { db.messages().idsOf(it, Category.ALL) }.chunked(Index.RESORT).forEach { index.resort(it) }
         saved.objects("chats").forEach {
             val chat = db.chats().byKey(it.getString("s")) ?: return@forEach
             val ids = listOf(chat.id)
             if (it.optBoolean("pinned") && !chat.pinned) index.setPinned(ids, true)
             if (it.optBoolean("archived") && chat.place == Place.NORMAL) index.setArchived(ids, true)
             if (it.optLong("muted") != 0L && chat.mutedUntil == 0L) index.setMuted(ids, it.getLong("muted"))
+            if (it.has("sim") && chat.simLock == null) index.setSimLock(chat.id, it.getInt("sim"))
             val draft = it.optString("draft")
             if (draft.isNotEmpty() && chat.draft == null) index.saveDraft(chat.id, draft)
         }

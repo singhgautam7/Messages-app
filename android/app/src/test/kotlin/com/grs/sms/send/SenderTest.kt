@@ -52,6 +52,8 @@ class SenderTest {
     private lateinit var settings: Settings
     private val calls = Collections.synchronizedList(mutableListOf<Call>())
     private val waits = Collections.synchronizedList(mutableListOf<Wait>())
+    private val announced = mutableListOf<Pair<Long, Int>>()
+    private val withdrawn = mutableListOf<Long>()
     private var sims = listOf(SimInfo(1, 1, "A"))
     private var states = mapOf<Int, SimState>()
     private var onStep: (String) -> Unit = {}
@@ -72,6 +74,8 @@ class SenderTest {
             wait.gate.await()
         },
         step = { onStep(it) },
+        announce = { m, error -> announced += m.id to error },
+        withdraw = { withdrawn += it },
     )
 
     @Before
@@ -170,6 +174,21 @@ class SenderTest {
             assertEquals(SendState.SENT, state(id))
             assertEquals(2, storeType(id))
         }
+    }
+
+    @Test
+    fun aSendThatDoesNotGoIsAnnouncedAndWithdrawnWhenItDoes() = runBlocking {
+        val id = send().id!!
+        result(calls.last(), 0, NO_SERVICE)
+        assertEquals(listOf(id to 24), announced)
+        sender.retry(id, -1)
+        assertEquals(listOf(id), withdrawn)
+        f.clock += 180_000
+        sender.settle()
+        assertEquals(id to NOT_CONFIRMED, announced.last())
+        result(calls.last(), 0, OK)
+        assertEquals(2, withdrawn.size)
+        assertEquals(id, withdrawn.last())
     }
 
     @Test

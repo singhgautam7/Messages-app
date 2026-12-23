@@ -12,6 +12,7 @@ import com.grs.sms.data.Arrival
 import com.grs.sms.data.Kind
 import com.grs.sms.notify.Notifier
 import com.grs.sms.notify.Post
+import com.grs.sms.parcels.ParcelLines
 import com.grs.sms.rules.Decision
 import com.grs.sms.rules.Outcome
 import com.grs.sms.rules.RulesFeature
@@ -53,6 +54,8 @@ class Receiver(
     private val rule: (IncomingSms, Arrival) -> Outcome? = { m, arrival -> RulesFeature.store.outcome(m, arrival) },
     /** After indexing: what an announced message's notification can say more about it, such as its parcel. */
     private val enrich: (ref: Long) -> Unit = { runBlocking { RulesFeature.enrich(it) } },
+    /** Whether it belongs to a parcel the user muted. It may index the message to find out. */
+    private val muted: (StoreRow) -> Boolean = { runBlocking { ParcelLines.muted(it) } },
 ) {
     /**
      * Returns at once. [finish] is called exactly once, also when a step hangs. [after] runs after the last step,
@@ -99,7 +102,7 @@ class Receiver(
         } else {
             run.category = arrival.category
             try {
-                announce(run, arrival)
+                announce(run, arrival, saved)
             } catch (e: Throwable) {
                 run.plain()
             }
@@ -113,7 +116,7 @@ class Receiver(
         id?.let(after)
     }
 
-    private fun announce(run: Run, arrival: Arrival) {
+    private fun announce(run: Run, arrival: Arrival, saved: StoreRow) {
         // A blocked sender comes first, so a failing rule can't announce one. A message the store didn't take has no
         // other copy, so it is always shown.
         if (!run.notSaved && arrival.blocked) return run.quiet()
@@ -125,6 +128,9 @@ class Receiver(
             val muted = arrival.mutedUntil == -1L || arrival.mutedUntil > now()
             val decided = Decision.of(false, outcome, muted, on(arrival.category))
             if (!decided.announce) return run.quiet()
+            // A rule set to Loud or Full screen still passes. A failure here announces.
+            val passes = outcome?.style == Style.LOUD || outcome?.style == Style.FULL_SCREEN
+            if (!passes && arrival.category == Category.DELIVERY && runCatching { muted(saved) }.getOrDefault(false)) return run.quiet()
         }
         var used: String? = null
         val post = Post(

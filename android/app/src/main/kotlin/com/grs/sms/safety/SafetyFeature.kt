@@ -9,10 +9,10 @@ import com.grs.sms.data.Importer
 import com.grs.sms.data.SyncStateEntity
 import io.flutter.plugin.common.BinaryMessenger
 import java.io.File
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 
 /** Backup, app lock, reports. */
@@ -30,20 +30,36 @@ object SafetyFeature : Feature {
     }
 
     /** Once a process, from the first screen on. */
-    @OptIn(FlowPreview::class)
     private fun watch() {
         watching = true
         (Graph.app as Application).registerActivityLifecycleCallbacks(lock)
-        val snapshot = Snapshot(
+        snapshots()
+        Graph.scope.launch(Dispatchers.IO) { runCatching { snapshot.sync() } }
+    }
+
+    private val snapshot by lazy {
+        Snapshot(
             File(Graph.app.filesDir, "snapshot.json"),
             { Graph.features.mapNotNull { it.keep } },
             marked = { Graph.db.state().value(MARK) == 1L },
             mark = { Graph.db.state().put(SyncStateEntity(MARK, 1)) },
             imported = { Graph.db.state().value(Importer.DONE) == 1L },
         )
-        Graph.scope.launch(Dispatchers.IO) {
-            // ponytail: one writer, so no lock. Changes are gathered for three seconds.
-            Graph.allEvents.debounce(3_000).onStart { runCatching { snapshot.sync() } }.collect { runCatching { snapshot.sync() } }
+    }
+
+    /**
+     * Writes the snapshot three seconds after changes. Started with the index, so also in a process that only a
+     * receiver or a notification button started. It runs beside them and delays nothing.
+     */
+    fun snapshots() {
+        writer
+    }
+
+    @OptIn(FlowPreview::class)
+    private val writer by lazy {
+        // ponytail: one writer, so no lock.
+        Graph.scope.launch(Dispatchers.IO, CoroutineStart.UNDISPATCHED) {
+            Graph.allEvents.debounce(3_000).collect { runCatching { snapshot.sync() } }
         }
     }
 

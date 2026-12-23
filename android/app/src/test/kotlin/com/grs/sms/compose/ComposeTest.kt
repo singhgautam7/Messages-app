@@ -2,6 +2,7 @@ package com.grs.sms.compose
 
 import android.content.Intent
 import android.net.Uri
+import com.grs.sms.channel.Chip
 import com.grs.sms.channel.Result
 import com.grs.sms.data.Fixture
 import com.grs.sms.system.LaunchParser
@@ -49,6 +50,15 @@ class ComposeTest {
         scheduler.sendNow(id)
         assertEquals(1, sent.size)
         assertNull(row(id))
+    }
+
+    @Test
+    fun aChatRowShowsItsEarliestScheduledText() = runBlocking {
+        val message = f.index.addReceived(f.row(1, "+919800000001", "hi", f.clock))
+        val chat = f.db.messages().byId(message)!!.chatId
+        scheduler.schedule(0, chat, "second", clock + 9000, 1)
+        scheduler.schedule(0, chat, "first", clock + 5000, 1)
+        assertEquals(clock + 5000, f.chats.page(Chip.ALL, false, null, 10).rows.single().scheduledMs)
     }
 
     @Test

@@ -125,6 +125,7 @@ class SafetyLock {
     required this.enabled,
     required this.locked,
     required this.deviceSecure,
+    this.reason,
   });
 
   bool enabled;
@@ -134,11 +135,15 @@ class SafetyLock {
   /// False without a screen lock: the app can't be locked then.
   bool deviceSecure;
 
+  /// Why the app lock can't be turned on, in words to show. Null when it can.
+  String? reason;
+
   List<Object?> _toList() {
     return <Object?>[
       enabled,
       locked,
       deviceSecure,
+      reason,
     ];
   }
 
@@ -151,6 +156,7 @@ class SafetyLock {
       enabled: result[0]! as bool,
       locked: result[1]! as bool,
       deviceSecure: result[2]! as bool,
+      reason: result[3] as String?,
     );
   }
 
@@ -163,7 +169,7 @@ class SafetyLock {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(enabled, other.enabled) && _deepEquals(locked, other.locked) && _deepEquals(deviceSecure, other.deviceSecure);
+    return _deepEquals(enabled, other.enabled) && _deepEquals(locked, other.locked) && _deepEquals(deviceSecure, other.deviceSecure) && _deepEquals(reason, other.reason);
   }
 
   @override

@@ -4,6 +4,7 @@ import com.grs.sms.Graph
 import com.grs.sms.data.Db
 import com.grs.sms.notify.Notifier
 import com.grs.sms.notify.ParcelLine
+import com.grs.sms.store.StoreRow
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -22,6 +23,15 @@ object ParcelLines {
     suspend fun forMessage(messageId: Long): ParcelNews? {
         Graph.derive()
         return withContext(Dispatchers.IO) { read(Graph.db, ParcelsFeature.parcels, messageId, System.currentTimeMillis()) }
+    }
+
+    /** Before a new message is announced: is its parcel muted? Indexes and derives it only when some parcel is. */
+    suspend fun muted(row: StoreRow): Boolean {
+        if (Graph.db.parcels().overrides().none { it.kind == ParcelOverrideEntity.MUTED }) return false
+        val id = Graph.index.addReceived(row)
+        Graph.derive()
+        val parcel = Graph.db.parcels().parcelOf(id) ?: return false
+        return parcel != 0L && ParcelsFeature.parcels.muted(parcel)
     }
 
     internal fun read(db: Db, parcels: Parcels, messageId: Long, now: Long): ParcelNews? {

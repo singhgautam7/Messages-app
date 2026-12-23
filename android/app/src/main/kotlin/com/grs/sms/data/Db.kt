@@ -15,7 +15,7 @@ import androidx.room.RoomDatabase
         com.grs.sms.parcels.ParcelEntity::class, com.grs.sms.parcels.ParcelTextEntity::class, com.grs.sms.parcels.ParcelOverrideEntity::class,
         com.grs.sms.money.MoneyTxnEntity::class, com.grs.sms.money.MoneyTripEntity::class, com.grs.sms.money.MoneyEditEntity::class, com.grs.sms.money.MoneySetEntity::class,
     ],
-    version = 1,
+    version = 2,
 )
 abstract class Db : RoomDatabase() {
     abstract fun messages(): MessageDao

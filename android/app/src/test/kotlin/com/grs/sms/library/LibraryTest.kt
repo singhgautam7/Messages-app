@@ -6,6 +6,10 @@ import android.content.pm.ProviderInfo
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import com.grs.sms.Category
+import com.grs.sms.compose.ScheduledEntity
+import com.grs.sms.data.DerivedRow
+import com.grs.sms.money.MoneyStore
+import com.grs.sms.safety.CoreKeep
 import com.grs.sms.channel.SearchQuery
 import com.grs.sms.data.Fixture
 import com.grs.sms.data.Place
@@ -106,6 +110,48 @@ class LibraryTest {
     private fun chatOf(id: Long) = message(id)!!.chatId
     private fun query(text: String = "", from: Double? = null, to: Double? = null, link: Boolean = false) =
         SearchQuery(text = text, amountFrom = from, amountTo = to, unread = false, starred = false, hasLink = link, hasAttachment = false)
+
+    private fun readMoney() = MoneyStore(fx.db).update(
+        fx.db.messages().underived(100_000).map {
+            val chat = fx.db.chats().byId(it.chatId)!!
+            DerivedRow(it, chat.address, chat.senderKey, fx.db.messages().body(it.id)!!, false, "IN")
+        },
+    )
+
+    @Test fun aDeletedChatTakesItsScheduledTextsAndUndoBringsThemBack() = runBlocking {
+        val (a) = add("+919800000001" to "Reached")
+        val scheduled = fx.db.scheduled()
+        val row = scheduled.insert(ScheduledEntity(chatId = chatOf(a), text = "later", atMs = fx.clock + 60_000, zone = "", subId = 1, createdAt = 1))
+
+        library.setBlocked(listOf(chatOf(a)), true)
+        assertEquals(fx.clock + 60_000, scheduled.nextAt())
+
+        val done = library.deleteChats(listOf(chatOf(a)), 0)
+        assertNull(scheduled.nextAt())
+        assertTrue(scheduled.list(0).isEmpty())
+
+        library.undoDelete(done.id!!)
+        assertEquals(listOf(row), scheduled.list(0).map { it.id })
+        assertEquals(fx.clock + 60_000, scheduled.nextAt())
+
+        library.deleteChats(listOf(scheduled.byId(row)!!.chatId), 0)
+        scheduled.purge()
+        assertTrue("in the bin, so kept", scheduled.byId(row) != null)
+        library.emptyBin()
+        scheduled.purge()
+        assertNull(scheduled.byId(row))
+    }
+
+    @Test fun searchByAmountKnowsEachCurrencysDecimals() = runBlocking {
+        val (yen, dinar) = add("VM-HDFCBK-S" to "Rs.10.00 debited from A/c XX4821 at BlueKart", "VM-HDFCBK-S" to "Rs.20.00 debited from A/c XX4821 at BlueKart")
+        readMoney()
+        val sql = fx.db.openHelper.writableDatabase
+        sql.execSQL("UPDATE money_txn SET amount = 5000, currency = 'JPY' WHERE message_id = $yen")
+        sql.execSQL("UPDATE money_txn SET amount = 70125, currency = 'KWD' WHERE message_id = $dinar")
+        assertEquals(1L, library.search(query(from = 5000.0, to = 5000.0), null, 30).total)
+        assertEquals(1L, library.search(query(from = 70.0, to = 71.0), null, 30).total)
+        assertEquals(0L, library.search(query(from = 49.0, to = 51.0), null, 30).total)
+    }
 
     @Test fun deleteGoesToTheBinAndUndoBringsBackTheSameMessage() = runBlocking {
         val (a, b) = add("+919800000001" to "Reached, call you", "+919800000001" to "Bring curd")
@@ -234,6 +280,7 @@ class LibraryTest {
             "VM-BLUKRT-S" to "BlueKart sale at www.bluekart.example",
             "+919800000001" to "Send the address or call me",
         )
+        readMoney()
         fun ids(q: SearchQuery) = library.search(q, null, 10).messages.map { it.id }
         assertEquals(listOf(shop, bank), ids(query("bluek")))
         assertEquals(listOf(bank), ids(query("4821")))
@@ -293,32 +340,35 @@ class LibraryTest {
         fx.index.setPinned(listOf(chatOf(a)), true)
         library.moveChats(listOf(chatOf(b)), Category.PROMOTIONAL.id)
         library.addSearch("gate")
-        val keep = LibraryKeep({ fx.db }, { fx.index })
-        val saved = keep.save().toString()
+        fx.index.setSimLock(chatOf(a), 2)
+        val keeps = listOf(CoreKeep(fx.db, fx.index, fx.changes), LibraryKeep { fx.db })
+        val saved = keeps.map { it.save().toString() }
 
         fx.db.clearAllTables()
         val (a2, b2) = add("+919800000001" to "Gate code is 0912", "VM-SHOPZY-S" to "Hello")
-        keep.restore(org.json.JSONObject(saved))
-        keep.restore(org.json.JSONObject(saved))
+        repeat(2) { keeps.zip(saved).forEach { (keep, json) -> keep.restore(org.json.JSONObject(json)) } }
 
         assertTrue(message(a2)!!.starred)
         assertTrue(fx.db.chats().byId(chatOf(a2))!!.pinned)
         assertEquals(Category.PROMOTIONAL.id, message(b2)!!.category)
+        assertEquals(2, fx.db.chats().byId(chatOf(a2))!!.simLock)
         assertEquals(listOf("gate"), library.searchHistory())
     }
 
     @Test fun searchAnswersInTimeOnTwentyThousandMessages() = runBlocking {
         val rows = (1..20_000).map {
-            fx.row(it.toLong(), "+9198000${10_000 + it % 200}", "message $it about Rs.${it % 9000} at BlueKart", 1_700_000_000_000 + it * 1000L)
+            fx.row(it.toLong(), "VM-BNK${'A' + it % 20}-S", "Rs.${it % 9000}.00 debited from A/c XX4821 at BlueKart message $it", 1_700_000_000_000 + it * 1000L)
         }
         rows.chunked(2000).forEach { fx.index.add(it) }
+        readMoney()
         library.search(query("blue"), null, 30)
         for (q in listOf(query("blue"), query("mess 19999"), query(from = 100.0, to = 200.0))) {
             val start = System.nanoTime()
             val found = library.search(q, null, 30)
             val ms = (System.nanoTime() - start) / 1_000_000
             println("search '${q.text}' ${q.amountFrom}: $ms ms, ${found.total}")
-            assertTrue("$ms ms", ms < 1000)
+            assertTrue("$ms ms", ms < if (q.amountFrom != null) 150 else 1000)
+            assertTrue(found.total!! > 0)
         }
     }
 

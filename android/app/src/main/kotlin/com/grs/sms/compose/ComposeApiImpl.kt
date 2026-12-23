@@ -1,5 +1,6 @@
 package com.grs.sms.compose
 
+import com.grs.sms.channel.colorSeed
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.ClipData
@@ -185,7 +186,7 @@ class ComposeApiImpl(private val context: Context, private val media: Media, pri
             rows.map { row ->
                 val chat = Graph.db.chats().byId(row.chatId)
                 ComposeScheduled(
-                    row.id, row.chatId, chat?.contactName ?: chat?.address.orEmpty(), row.text, row.atMs, row.subId.toLong(),
+                    row.id, row.chatId, chat?.senderKey?.let(::colorSeed), chat?.contactName ?: chat?.address.orEmpty(), row.text, row.atMs, row.subId.toLong(),
                     slots[row.subId]?.toLong(), row.error.takeIf { it > 0 }?.let { "E-%02d".format(it) }, row.state == ScheduledState.MISSED,
                 )
             }

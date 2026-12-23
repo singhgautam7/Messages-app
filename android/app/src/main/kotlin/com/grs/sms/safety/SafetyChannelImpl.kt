@@ -26,7 +26,11 @@ class SafetyChannelImpl(
 
     override fun lockState(): SafetyLock {
         lock.check(context)
-        return SafetyLock(com.grs.sms.Graph.settings.bool("privacy.appLock"), lock.locked, lock.secure(context))
+        val secure = lock.secure(context)
+        return SafetyLock(
+            com.grs.sms.Graph.settings.bool("privacy.appLock"), lock.locked, secure,
+            if (secure) null else NO_SCREEN_LOCK,
+        )
     }
 
     override suspend fun unlock(): Boolean = withContext(Dispatchers.Main) { prompts()?.let { lock.ask(it) } ?: false }
@@ -93,5 +97,6 @@ class SafetyChannelImpl(
 
     private companion object {
         const val CONFIRMED = "lockConfirmed"
+        const val NO_SCREEN_LOCK = "Set up a screen lock on your phone first."
     }
 }

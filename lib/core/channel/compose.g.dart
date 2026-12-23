@@ -335,6 +335,7 @@ class ComposeScheduled {
   ComposeScheduled({
     required this.id,
     required this.chatId,
+    this.colorSeed,
     required this.title,
     required this.text,
     required this.atMs,
@@ -347,6 +348,9 @@ class ComposeScheduled {
   int id;
 
   int chatId;
+
+  /// The sender's avatar colour, as in the chat list.
+  int? colorSeed;
 
   String title;
 
@@ -368,6 +372,7 @@ class ComposeScheduled {
     return <Object?>[
       id,
       chatId,
+      colorSeed,
       title,
       text,
       atMs,
@@ -386,13 +391,14 @@ class ComposeScheduled {
     return ComposeScheduled(
       id: result[0]! as int,
       chatId: result[1]! as int,
-      title: result[2]! as String,
-      text: result[3]! as String,
-      atMs: result[4]! as int,
-      subId: result[5] as int?,
-      simSlot: result[6] as int?,
-      errorId: result[7] as String?,
-      missed: result[8]! as bool,
+      colorSeed: result[2] as int?,
+      title: result[3]! as String,
+      text: result[4]! as String,
+      atMs: result[5]! as int,
+      subId: result[6] as int?,
+      simSlot: result[7] as int?,
+      errorId: result[8] as String?,
+      missed: result[9]! as bool,
     );
   }
 
@@ -405,7 +411,7 @@ class ComposeScheduled {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(id, other.id) && _deepEquals(chatId, other.chatId) && _deepEquals(title, other.title) && _deepEquals(text, other.text) && _deepEquals(atMs, other.atMs) && _deepEquals(subId, other.subId) && _deepEquals(simSlot, other.simSlot) && _deepEquals(errorId, other.errorId) && _deepEquals(missed, other.missed);
+    return _deepEquals(id, other.id) && _deepEquals(chatId, other.chatId) && _deepEquals(colorSeed, other.colorSeed) && _deepEquals(title, other.title) && _deepEquals(text, other.text) && _deepEquals(atMs, other.atMs) && _deepEquals(subId, other.subId) && _deepEquals(simSlot, other.simSlot) && _deepEquals(errorId, other.errorId) && _deepEquals(missed, other.missed);
   }
 
   @override

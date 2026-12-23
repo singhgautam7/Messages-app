@@ -17,6 +17,7 @@ object LibraryFeature : Feature {
                 Graph.deriver.pruneNext.set(true)
                 Graph.derive()
                 Graph.events.tryEmit(DataEvent("library"))
+                Graph.events.tryEmit(DataEvent("scheduled"))
                 Graph.alarms.plan()
             },
             scope = Graph.scope,
@@ -25,5 +26,5 @@ object LibraryFeature : Feature {
     }
 
     override val due: Due get() = library
-    override val keep: Keep by lazy { LibraryKeep({ Graph.db }, { Graph.index }) }
+    override val keep: Keep by lazy { LibraryKeep { Graph.db } }
 }

@@ -48,7 +48,7 @@ class ThreadApiImpl(
             title = chat.contactName ?: chat.address,
             address = chat.address,
             kind = SenderKind.ofRaw(chat.type) ?: SenderKind.NUMBER,
-            colorSeed = chat.senderKey.hashCode().toLong(),
+            colorSeed = colorSeed(chat.senderKey),
             photoUri = chat.photoUri,
             isContact = !group && chat.contactName != null,
             members = if (group) chat.address.lines().map { names[keyOf(it)]?.name ?: it } else emptyList(),

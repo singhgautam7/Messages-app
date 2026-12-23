@@ -27,6 +27,8 @@ import com.grs.sms.mms.MmsSender
 import com.grs.sms.mms.Pdu
 import com.grs.sms.mms.PduReader
 import com.grs.sms.mms.pdu.PduHeaders
+import com.grs.sms.notify.Notifier
+import com.grs.sms.notify.errorWords
 import com.grs.sms.sim.SimInfo
 import com.grs.sms.sim.SimPick
 import com.grs.sms.sim.SimSetting
@@ -79,6 +81,10 @@ class Sender(
     private val wait: suspend (Long) -> Unit = { delay(it) },
     /** Called after each step of a send, so a test can stop the process there. */
     private val step: (String) -> Unit = {},
+    /** A send ended as failed or not confirmed: its notification. */
+    private val announce: (MessageEntity, Int) -> Unit = { m, error -> announceFailed(db, m, error) },
+    /** It is on its way again, went, or is gone. */
+    private val withdraw: (Long) -> Unit = { id -> runCatching { Graph.notifier.withdraw("fail:$id") } },
 ) {
     fun interface Radio {
         fun send(subId: Int, to: String, parts: List<String>, sent: List<PendingIntent>, delivered: List<PendingIntent>?)
@@ -259,7 +265,7 @@ class Sender(
         }
         if (attempt != attemptOf(id)) return@locked
         val error = MmsSender.errorFor(resultCode, httpStatus)
-        if (error == NOT_CONFIRMED) index.setState(m.id, SendState.NOT_CONFIRMED, NOT_CONFIRMED) else finish(m, SendState.FAILED, error, resultCode)
+        if (error == NOT_CONFIRMED) unsure(m) else finish(m, SendState.FAILED, error, resultCode)
     }
 
     /** One part's delivery report. */
@@ -301,6 +307,12 @@ class Sender(
         // Without the role the store refuses. The index still has the truth.
         if (m.kind == Kind.SMS) store.setType(m.providerId, box, code) else store.setMmsBox(m.providerId, box)
         index.setState(m.id, newState, error)
+        if (newState == SendState.FAILED) announce(m, error) else withdraw(m.id)
+    }
+
+    private suspend fun unsure(m: MessageEntity) {
+        index.setState(m.id, SendState.NOT_CONFIRMED, NOT_CONFIRMED)
+        announce(m, NOT_CONFIRMED)
     }
 
     // ── waiting and waking ──
@@ -313,7 +325,7 @@ class Sender(
     }
 
     private suspend fun expire(id: Long) {
-        if (messages.byId(id)?.state == SendState.SENDING) index.setState(id, SendState.NOT_CONFIRMED, NOT_CONFIRMED)
+        messages.byId(id)?.takeIf { it.state == SendState.SENDING }?.let { unsure(it) }
     }
 
     /**
@@ -367,6 +379,7 @@ class Sender(
         first()
         index.remove(listOf(m.id))
         state.forget("claim:${m.id}")
+        withdraw(m.id)
         return Result(true)
     }
 
@@ -382,6 +395,7 @@ class Sender(
         if (outbox is Stored.Failed && outbox.error != StoreError.FAILED) return@locked failed(outbox.error)
         val attempt = newAttempt(m.id)
         if (!index.claimRetry(m.id, sim)) return@locked Result(false, id = m.id)
+        withdraw(m.id)
         // What failed last time is tried again.
         state.parts(m.id).filter { it.state == SendState.FAILED }.forEach { state.put(it.copy(state = SendState.SENDING, resultCode = 0)) }
         transmit(messages.byId(m.id)!!, attempt, sim)
@@ -482,6 +496,16 @@ class Sender(
         // ponytail: a fixed 30 a minute. Back off further if a phone still refuses.
         private const val SPACE_MS = 2_000L
         private val LIMIT_CODES = listOf(5, 106)
+
+        private fun announceFailed(db: Db, m: MessageEntity, error: Int) {
+            runCatching {
+                val chat = db.chats().byId(m.chatId) ?: return
+                Graph.notifier.failed(
+                    m.id, chat.id, chat.contactName ?: chat.address, db.messages().body(m.id).orEmpty(), errorWords(error),
+                    Notifier.ref(m.kind, m.providerId),
+                )
+            }
+        }
 
         /** Part states that mean the network took it. */
         private val GONE = listOf(SendState.SENT, SendState.DELIVERED, SendState.NOT_DELIVERED)

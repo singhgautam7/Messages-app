@@ -10,12 +10,15 @@ import 'package:pigeon/pigeon.dart';
   ),
 )
 class SafetyLock {
-  SafetyLock({required this.enabled, required this.locked, required this.deviceSecure});
+  SafetyLock({required this.enabled, required this.locked, required this.deviceSecure, this.reason});
   bool enabled;
   bool locked;
 
   /// False without a screen lock: the app can't be locked then.
   bool deviceSecure;
+
+  /// Why the app lock can't be turned on, in words to show. Null when it can.
+  String? reason;
 }
 
 enum SafetyPhase { idle, writing, needPassword, reading, preview, restoring, saved, restored, failed }

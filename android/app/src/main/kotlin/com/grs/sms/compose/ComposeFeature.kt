@@ -1,18 +1,12 @@
 package com.grs.sms.compose
 
-import android.app.NotificationManager
-import android.app.PendingIntent
-import android.content.Intent
-import androidx.core.app.NotificationCompat
 import com.grs.sms.Feature
 import com.grs.sms.Graph
 import com.grs.sms.Keep
-import com.grs.sms.MainActivity
-import com.grs.sms.R
 import com.grs.sms.channel.DataEvent
 import com.grs.sms.channel.compose.ComposeApi
+import com.grs.sms.notify.errorWords
 import com.grs.sms.system.Due
-import com.grs.sms.system.LaunchParser
 import io.flutter.plugin.common.BinaryMessenger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -29,10 +23,13 @@ object ComposeFeature : Feature {
             late = { Graph.settings.string("send.late") },
             changed = {
                 Graph.events.tryEmit(DataEvent("scheduled"))
+                // The chat rows show the next one.
+                Graph.changes.chats(emptyList(), emptyList())
                 // Never waited for: the alarm's own lock may be held right now.
                 Graph.scope.launch { Graph.alarms.plan() }
             },
             failed = ::notifyFailed,
+            withdraw = { Graph.notifier.withdraw("late:$it") },
         )
     }
 
@@ -45,21 +42,15 @@ object ComposeFeature : Feature {
 
     override val due: Due get() = scheduler
 
+    /** The button of a missed text's notification. */
+    suspend fun sendNow(id: Long) = scheduler.sendNow(id)
+
     private fun notifyFailed(row: ScheduledEntity, missed: Boolean) {
         runCatching {
-            Graph.notifier.channels()
-            val open = Intent(Graph.app, MainActivity::class.java).putExtra(LaunchParser.EXTRA_CHAT_ID, row.chatId)
-            // Words from the error catalogue. No message text here.
-            val words = if (missed) "A scheduled message wasn't sent on time." else "A scheduled message wasn't sent."
-            val notification = NotificationCompat.Builder(Graph.app, "sending")
-                .setSmallIcon(R.drawable.ic_stat_messages)
-                .setContentTitle(words)
-                .setAutoCancel(true)
-                .setContentIntent(
-                    PendingIntent.getActivity(Graph.app, row.id.toInt(), open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT),
-                )
-                .build()
-            Graph.app.getSystemService(NotificationManager::class.java).notify("scheduled", row.id.toInt(), notification)
+            val chat = Graph.db.chats().byId(row.chatId) ?: return
+            val to = chat.contactName ?: chat.address
+            if (missed) Graph.notifier.late(row.id, chat.id, to, row.text)
+            else Graph.notifier.late(row.id, chat.id, to, row.text, errorWords(row.error))
         }
     }
 

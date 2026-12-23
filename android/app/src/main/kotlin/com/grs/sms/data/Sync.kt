@@ -69,6 +69,7 @@ class Sync(
         var added = 0
         var removed = 0
         var reset = false
+        val emptied = HashSet<Long>()
         for (kind in KINDS) {
             // The index first: a message that arrives in between is then in the store and not yet "gone".
             val here = messages.lights(kind).associateBy { it.providerId }
@@ -78,6 +79,7 @@ class Sync(
             val gone = here.values.filter { it.providerId !in ids }.map { it.id }
             val kept = there.count { here[it.id]?.dateMs == it.dateMs }
             if (here.size >= 10 && kept < here.size / 2) reset = true
+            gone.forEach { id -> messages.byId(id)?.let { emptied += it.chatId } }
             index.remove(gone)
             removed += gone.size
 
@@ -98,6 +100,9 @@ class Sync(
                 ?: return Outcome(false, added, removed)
             index.add(newest)
         }
+        // Only now, as a row read again is removed and added. A chat deleted by another app: its texts for later don't go by
+        // themselves, but stay on the Scheduled page, as nobody here chose to delete them.
+        emptied.chunked(500).forEach { db.scheduled().park(it, com.grs.sms.compose.ScheduledState.MISSED) }
         db.state().put(SyncStateEntity(FULL_AT, now()))
         return Outcome(true, added, removed, full = true, reset = reset)
     }

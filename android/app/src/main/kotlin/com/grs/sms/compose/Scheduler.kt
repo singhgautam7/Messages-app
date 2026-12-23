@@ -27,6 +27,8 @@ class Scheduler(
     private val failed: (ScheduledEntity, missed: Boolean) -> Unit,
     private val now: () -> Long = System::currentTimeMillis,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    /** The user or the clock dealt with this row: its notification goes. */
+    private val withdraw: (Long) -> Unit = {},
 ) : Due {
     private val dao = db.scheduled()
     private val lock = Mutex()
@@ -45,7 +47,7 @@ class Scheduler(
                     dao.delete(row.id)
                 } else {
                     dao.mark(row.id, ScheduledState.FAILED, NOT_SENT)
-                    failed(row, false)
+                    failed(row.copy(error = NOT_SENT), false)
                 }
             }
             for (row in dao.inState(ScheduledState.PENDING)) {
@@ -74,12 +76,14 @@ class Scheduler(
     private suspend fun fire(id: Long): Result {
         if (dao.claim(id) != 1) return Result(false)
         val row = dao.byId(id)!!
+        withdraw(id)
         val result = send(row.clientId, row.chatId, row.text, row.subId.toLong())
         if (result.ok) {
             dao.delete(id)
         } else {
-            dao.mark(id, ScheduledState.FAILED, result.errorId?.removePrefix("E-")?.toIntOrNull() ?: NOT_SENT)
-            failed(row, false)
+            val error = result.errorId?.removePrefix("E-")?.toIntOrNull() ?: NOT_SENT
+            dao.mark(id, ScheduledState.FAILED, error)
+            failed(row.copy(error = error), false)
         }
         return result
     }
@@ -94,7 +98,7 @@ class Scheduler(
             if (id == 0L) {
                 dao.insert(ScheduledEntity(chatId = chatId, text = text, atMs = atMs, zone = zone, subId = subId, createdAt = now()))
             } else {
-                id.takeIf { dao.edit(id, text, atMs, zone, subId) == 1 }
+                id.takeIf { dao.edit(id, text, atMs, zone, subId) == 1 }?.also(withdraw)
             }
         } ?: return Result(false)
         changed()
@@ -112,7 +116,7 @@ class Scheduler(
     private suspend fun mark(id: Long, state: Int): Result {
         val ok = locked {
             val row = dao.byId(id)
-            (row != null && row.state != ScheduledState.SENDING).also { if (it) dao.mark(id, state) }
+            (row != null && row.state != ScheduledState.SENDING).also { if (it) { dao.mark(id, state); withdraw(id) } }
         }
         if (ok) changed()
         return Result(ok)

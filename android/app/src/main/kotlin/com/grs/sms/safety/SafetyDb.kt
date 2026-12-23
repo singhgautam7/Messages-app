@@ -12,7 +12,7 @@ interface SafetyDao {
     @Query("SELECT * FROM user_state WHERE starred = 1 OR category IS NOT NULL")
     fun userStates(): List<UserStateEntity>
 
-    @Query("SELECT * FROM chat WHERE pinned = 1 OR place = 1 OR muted_until != 0 OR draft IS NOT NULL")
+    @Query("SELECT * FROM chat WHERE pinned = 1 OR place = 1 OR muted_until != 0 OR sim_lock IS NOT NULL OR draft IS NOT NULL")
     fun decidedChats(): List<ChatEntity>
 
     @Query("SELECT * FROM message WHERE fingerprint IN (:fingerprints)")

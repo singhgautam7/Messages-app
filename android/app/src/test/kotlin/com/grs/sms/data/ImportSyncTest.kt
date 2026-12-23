@@ -109,6 +109,20 @@ class ImportSyncTest {
     }
 
     @Test
+    fun aChatDeletedByAnotherAppKeepsItsTextForLaterVisibleAndUnsent() = runBlocking {
+        val id = f.fake.sms("+919800019999", "only one", 1_800_000_000_000)
+        f.seed(20)
+        f.importer().run()
+        val chat = f.db.messages().byId(f.db.messages().byProvider(Kind.SMS, id)!!.id)!!.chatId
+        val dao = f.db.scheduled()
+        dao.insert(com.grs.sms.compose.ScheduledEntity(chatId = chat, text = "later", atMs = 1, zone = "", subId = 1, createdAt = 1))
+        f.fake.delete("sms", id)
+        f.sync.quickCheck()
+        assertEquals(null, dao.nextAt())
+        assertEquals(com.grs.sms.compose.ScheduledState.MISSED, dao.list(chat).single().state)
+    }
+
+    @Test
     fun sameIdWithAnotherBodyIsAnotherMessage() = runBlocking {
         val kept = f.fake.sms("+919800010001", "first", 1000)
         val reused = f.fake.sms("+919800010001", "old words", 2000)

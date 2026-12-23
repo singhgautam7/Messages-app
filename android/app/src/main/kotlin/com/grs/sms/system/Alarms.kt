@@ -73,8 +73,14 @@ class AlarmReceiver : BroadcastReceiver() {
         Graph.scope.launch {
             try {
                 // Android ends a receiver at 10 s.
-                withTimeoutOrNull(8_000) { Graph.alarms.run() }
-                if (intent.action != null) Graph.engine.wake()
+                withTimeoutOrNull(8_000) {
+                    Graph.alarms.run()
+                    if (intent.action != null) {
+                        // No screen is coming that the check should wait for.
+                        Graph.engine.listShown()
+                        Graph.engine.wake()?.join()
+                    }
+                }
             } finally {
                 pending.finish()
             }

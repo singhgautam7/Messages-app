@@ -359,6 +359,7 @@ class Notifier(
     fun cancelRead(ids: Collection<Long>) {
         if (ids.isEmpty()) return
         val gone = ids.toHashSet()
+        active().filter { it.notification.extras.getLong(FAIL_REF) in gone }.forEach { withdraw(it.tag) }
         val tags = runCatching { manager.activeNotifications.filter { it.id == ID }.mapNotNull { it.tag } }.getOrDefault(emptyList())
         for (tag in (tags + recent.keys).toSet()) {
             val lines = current(tag)
@@ -550,19 +551,22 @@ class Notifier(
     }
 
     /** [reason] is a whole sentence from the error catalogue: "Not sent. No signal." */
-    fun failed(messageId: Long, chatId: Long, to: String, body: String, reason: String) {
+    fun failed(messageId: Long, chatId: Long, to: String, body: String, reason: String, ref: Long = 0) {
         val tag = "fail:$messageId"
         val builder = simple(SENDING, reason, context.getString(R.string.notify_to_line, to, body), chatId)
             .addAction(button(R.string.notify_retry, tag, ActionReceiver.RETRY, ActionReceiver.MESSAGE to "$messageId"))
             .addAction(opens(R.string.notify_open, chatId))
+        // So it goes when the message is deleted.
+        builder.addExtras(Bundle().apply { putLong(FAIL_REF, ref) })
         manager.notify(tag, ID, builder.build())
     }
 
-    /** A scheduled message that missed its time. */
-    fun late(messageId: Long, chatId: Long, to: String, body: String) {
-        val tag = "fail:$messageId"
-        val builder = simple(SENDING, string(R.string.notify_late), context.getString(R.string.notify_to_line, to, body), chatId)
-            .addAction(button(R.string.notify_send_now, tag, ActionReceiver.RETRY, ActionReceiver.MESSAGE to "$messageId"))
+    /** A scheduled message that missed its time, or was refused when it came: [reason] then says why. */
+    fun late(scheduledId: Long, chatId: Long, to: String, body: String, reason: String = string(R.string.notify_late)) {
+        channels()
+        val tag = "late:$scheduledId"
+        val builder = simple(SENDING, reason, context.getString(R.string.notify_to_line, to, body), chatId)
+            .addAction(button(R.string.notify_send_now, tag, ActionReceiver.SEND_NOW, ActionReceiver.MESSAGE to "$scheduledId"))
             .addAction(opens(R.string.notify_reschedule, chatId))
         manager.notify(tag, ID, builder.build())
     }
@@ -637,6 +641,7 @@ class Notifier(
         private const val TEST = "test"
         private const val MAX_CELLS = 8
         private const val NOTE = "msg.note"
+        private const val FAIL_REF = "msg.failRef"
         private const val ID = 1
         private const val MAX_LINES = 25
         private const val RECENT_MS = 2000L

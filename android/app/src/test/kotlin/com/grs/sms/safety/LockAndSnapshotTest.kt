@@ -16,6 +16,13 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class LockAndSnapshotTest {
+    @Test fun withoutAScreenLockItSaysWhyTheLockCantBeOn() {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val channel = SafetyChannelImpl(context, AppLock({ false }, { 0 }), Jobs(context)) { null }
+        assertEquals(false, channel.lockState().deviceSecure)
+        org.junit.Assert.assertNotNull(channel.lockState().reason)
+    }
+
     @Test
     fun locksAfterAColdStartAndAfterTheTimeout() {
         assertTrue(mustLock(true, null, 0, 5))

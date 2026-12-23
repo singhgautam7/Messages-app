@@ -57,7 +57,10 @@ object Graph {
     val contacts by lazy { Contacts(app) }
     val index by lazy {
         Index(db, changes, contacts, { settings.bool("home.keepArchived") }, sims::countryIso)
-            .also { it.onGone = notifier::cancelRead }
+            .also {
+                it.onGone = notifier::cancelRead
+                com.grs.sms.safety.SafetyFeature.snapshots()
+            }
     }
     val importer by lazy { Importer(db, store, index, changes) }
     val sync by lazy { Sync(db, store, index) }
