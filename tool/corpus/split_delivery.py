@@ -9,7 +9,8 @@ want, held, have = round(len(d) * .3), {}, collections.Counter()
 def hold(s): held[s['id']] = s; have.update(set(s['tags']))
 for t in sorted(total, key=lambda t: (total[t], t)):
     if total[t] > 1 and not have[t]: hold(next(s for s in d if t in s['tags']))
-for s in d:
+hindi = lambda s: any('\u0900' <= c <= '\u097f' for m in s['messages'] for c in m['body'])
+for s in sorted(d, key=lambda s: not hindi(s)):
     if len(held) < want and s['id'] not in held: hold(s)
 for name, rows in (('design', [s for s in d if s['id'] not in held]), ('heldout', list(held.values()))):
     json.dump(sorted(rows, key=lambda s: s['id']), open(C % name, 'w'), ensure_ascii=False, indent=1)
