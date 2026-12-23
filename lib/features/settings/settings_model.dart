@@ -1,187 +1,185 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../app/routes.dart';
 import '../../core/settings/setting_def.dart';
 
-/// Page metadata the catalogue has no room for: order, icons and the line under
-/// a link. The rows themselves always come from assets/settings.json.
+/// Page metadata the table has no room for: order, icons and the line under a
+/// link. The rows themselves always come from assets/settings.json.
 class PageInfo {
   const PageInfo(this.icon, this.line);
   final IconData icon;
   final String line;
 }
 
-/// The index, in board order. Keys are page names from the catalogue.
+/// The index, in board order. A group name starting with "_" has no heading.
 const settingsIndex = <String, Map<String, PageInfo>>{
-  'Downloading': {
-    'Downloads': PageInfo(Icons.download_rounded, 'Parts, limits, retries'),
-    'Folders': PageInfo(Icons.folder_rounded, 'Where files go'),
-    'Network': PageInfo(Icons.wifi_rounded, 'Mobile data, proxy, DNS'),
-    'Queue and schedule': PageInfo(Icons.schedule_rounded, 'Night window, battery'),
-    'Notifications': PageInfo(Icons.notifications_rounded, 'Progress, lock screen'),
+  '_app': {
+    'Appearance': PageInfo(Icons.palette_outlined, 'Theme, header, text size, motion'),
+    'Home and chats': PageInfo(Icons.chat_outlined, 'Chips, swipes, search history'),
+    'Notifications': PageInfo(Icons.notifications_none_rounded, 'What notifies you, rules, lock screen'),
   },
-  'Web': {
-    'Browser': PageInfo(Icons.language_rounded, 'Search, tabs, privacy'),
-    'Ad blocking': PageInfo(Icons.shield_rounded, 'Lists and your rules'),
-    'Torrents': PageInfo(Icons.hub_rounded, 'Sharing and trackers'),
-    'Link capture': PageInfo(Icons.link_rounded, 'Copied links, other apps'),
+  'What Messages sorts': {
+    'Sorting': PageInfo(Icons.category_outlined, 'Sender rules, scam warnings'),
+    'OTP': PageInfo(Icons.password_rounded, 'Copying and clearing codes'),
+    'Delivery': PageInfo(Icons.local_shipping_outlined, 'Cards, food orders, closing'),
+    'Transactions': PageInfo(Icons.account_balance_wallet_outlined, 'Balances, reminders, excluded'),
   },
-  'App': {
-    'Appearance': PageInfo(Icons.palette_rounded, 'Theme, colour, lists'),
-    'Backup': PageInfo(Icons.cloud_download_rounded, 'Save and restore everything'),
-    'Advanced': PageInfo(Icons.build_rounded, 'Log, reset'),
-    'About': PageInfo(Icons.info_rounded, 'Version, licences, help'),
+  'Sending': {
+    'Sending and SIM': PageInfo(Icons.sim_card_outlined, 'SIM, reports, delay, signature'),
+    'Pictures, audio and groups': PageInfo(Icons.perm_media_outlined, 'Downloads, size, group sending'),
   },
-};
-
-/// Inner pages in board order, under their parent.
-const subPages = <String, Map<String, PageInfo>>{
-  'Downloads': {
-    'After a download': PageInfo(Icons.task_alt_rounded, 'Changed files, clean up'),
-    'Streams': PageInfo(Icons.smart_display_rounded, 'Quality, audio, subtitles'),
-    'Retries': PageInfo(Icons.replay_rounded, 'How often, how long'),
-    'Advanced': PageInfo(Icons.tune_rounded, 'Parts and pieces'),
-  },
-  'Folders': {'After a download': PageInfo(Icons.task_alt_rounded, 'Move, gallery, delete')},
-  'Network': {
-    'Proxy': PageInfo(Icons.swap_horiz_rounded, ''),
-    'DNS': PageInfo(Icons.dns_rounded, ''),
-    'Advanced': PageInfo(Icons.tune_rounded, 'Timeouts and identity'),
-  },
-  'Queue and schedule': {
-    'Schedule': PageInfo(Icons.event_rounded, ''),
-    'Battery and background': PageInfo(Icons.battery_5_bar_rounded, 'When to pause'),
-    'Advanced': PageInfo(Icons.tune_rounded, 'Connections, keep awake'),
-  },
-  'Notifications': {'Floating window': PageInfo(Icons.picture_in_picture_rounded, '')},
-  'Browser': {
-    'Finding files': PageInfo(Icons.manage_search_rounded, 'What Msg looks for'),
-    'Search and start': PageInfo(Icons.search_rounded, 'Search engine, start page'),
-    'Tabs': PageInfo(Icons.tab_rounded, 'Restore, open, address bar'),
-    'Pages and video': PageInfo(Icons.article_rounded, 'Text size, dark pages'),
-    'Privacy': PageInfo(Icons.lock_rounded, 'Cookies and clearing'),
-    'Sites': PageInfo(Icons.public_rounded, 'What sites can ask for'),
-    'Bookmarks': PageInfo(Icons.bookmark_rounded, 'Import, export, order'),
-    'Advanced': PageInfo(Icons.tune_rounded, 'JavaScript'),
-  },
-  'Torrents': {
-    'Sharing': PageInfo(Icons.share_rounded, 'After a download ends'),
-    'Trackers': PageInfo(Icons.hub_rounded, 'Lists and extras'),
-    'Advanced': PageInfo(Icons.tune_rounded, 'Port, peers, encryption'),
-  },
-  'Appearance': {
-    'Theme': PageInfo(Icons.palette_rounded, ''),
-    'Header': PageInfo(Icons.web_asset_rounded, ''),
-    'Downloads list': PageInfo(Icons.view_list_rounded, 'Rows, order and tabs'),
+  'Safety and data': {
+    'Privacy and security': PageInfo(Icons.shield_outlined, 'App lock, screenshots, links'),
+    'Blocked and clean-up': PageInfo(Icons.auto_delete_outlined, 'Blocked senders, recycle bin'),
+    'Backup': PageInfo(Icons.save_outlined, 'Export, restore, import'),
   },
 };
 
-/// Pages built by hand, under the same route as the rest.
-abstract final class SpecialPages {
-  static const typeFolders = 'Folders › Folder for each type';
-  static const fileTypes = 'Folders › Edit file types';
-  static const storage = 'Folders › Storage and cache';
-  static const blockLists = 'Ad blocking › Block lists';
-  static const myRules = 'Ad blocking › My rules';
-  static const theme = 'Appearance › Theme';
-}
+const themePage = 'Appearance › Theme';
+const chipsPage = 'Home and chats › Chips';
+const swipePage = 'Home and chats › Swipe actions';
 
-/// In the catalogue but with nothing behind them in Msg yet, so not shown: no intent
-/// checks a token, there are no tips to bring back, and nothing picks a block list file.
-const notShown = {
-  'au.intents', 'au.intentToken', 'pv.resetTips', 'tr.ipFilterFile', //
-  'ui.language', 'ui.icon', // one choice each, so nothing to choose
+/// Rows that open a page built by hand. Every other `screen` or `action` row
+/// opens its "not built yet" page.
+const builtScreens = {'appearance.theme': themePage, 'home.swipeActions': swipePage};
+
+/// The words on the page of a row whose screen is not built, from its board
+/// where one has them.
+const emptyLines = <String, String>{
+  'sorting.senderRules': 'Hold a chat and choose Move to, to add one.',
+  'delivery.closed': 'Hold one to open it again.',
+  'notify.rules': 'Rules only change notifications. Every message still appears in the app.',
+  'cleanup.blocked': 'Messages from blocked senders arrive here without a notification. Nothing is reported to anyone.',
 };
 
-/// Where the boards order rows differently from the catalogue (HANDOFF section 7).
-const _order = [
-  'dl.maxConcurrent', 'dl.parts', 'dl.speedLimit', 'dl.verifyChecksum', //
-  'fs.lowSpace', 'fs.storageInfo', 'fs.tempLocation',
-  'net.proxy.enabled', 'net.proxy.type',
-  'tr.sequential', 'tr.showPeers',
-];
+/// The note under a page's last card, from its board.
+const pageNotes = <String, String>{
+  'Privacy and security': 'Notifications still follow the lock screen setting when app lock is on.',
+  'Backup': 'Last export: never',
+};
 
-/// The route name of the page a row is on: "Downloads › Advanced".
-String pageOf(SettingDef d) => d.pagePath.join(' › ');
+const rowIcons = <String, IconData>{
+  'appearance.theme': Icons.contrast_rounded,
+  'ui.theme': Icons.brightness_auto_rounded,
+  'ui.black': Icons.dark_mode_outlined,
+  'ui.expressive': Icons.palette_outlined,
+  'ui.dynamicColor': Icons.wallpaper_rounded,
+  'ui.family': Icons.color_lens_outlined,
+  'ui.header': Icons.vertical_align_bottom_rounded,
+  'ui.floatingHeader': Icons.call_to_action_outlined,
+  'ui.fabSide': Icons.edit_square,
+  'ui.density': Icons.density_medium_rounded,
+  'ui.previewLines': Icons.notes_rounded,
+  'ui.contactPhotos': Icons.account_circle_outlined,
+  'ui.textSize': Icons.format_size_rounded,
+  'ui.pinchZoom': Icons.pinch_outlined,
+  'ui.timeFormat': Icons.schedule_rounded,
+  'ui.motion': Icons.animation_rounded,
+  'ui.haptics': Icons.vibration_rounded,
+  'home.chips': Icons.reorder_rounded,
+  'home.openChip': Icons.home_outlined,
+  'home.chipBadges': Icons.mark_chat_unread_outlined,
+  'home.countLine': Icons.pin_outlined,
+  'home.swipeActions': Icons.swipe_rounded,
+  'home.swipeRight': Icons.swipe_right_outlined,
+  'home.swipeLeft': Icons.swipe_left_outlined,
+  'home.keepArchived': Icons.archive_outlined,
+  'home.searchHistory': Icons.history_rounded,
+  'notify.personal': Icons.person_outline_rounded,
+  'notify.otp': Icons.password_rounded,
+  'notify.transactions': Icons.account_balance_wallet_outlined,
+  'notify.delivery': Icons.local_shipping_outlined,
+  'notify.government': Icons.account_balance_outlined,
+  'notify.promotional': Icons.sell_outlined,
+  'notify.others': Icons.more_horiz_rounded,
+  'notify.rules': Icons.rule_rounded,
+  'notify.lockScreen': Icons.lock_outline_rounded,
+  'notify.lockCode': Icons.password_rounded,
+  'notify.sound': Icons.volume_up_outlined,
+  'notify.check': Icons.fact_check_outlined,
+  'sorting.senderRules': Icons.label_outline_rounded,
+  'sorting.moved': Icons.drive_file_move_outline,
+  'sorting.scamWarnings': Icons.gpp_maybe_outlined,
+  'sorting.again': Icons.refresh_rounded,
+  'otp.autoCopy': Icons.content_copy_rounded,
+  'otp.autoDelete': Icons.auto_delete_outlined,
+  'otp.rowCopy': Icons.touch_app_outlined,
+  'otp.codeSize': Icons.text_fields_rounded,
+  'delivery.cards': Icons.inventory_2_outlined,
+  'delivery.askArrived': Icons.help_outline_rounded,
+  'delivery.closeAfter': Icons.event_available_outlined,
+  'delivery.hideFood': Icons.restaurant_outlined,
+  'delivery.closed': Icons.inbox_outlined,
+  'money.balances': Icons.account_balance_wallet_outlined,
+  'money.upcomingReminder': Icons.event_outlined,
+  'money.reminderTime': Icons.schedule_rounded,
+  'money.travelReminders': Icons.flight_outlined,
+  'money.addToKuber': Icons.add_card_outlined,
+  'money.hidden': Icons.visibility_off_outlined,
+  'send.simNewChats': Icons.sim_card_outlined,
+  'send.warnSim': Icons.swap_horiz_rounded,
+  'send.deliveryReports': Icons.done_all_rounded,
+  'send.delay': Icons.timer_outlined,
+  'send.enterSends': Icons.keyboard_return_rounded,
+  'send.late': Icons.schedule_send_outlined,
+  'send.counter': Icons.pin_outlined,
+  'send.plainChars': Icons.text_fields_rounded,
+  'send.signature': Icons.draw_outlined,
+  'mms.autoDownload': Icons.download_rounded,
+  'mms.roaming': Icons.public_rounded,
+  'mms.pictureSize': Icons.photo_size_select_large_rounded,
+  'mms.group': Icons.group_outlined,
+  'privacy.appLock': Icons.fingerprint_rounded,
+  'privacy.lockAfter': Icons.timer_outlined,
+  'privacy.secure': Icons.visibility_off_outlined,
+  'privacy.shareTargets': Icons.share_outlined,
+  'privacy.confirmLinks': Icons.link_rounded,
+  'cleanup.blocked': Icons.block_rounded,
+  'cleanup.binDays': Icons.delete_outline_rounded,
+  'cleanup.oldPromo': Icons.sell_outlined,
+  'cleanup.oldBlocked': Icons.report_gmailerrorred_rounded,
+  'backup.export': Icons.upload_rounded,
+  'backup.restore': Icons.settings_backup_restore_rounded,
+  'backup.import': Icons.download_rounded,
+  'backup.otp': Icons.password_rounded,
+  'backup.media': Icons.image_outlined,
+  'backup.settings': Icons.tune_rounded,
+};
 
-/// The page's groups in order, each with its rows.
-Map<String, List<SettingDef>> groupsOn(SettingsCatalog cat, String page) {
-  final out = <String, List<SettingDef>>{};
-  for (final d in cat.defs) {
-    if (pageOf(d) == page && !notShown.contains(d.key)) (out[d.group] ??= []).add(d);
-  }
-  for (final rows in out.values) {
-    // A stable reorder of the named keys among themselves.
-    final named = [for (final k in _order) ...rows.where((d) => d.key == k)];
-    var i = 0;
-    for (var j = 0; j < rows.length; j++) {
-      if (_order.contains(rows[j].key)) rows[j] = named[i++];
-    }
-  }
-  if (page == 'Notifications') {
-    final sound = out.remove('Privacy and sound');
-    if (sound != null) out['Privacy and sound'] = sound;
-  }
-  return out;
-}
-
-/// Search hits as the board lists them: matches in the label first, then the
-/// index's page order.
-List<SettingDef> searchHits(SettingsCatalog cat, String query) {
-  final pages = [for (final group in settingsIndex.values) ...group.keys];
-  final words = query.toLowerCase().split(RegExp(r'\s+'));
-  final hits = [for (final d in cat.search(query)) if (!notShown.contains(d.key)) d];
-  int rank(SettingDef d) =>
-      (words.every(d.label.toLowerCase().contains) ? 0 : pages.length) + pages.indexOf(d.pagePath.first);
-  final order = [for (var i = 0; i < hits.length; i++) i]
-    ..sort((a, b) {
-      final c = rank(hits[a]).compareTo(rank(hits[b]));
-      return c != 0 ? c : a.compareTo(b);
-    });
-  return [for (final i in order) hits[i]];
-}
-
-/// Where a search hit goes: the row's page, with the row marked.
-String routeTo(SettingDef d) => Routes.settingsPage(pageOf(d), highlight: d.key);
-
-/// Lines the boards show for rows the catalogue gives none.
-const boardLines = <String, String>{
-  'dl.maxConcurrent': 'How many run at the same time',
-  'dl.parts': 'Pieces each file is fetched in',
-  'st.parallel': 'Pieces fetched together',
-  'br.newTabs': 'In front, behind, or ask',
-  'br.textSize': 'Text size on web pages',
-  'au.clip.persistent': 'Tap it to add a copied link',
-  'bg.batteryStop': 'Not while charging',
-  'ov.info': 'What the window shows',
-  'ov.opacity': 'How see-through it is',
+/// The chips, their icons in the reorder list.
+const chipIcons = <String, IconData>{
+  'all': Icons.forum_outlined,
+  'personal': Icons.person_outline_rounded,
+  'transactions': Icons.account_balance_wallet_outlined,
+  'otp': Icons.password_rounded,
+  'delivery': Icons.local_shipping_outlined,
+  'promotional': Icons.sell_outlined,
+  'government': Icons.account_balance_outlined,
+  'others': Icons.more_horiz_rounded,
 };
 
 /// A row that only works while another setting allows it: the other key and the test.
 final dependsOn = <String, (String, bool Function(Object?))>{
-  'dl.autoStart': ('dl.skipEditor', _on),
-  'dl.cleanupFailed': ('dl.cleanupDays', (v) => v != 0),
-  for (final k in ['perPart', 'baseDelay', 'maxDelay', 'jobAttempts', 'giveUpAfter', 'waitForNetwork', 'hardErrors'])
-    'dl.retry.$k': ('dl.retry.enabled', _on),
-  'fs.typeFolder.*': ('fs.useTypeFolders', _on),
-  'fs.moveOnFinish.target': ('fs.moveOnFinish.enabled', _on),
-  'fs.moveOnFinish.torrents': ('fs.moveOnFinish.enabled', _on),
-  'net.dataLimit.amount': ('net.dataLimit.enabled', _on),
-  'net.dataLimit.scope': ('net.dataLimit.enabled', _on),
-  'net.userAgentCustom': ('net.userAgent', _custom),
-  'net.dns.customUrl': ('net.dns.mode', _custom),
-  for (final k in ['type', 'host', 'port', 'user', 'password']) 'net.proxy.$k': ('net.proxy.enabled', _on),
-  for (final k in ['combine', 'info', 'size', 'opacity']) 'ov.$k': ('ov.enabled', _on),
-  'br.homepageUrl': ('br.homepage', _custom),
-  'br.searchCustom': ('br.searchEngine', _custom),
-  'br.userAgentCustom': ('br.userAgent', _custom),
-  'au.clip.allUrls': ('au.clip.enabled', _on),
-  'au.clip.exclude': ('au.clip.enabled', _on),
-  'ad.cosmetic': ('ad.filterLists', _on),
-  for (final k in ['seedRatio', 'seedMinutes', 'seedWifiOnly', 'seedCharging', 'maxActiveSeeds'])
-    'tr.$k': ('tr.seed', _on),
+  'money.reminderTime': ('money.upcomingReminder', (v) => v == true),
   'ui.black': ('ui.theme', (v) => v != 'light'),
 };
 
-bool _on(Object? v) => v == true;
-bool _custom(Object? v) => v == 'custom';
+/// The numbers of the phone's SIMs, "" where unknown. Null until something can
+/// say how many there are.
+// ponytail: nothing fills this yet; the SIM API will when it exists.
+final simsProvider = StateProvider<List<String>?>((ref) => null);
+
+/// Rows that cannot apply on this phone. Hidden on their page and in search.
+final hiddenSettingsProvider = Provider<Set<String>>((ref) {
+  final sims = ref.watch(simsProvider);
+  return sims != null && sims.length < 2 ? const {'send.simNewChats', 'send.warnSim'} : const {};
+});
+
+/// The page's groups in order, each with its rows.
+Map<String, List<SettingDef>> groupsOn(SettingsCatalog cat, String page, [Set<String> hidden = const {}]) {
+  final out = <String, List<SettingDef>>{};
+  for (final d in cat.defs) {
+    if (d.page == page && !hidden.contains(d.key)) (out[d.group] ??= []).add(d);
+  }
+  return out;
+}

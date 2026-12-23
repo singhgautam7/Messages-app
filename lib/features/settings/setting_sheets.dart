@@ -1,198 +1,324 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/motion/motion.dart';
 import '../../core/settings/setting_def.dart';
+import '../../core/settings/settings_store.dart';
 import '../../core/theme/app_theme.dart';
-import '../../shared/widgets/password_focus.dart';
 import '../../shared/widgets/app_button.dart';
-import '../../shared/widgets/settings_choice_sheet.dart';
 import '../../shared/widgets/msg_bottom_sheet.dart';
-import '../../shared/widgets/msg_chips.dart';
-import '../add/kit.dart' show showSheet;
+import '../../shared/widgets/msg_ink_well.dart';
+import '../../shared/widgets/msg_list.dart';
+import 'settings_model.dart';
+import 'swipe_picture.dart';
 
-/// What a level of motion does, for the motion sheet (Kuber's motion sheet).
+/// What a level of motion does (board MotionSet).
 const _motionLines = {
-  'auto': 'Fits this phone',
+  'auto': 'Fits your phone',
   'expressive': 'Springs and shape changes',
-  'subtle': 'Fades and short moves',
-  'off': 'Nothing moves',
+  'subtle': 'No bounce',
+  'off': 'Short fades only',
 };
 
-/// The logo of a search engine in its own colours. Null for one with none, such as Custom.
-Widget? engineLogo(BuildContext context, Object engine) => switch (engine) {
-  'google' || 'bing' || 'duckduckgo' || 'brave' || 'yandex' || 'baidu' => SvgPicture.asset(
-    'assets/engines/$engine.svg',
-    width: MsgSpace.xl,
-    height: MsgSpace.xl,
-    excludeFromSemantics: true,
-  ),
-  // No free copy of its logo is at hand, so its first letter stands in.
-  'startpage' => SizedBox.square(
-    dimension: MsgSpace.xl,
-    child: Center(
-      child: Text('S', textScaler: TextScaler.noScaling, style: Theme.of(context).textTheme.titleMedium!.copyWith(
-        fontWeight: FontWeight.w700,
-        color: Theme.of(context).brightness == Brightness.dark ? Theme.of(context).colorScheme.onInverseSurface : null,
-      )),
-    ),
-  ),
-  _ => null,
-};
+/// Rows that delete on their own: with the bin off that is for good.
+const _autoDeletes = {'otp.autoDelete', 'cleanup.oldPromo', 'cleanup.oldBlocked'};
 
-Future<void> chooseOne(BuildContext context, SettingDef d, Object? now, void Function(Object) write) =>
-    showSheet<void>(context, (context) {
-      final motion = d.key == 'ui.reduceMotion';
-      final systemOff = motion && MediaQuery.disableAnimationsOf(context);
-      return SettingsChoiceSheet<Object>(
-        title: d.label,
-        subtitle: systemOff ? 'Off while Remove animations is on' : null,
-        selectedValue: systemOff ? 'off' : now ?? d.defaultValue!,
-        onSelected: write,
-        choices: [
-          for (final o in d.options)
-            SettingsChoice(
-              value: o.value,
-              label: o.label,
-              subtitle: motion ? _motionLines[o.value] : null,
-              icon: motion ? Icons.animation_rounded : Icons.tune_rounded,
-              glyph: d.key == 'br.searchEngine' ? engineLogo(context, o.value) : null,
-            ),
-        ],
-      );
-    });
+Future<T?> showSheet<T>(BuildContext context, Widget Function(BuildContext) builder) => showModalBottomSheet<T>(
+  context: context,
+  isScrollControlled: true,
+  useSafeArea: true,
+  backgroundColor: Colors.transparent,
+  builder: builder,
+);
 
-Future<void> chooseMany(BuildContext context, SettingDef d, List<dynamic> now, void Function(Object) write) =>
-    showSheet<void>(context, (_) => _ManySheet(def: d, now: now, write: write));
-
-class _ManySheet extends StatefulWidget {
-  const _ManySheet({required this.def, required this.now, required this.write});
-  final SettingDef def;
-  final List<dynamic> now;
-  final void Function(Object) write;
-
-  @override
-  State<_ManySheet> createState() => _ManySheetState();
-}
-
-class _ManySheetState extends State<_ManySheet> {
-  late final _on = {...widget.now.cast<Object>()};
-
-  @override
-  Widget build(BuildContext context) => MsgBottomSheet(
-    title: widget.def.label,
-    description: widget.def.sub,
-    actions: AppButton(
-      label: 'Done',
-      type: AppButtonType.primary,
-      fullWidth: true,
-      onPressed: () {
-        // In the catalogue's order, whatever the order of the ticks.
-        widget.write([
-          for (final o in widget.def.options)
-            if (_on.contains(o.value)) o.value,
-        ]);
-        Navigator.of(context).pop();
+/// The radio list for a choice row, in the form its board gives it.
+Future<void> chooseSetting(BuildContext context, WidgetRef ref, SettingDef d, void Function(Object) write) async {
+  final container = ProviderScope.containerOf(context);
+  var options = d.options;
+  if (d.key == 'home.openChip') {
+    final chips = (ref.read(settingProvider('home.chips')) as List).cast<String>();
+    options = [for (final o in options) if (!chips.contains('-${o.value}')) o];
+  }
+  final picked = await showSheet<Object>(
+    context,
+    (context) => Consumer(
+      builder: (context, ref, _) {
+        final now = ref.watch(settingProvider(d.key));
+        final sims = ref.watch(simsProvider) ?? const [];
+        final systemOff = d.key == 'ui.motion' && MediaQuery.disableAnimationsOf(context);
+        void pick(Object v) => Navigator.of(context).pop(v);
+        final swipe = d.key == 'home.swipeRight' || d.key == 'home.swipeLeft';
+        return MsgBottomSheet(
+          title: d.label,
+          showClose: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: MsgSpace.md,
+            children: [
+              if (d.key == 'ui.header')
+                _HeaderPicker(selected: now as String, options: options, onPick: pick)
+              else ...[
+                if (swipe) SwipePicture(action: now as String, right: d.key == 'home.swipeRight'),
+                MsgGroup(
+                  children: [
+                    for (final o in options)
+                      _RadioRow(
+                        label: o.label,
+                        line: switch (d.key) {
+                          'ui.motion' => _motionLines[o.value],
+                          'send.simNewChats' => switch (o.value) {
+                            'sim1' when sims.isNotEmpty && sims[0].isNotEmpty => sims[0],
+                            'sim2' when sims.length > 1 && sims[1].isNotEmpty => sims[1],
+                            _ => null,
+                          },
+                          _ => null,
+                        },
+                        selected: o.value == (systemOff ? 'off' : now),
+                        onTap: () => pick(o.value),
+                      ),
+                  ],
+                ),
+              ],
+              if (switch (d.key) {
+                    'ui.header' =>
+                      'Tall keeps the title and buttons within reach of your thumb. '
+                          'It shrinks to the normal header as soon as you scroll.',
+                    'ui.motion' => 'If your phone\'s Remove animations is on, Messages is always Off.',
+                    'send.simNewChats' => 'Existing chats use the SIM of the last message you received.',
+                    _ => null,
+                  }
+                  case final note?)
+                MsgInfoLine(text: note),
+            ],
+          ),
+        );
       },
     ),
-    child: Material(
-      type: MaterialType.transparency,
-      child: Column(
+  );
+  if (picked == null || !context.mounted) return;
+  if (d.key == 'cleanup.binDays' && picked == 0 && container.read(settingProvider(d.key)) != 0) {
+    if (!await _ask(context, 'Turn the recycle bin off?', 'Keep it on', 'Turn off')) return;
+  } else if (_autoDeletes.contains(d.key) && picked != 0 && !await confirmForGood(context, container)) {
+    return;
+  }
+  write(picked);
+}
+
+/// True unless the bin is off and the user declines a delete that cannot be undone.
+Future<bool> confirmForGood(BuildContext context, ProviderContainer container) async =>
+    container.read(settingProvider('cleanup.binDays')) != 0 ||
+    await _ask(context, 'The recycle bin is off', 'Cancel', 'Turn on');
+
+/// Words from board BinOffAsk. The main button is the lowest.
+Future<bool> _ask(BuildContext context, String title, String no, String yes) async =>
+    await showSheet<bool>(
+      context,
+      (context) => MsgBottomSheet(
+        title: title,
+        showClose: false,
+        actions: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: MsgSpace.sm,
+          children: [
+            AppButton(label: yes, type: AppButtonType.outline, fullWidth: true, onPressed: () => Navigator.of(context).pop(true)),
+            AppButton(label: no, type: AppButtonType.primary, fullWidth: true, onPressed: () => Navigator.of(context).pop(false)),
+          ],
+        ),
+        child: const Text('Deleted messages will be gone for good, including the ones Messages deletes for you.'),
+      ),
+    ) ??
+    false;
+
+class _RadioRow extends StatelessWidget {
+  const _RadioRow({required this.label, this.line, required this.selected, required this.onTap});
+  final String label;
+  final String? line;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+    return Semantics(
+      inMutuallyExclusiveGroup: true,
+      checked: selected,
+      child: MsgInkWell.row(
+        onTap: () {
+          MsgHaptics.tick();
+          onTap();
+        },
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: MsgSpace.tapTarget),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: MsgSpace.lg, vertical: MsgSpace.sm),
+            child: Row(
+              spacing: MsgSpace.md,
+              children: [
+                Icon(
+                  selected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+                  color: selected ? cs.primary : cs.outline,
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(label, style: tt.titleMedium!.copyWith(color: cs.onSurface)),
+                      if (line case final l?) Text(l, style: tt.bodyMedium!.copyWith(color: cs.onSurfaceVariant)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Board SetHeader: each size drawn small.
+class _HeaderPicker extends StatelessWidget {
+  const _HeaderPicker({required this.selected, required this.options, required this.onPick});
+  final String selected;
+  final List<SettingOption> options;
+  final void Function(Object) onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+    Widget bar() => Container(
+      height: MsgSpace.sm,
+      margin: const EdgeInsets.only(top: MsgSpace.sm),
+      decoration: BoxDecoration(color: cs.surfaceContainerHigh, borderRadius: MsgShape.fullR),
+    );
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: MsgSpace.md,
         children: [
-          for (final o in widget.def.options)
-            CheckboxListTile(
-              title: Text(o.label),
-              value: _on.contains(o.value),
-              onChanged: (v) => setState(() => v! ? _on.add(o.value) : _on.remove(o.value)),
+          for (final o in options)
+            Expanded(
+              child: Semantics(
+                button: true,
+                selected: o.value == selected,
+                label: '${o.label} header',
+                excludeSemantics: true,
+                child: MsgInkWell(
+                  material: true,
+                  borderRadius: MsgShape.cardR,
+                  onTap: () {
+                    MsgHaptics.tick();
+                    onPick(o.value);
+                  },
+                  child: Ink(
+                    padding: const EdgeInsets.all(MsgSpace.md),
+                    decoration: BoxDecoration(
+                      borderRadius: MsgShape.cardR,
+                      border: Border.all(
+                        color: o.value == selected ? cs.primary : cs.outlineVariant,
+                        width: o.value == selected ? 2 : 1,
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Container(
+                          height: 128,
+                          padding: const EdgeInsets.all(MsgSpace.sm),
+                          decoration: BoxDecoration(color: cs.surface, borderRadius: MsgShape.mediumR),
+                          clipBehavior: Clip.hardEdge,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            mainAxisAlignment: o.value == 'tall' ? MainAxisAlignment.center : MainAxisAlignment.start,
+                            children: [
+                              // A picture, so it does not grow with the font.
+                              Text(
+                                'Messages',
+                                textScaler: TextScaler.noScaling,
+                                style: (o.value == 'tall' ? tt.titleMedium! : tt.labelSmall!).copyWith(
+                                  color: cs.onSurface,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              for (var i = 0; i < (o.value == 'tall' ? 2 : 5); i++) bar(),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: MsgSpace.sm),
+                        Text(o.label, style: tt.titleMedium!.copyWith(color: cs.onSurface)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             ),
         ],
       ),
-    ),
-  );
+    );
+  }
 }
 
-/// What one typed unit is worth in the stored unit, and its name.
-(num, String) _typed(String unit) => switch (unit) {
-  'bytes' => (1024 * 1024, 'MB'),
-  'bytesPerSec' => (1024, 'KB/s'),
-  'ms' => (1000, 'seconds'),
-  'min' => (1, 'minutes'),
-  'days' => (1, 'days'),
-  '%' => (1, '%'),
-  _ => (1, ''),
-};
+Future<void> editSlider(BuildContext context, SettingDef d, int now, void Function(Object) write) =>
+    showSheet<void>(context, (_) => _SliderSheet(def: d, now: now, write: write));
 
-Future<void> editNumber(BuildContext context, SettingDef d, num now, void Function(Object) write) =>
-    showSheet<void>(context, (_) {
-      final (scale, unit) = _typed(d.unit);
-      final whole = d.defaultValue is! double;
-      String text(num v) {
-        final t = v / scale;
-        return t == t.roundToDouble() ? '${t.round()}' : '$t';
-      }
-
-      return _FieldSheet(
-        def: d,
-        initial: text(now),
-        suffix: unit,
-        keyboard: TextInputType.numberWithOptions(decimal: !whole || scale > 1),
-        hint: 'From ${d.display(d.min)} to ${d.display(d.max)}',
-        presets: d.presets,
-        parse: (s) {
-          final n = num.tryParse(s.trim().replaceAll(',', '.'));
-          if (n == null) return null;
-          final v = whole ? (n * scale).round() : (n * scale).toDouble();
-          return d.isValid(v) ? v : null;
-        },
-        write: write,
-      );
-    });
-
-Future<void> editText(BuildContext context, SettingDef d, String now, void Function(Object) write) =>
-    showSheet<void>(
-      context,
-      (_) => _FieldSheet(
-        def: d,
-        initial: now,
-        hint: 'Too long',
-        obscure: d.secret,
-        parse: (s) => d.isValid(s.trim()) ? s.trim() : null,
-        write: write,
-      ),
-    );
-
-/// A typed value with its presets. Pops once the value is allowed.
-class _FieldSheet extends StatefulWidget {
-  const _FieldSheet({
-    required this.def,
-    required this.initial,
-    required this.parse,
-    required this.write,
-    required this.hint,
-    this.suffix = '',
-    this.keyboard,
-    this.presets = const [],
-    this.obscure = false,
-  });
-
+class _SliderSheet extends StatefulWidget {
+  const _SliderSheet({required this.def, required this.now, required this.write});
   final SettingDef def;
-  final String initial;
-  final Object? Function(String) parse;
+  final int now;
   final void Function(Object) write;
 
-  /// Said under the field when the value is not allowed.
-  final String hint;
-  final String suffix;
-  final TextInputType? keyboard;
-  final List<num> presets;
-  final bool obscure;
-
   @override
-  State<_FieldSheet> createState() => _FieldSheetState();
+  State<_SliderSheet> createState() => _SliderSheetState();
 }
 
-class _FieldSheetState extends State<_FieldSheet> {
-  late final _text = TextEditingController(text: widget.initial);
-  String? _error;
+class _SliderSheetState extends State<_SliderSheet> {
+  late var _value = widget.now.toDouble();
+
+  @override
+  Widget build(BuildContext context) {
+    final d = widget.def;
+    return MsgBottomSheet(
+      title: d.label,
+      description: d.sub,
+      showClose: false,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(d.display(_value.round()), style: Theme.of(context).textTheme.titleLarge),
+          Slider(
+            value: _value,
+            min: d.min!.toDouble(),
+            max: d.max!.toDouble(),
+            divisions: (d.max! - d.min!) ~/ d.step!,
+            label: d.display(_value.round()),
+            semanticFormatterCallback: (x) => d.display(x.round()),
+            onChanged: (x) => setState(() => _value = x),
+            onChangeEnd: (x) => widget.write(x.round()),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+Future<void> editText(BuildContext context, SettingDef d, String now, void Function(Object) write) =>
+    showSheet<void>(context, (_) => _TextSheet(def: d, now: now, write: write));
+
+class _TextSheet extends StatefulWidget {
+  const _TextSheet({required this.def, required this.now, required this.write});
+  final SettingDef def;
+  final String now;
+  final void Function(Object) write;
+
+  @override
+  State<_TextSheet> createState() => _TextSheetState();
+}
+
+class _TextSheetState extends State<_TextSheet> {
+  late final _text = TextEditingController(text: widget.now);
 
   @override
   void dispose() {
@@ -200,50 +326,17 @@ class _FieldSheetState extends State<_FieldSheet> {
     super.dispose();
   }
 
-  void _done(Object? v) {
-    if (v == null) {
-      setState(() => _error = widget.hint);
-      return;
-    }
-    widget.write(v);
+  void _save() {
+    widget.write(_text.text.trim());
     Navigator.of(context).pop();
   }
-
-  Widget _field(Widget field) => widget.obscure ? PasswordFocus(child: field) : field;
 
   @override
   Widget build(BuildContext context) => MsgBottomSheet(
     title: widget.def.label,
     description: widget.def.sub,
-    actions: AppButton(
-      label: 'Save',
-      type: AppButtonType.primary,
-      fullWidth: true,
-      onPressed: () => _done(widget.parse(_text.text)),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _field(TextField(
-          controller: _text,
-          autofocus: true,
-          obscureText: widget.obscure,
-          keyboardType: widget.keyboard,
-          maxLength: widget.def.maxLength,
-          onSubmitted: (s) => _done(widget.parse(s)),
-          decoration: InputDecoration(suffixText: widget.suffix, errorText: _error),
-        )),
-        if (widget.presets.isNotEmpty) ...[
-          const SizedBox(height: MsgSpace.md),
-          Wrap(
-            spacing: MsgSpace.sm,
-            runSpacing: MsgSpace.sm,
-            children: [
-              for (final p in widget.presets) MsgChip(label: widget.def.display(p), onTap: () => _done(p)),
-            ],
-          ),
-        ],
-      ],
-    ),
+    showClose: false,
+    actions: AppButton(label: 'Save', type: AppButtonType.primary, fullWidth: true, onPressed: _save),
+    child: TextField(controller: _text, autofocus: true, maxLength: widget.def.maxLength, onSubmitted: (_) => _save()),
   );
 }

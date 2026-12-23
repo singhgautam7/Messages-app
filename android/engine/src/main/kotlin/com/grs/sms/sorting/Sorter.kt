@@ -1,0 +1,46 @@
+package com.grs.sms.sorting
+
+import com.grs.sms.Category
+
+/** specs/engine.md, "Sorting order": first match wins. */
+object Sorter {
+    const val VERSION = 1
+
+    private val SIX_DIGITS = Regex("\\d{6}")
+
+    fun sort(input: SortInput): Sorted {
+        val text = normalise(input.body)
+        val country = input.country
+        val isOtp = Otp.codeIn(text) != null
+        val scam = input.incoming && !input.isContact && !input.notScam &&
+            Scam.hit(text, input.address, country, input.dateMs)
+
+        fun by(rule: Int, category: Category) = Sorted(category, rule, isOtp, scam)
+
+        // Rule 1: a blocked sender is sorted like any other; where the chat goes is the caller's business.
+        input.correction?.let { return by(2, it) }
+        input.senderRule?.let { return by(3, it) }
+        if (input.isContact) return by(4, Category.PERSONAL)
+
+        val type = Senders.type(input.address)
+        if (!input.incoming) {
+            return when {
+                input.isGroup || type == Senders.Type.NUMBER -> by(7, Category.PERSONAL)
+                else -> by(12, input.chatCategory ?: Category.OTHERS)
+            }
+        }
+
+        if (isOtp) return by(5, Category.OTP)
+        if (Government.isSender(input.address, country, input.dateMs)) return by(6, Category.GOVERNMENT)
+        if (type == Senders.Type.NUMBER) return by(7, if (scam) Category.OTHERS else Category.PERSONAL)
+
+        val header = Senders.header(input.address, country)
+        return when {
+            header.suffix == 'P' || (country == "IN" && SIX_DIGITS.matches(header.name)) -> by(8, Category.PROMOTIONAL)
+            Wording.isTransaction(text) -> by(9, Category.TRANSACTIONS)
+            Delivery.matches(text, input.address, country) -> by(10, Category.DELIVERY)
+            Wording.isOffer(text) -> by(11, Category.PROMOTIONAL)
+            else -> by(12, Category.OTHERS)
+        }
+    }
+}

@@ -1,0 +1,208 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:messages/app/app.dart';
+import 'package:messages/app/router.dart';
+import 'package:messages/app/routes.dart';
+import 'package:messages/core/settings/settings_store.dart';
+import 'package:messages/features/settings/settings_model.dart';
+import 'package:messages/features/settings/swipe_picture.dart';
+import 'package:messages/shared/widgets/settings_anchor.dart';
+
+import 'support.dart';
+
+void main() {
+  testWidgets('every shown row is on exactly one page and found by search', (t) async {
+    final shown = <String>[];
+    final pages = {for (final d in catalog.defs) d.page};
+    for (final p in pages) {
+      shown.addAll([for (final rows in groupsOn(catalog, p).values) ...rows.map((d) => d.key)]);
+    }
+    expect(shown, unorderedEquals(catalog.byKey.keys));
+    for (final d in catalog.defs) {
+      expect(catalog.search(d.label), contains(d), reason: d.key);
+    }
+    // Every page is reachable from the index or a built screen.
+    final index = [for (final g in settingsIndex.values) ...g.keys];
+    expect(pages, unorderedEquals([...index, themePage, swipePage]));
+  });
+
+  testWidgets('labels per page match the boards', (t) async {
+    const boards = <String, List<String>>{
+      'Appearance': [
+        'Theme', 'Header', 'Floating header', 'New message button', 'List density', 'Preview lines', //
+        'Contact photos', 'Message text size', 'Pinch to zoom text', 'Time format', 'Motion', 'Vibrate on touch',
+      ],
+      themePage: ['Mode', 'Pure black', 'Expressive colours', 'Wallpaper colours', 'Colour theme'],
+      'Home and chats': [
+        'Chips', 'Chip on opening', 'Unread badges on chips', 'Unread count above the list', 'Swipe actions', //
+        'Keep archived chats archived', 'Search history',
+      ],
+      swipePage: ['Swipe right', 'Swipe left'],
+      'Notifications': [
+        'Personal', 'OTP', 'Transactions', 'Delivery', 'Government', 'Promotional', 'Others', 'Rules', //
+        'On the lock screen', 'Show code on lock screen', 'Sound and vibration', 'Check notifications',
+      ],
+      'Sorting': ['Sender rules', 'Moved messages', 'Scam warnings', 'Sort all messages again'],
+      'OTP': [
+        'Copy code automatically', 'Delete OTP messages after 24 hours', 'Copy button on chat rows', //
+        'Large code size',
+      ],
+      'Delivery': [
+        'Show cards for', 'Ask "Did this arrive?"', 'Close delivered cards after', 'Hide food orders after', //
+        'Closed deliveries',
+      ],
+      'Transactions': [
+        'Show balances', 'Upcoming payment reminder', 'Reminder time', 'Travel reminders', 'Add to Kuber', //
+        'Hidden and excluded',
+      ],
+      'Sending and SIM': [
+        'SIM for new chats', 'Warn when the SIM differs', 'Delivery reports', 'Delay before sending', //
+        'Enter key sends', 'Late scheduled messages', 'Character counter', 'Plain characters', 'Signature',
+      ],
+      'Pictures, audio and groups': [
+        'Download MMS automatically', 'Download while roaming', 'Picture size', 'Group messages', //
+      ],
+      'Privacy and security': [
+        'App lock', 'Lock after', 'Hide in recent apps and screenshots', //
+        'Show chats in the share sheet and app shortcuts', 'Confirm links in suspicious messages',
+      ],
+      'Blocked and clean-up': [
+        'Blocked senders', 'Recycle bin', 'Delete old promotional messages', 'Delete old blocked messages', //
+      ],
+      'Backup': [
+        'Export', 'Restore', 'Import', 'Include OTP messages', 'Include pictures and files', //
+        'Include settings, rules and blocks',
+      ],
+    };
+    final actual = {
+      for (final p in boards.keys) p: [for (final rows in groupsOn(catalog, p).values) ...rows.map((d) => d.label)],
+    };
+    expect(actual, boards);
+  });
+
+  Future<ProviderContainer> app(WidgetTester t, {String? at, List<Override> overrides = const []}) async {
+    useBoard(t, 780);
+    await t.pumpWidget(await scope(const MsgApp(), overrides: overrides));
+    await t.pumpAndSettle();
+    final c = ProviderScope.containerOf(t.element(find.byType(MsgApp)));
+    c.read(routerProvider).push(at ?? Routes.settings);
+    await t.pumpAndSettle();
+    return c;
+  }
+
+  testWidgets('home opens settings', (t) async {
+    useBoard(t, 780);
+    await t.pumpWidget(await scope(const MsgApp()));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Settings'));
+    await t.pumpAndSettle();
+    expect(find.text('What Messages sorts'.toUpperCase()), findsOneWidget);
+  });
+
+  testWidgets('search opens in the header, jumps to the row and highlights it', (t) async {
+    await app(t);
+    await t.tap(find.bySemanticsLabel('Search settings'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), 'dark');
+    await t.pumpAndSettle();
+    expect(find.text('Appearance, Theme'), findsOneWidget);
+    expect(t.getTopLeft(find.text('Pure black')).dy, lessThan(t.getTopLeft(find.text('Theme')).dy));
+    await t.tap(find.text('Pure black'));
+    for (var i = 0; i < 8; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    expect(t.widget<SettingsHighlight>(find.byType(SettingsHighlight)).rowId, 'ui.black');
+    expect(find.byWidgetPredicate((w) => w is ColoredBox && w.color.a > 0.1 && w.color.a < 0.2), findsOneWidget);
+    await t.pumpAndSettle();
+
+    await t.tap(find.bySemanticsLabel('Back'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), 'widget');
+    await t.pumpAndSettle();
+    expect(find.text('No matches'), findsOneWidget);
+  });
+
+  testWidgets('the theme page writes what is tapped', (t) async {
+    final c = await app(t, at: Routes.settingsPage(themePage));
+    Object? v(String k) => c.read(settingProvider(k));
+
+    await t.tap(find.text('Light'));
+    await t.pumpAndSettle();
+    expect(v('ui.theme'), 'light');
+    // Pure black does nothing in light, so it is off the table.
+    await t.tap(find.text('Pure black'));
+    expect(t.widget<Switch>(find.byType(Switch).at(1)).onChanged, isNull);
+
+    await t.tap(find.text('Mull'));
+    await t.pumpAndSettle();
+    expect(v('ui.family'), 'mull');
+    expect(v('ui.dynamicColor'), false);
+
+    await t.tap(find.byType(Switch).first);
+    await t.pumpAndSettle();
+    expect(v('ui.expressive'), false);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('the swipe picture follows the choice', (t) async {
+    await app(t, at: Routes.settingsPage(swipePage));
+    expect(find.text('Mark read'), findsOneWidget);
+    await t.tap(find.text('Change').first);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Delete'));
+    await t.pumpAndSettle();
+    expect(t.widgetList<SwipePicture>(find.byType(SwipePicture)).first.action, 'delete');
+    expect(find.text('Mark read'), findsNothing);
+  });
+
+  testWidgets('chips: the last one stays on, hidden ones are not offered on opening', (t) async {
+    final c = await app(t, at: Routes.settingsPage(chipsPage));
+    await t.tap(find.byType(Switch).at(1));
+    await t.pumpAndSettle();
+    expect(c.read(settingProvider('home.chips')), contains('-personal'));
+    await t.timedDrag(find.byIcon(Icons.drag_indicator_rounded).first, const Offset(0, 90), const Duration(seconds: 1));
+    await t.pumpAndSettle();
+    expect((c.read(settingProvider('home.chips')) as List).first, '-personal');
+
+    c.read(routerProvider).push(Routes.settingsPage('Home and chats'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Chip on opening'));
+    await t.pumpAndSettle();
+    expect(find.text('Last used'), findsOneWidget);
+    expect(find.text('Personal'), findsOneWidget); // the row's value, not a choice
+  });
+
+  testWidgets('SIM rows hide with one SIM, on the page and in search', (t) async {
+    await app(
+      t,
+      at: Routes.settingsPage('Sending and SIM'),
+      overrides: [
+        simsProvider.overrideWith((ref) => ['']),
+      ],
+    );
+    expect(find.text('SIM for new chats'), findsNothing);
+    expect(find.text('Delivery reports'), findsOneWidget);
+    ProviderScope.containerOf(t.element(find.byType(MsgApp))).read(routerProvider).push(Routes.settings);
+    await t.pumpAndSettle();
+    await t.tap(find.bySemanticsLabel('Search settings'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), 'dual sim');
+    await t.pumpAndSettle();
+    expect(find.text('No matches'), findsOneWidget);
+  });
+
+  testWidgets('turning the bin off asks; an unbuilt screen says its words', (t) async {
+    final c = await app(t, at: Routes.settingsPage('Blocked and clean-up'));
+    await t.tap(find.text('Recycle bin'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Off'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Keep it on'));
+    await t.pumpAndSettle();
+    expect(c.read(settingProvider('cleanup.binDays')), 30);
+    await t.tap(find.text('Blocked senders'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Nothing is reported to anyone.'), findsOneWidget);
+  });
+}

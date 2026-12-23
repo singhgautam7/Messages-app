@@ -4,6 +4,7 @@ Newest first. This file wins over every other spec. "User" means decided in chat
 
 | # | Decision | By | Notes |
 |---|---|---|---|
+| D31 | The first held-back sorting set is spent: it showed 69% recall for Transactions and 54% for Delivery, so it joined the design set. A new author writes the next one, and only that one decides the gate | Claude | A set used for tuning measures nothing |
 | D30 | Pure logic is a separate JVM Gradle module, `android/engine`, not packages inside the app | Claude | Same package names. The compiler enforces "no Android imports" and its tests take seconds |
 | D29 | Channel code is made by `tool/pigeon.sh`, which blanks every generated `toString` | Claude | Pigeon prints all fields, and those hold message text |
 | D28 | A chat page reads text from the search table, and asks Android only for MMS parts | Claude | One read instead of two stores. Sync keeps it equal |

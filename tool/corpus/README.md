@@ -3,8 +3,15 @@
 438 invented messages. No real message was read or copied; people, numbers, account endings and references are made up.
 Real bank and agency names appear only as sender context for invented text.
 
-Build: `python3 build_corpus.py` (stdlib only; fixed seed; runs assertions, writes `messages.json`, prints counts).
-Bodies live in `rows_money.py`, `rows_other.py`, `rows_chat.py`; edit those, not the JSON. Ids follow time order, so adding rows renumbers them.
+`messages.json` came from the study's generator and is edited by hand since then: the 20 delivery messages have the category `delivery`.
+
+| File | For | May be read by whoever writes the rules |
+|---|---|---|
+| `messages.json` | Building sorting and money | Yes |
+| `sorting_design2.json` | Building sorting. The first held-back set, spent on 23 Dec 2026: recall was 69% for Transactions and 54% for Delivery | Yes |
+| `heldout_sorting.json` | Measuring sorting and money | **No.** Totals only, from `HeldoutSortingTest`. A message somebody has looked at moves to `messages.json` |
+| `delivery_design.json` | Building the parcel matcher | Yes |
+| `delivery_heldout.json` | Measuring the parcel matcher | **No** |
 
 ## Schema (one object per message)
 `id, sender, contact_name, box (inbox|sent), body, time (ISO 8601 + offset), sim (1|2), country, category, kind, scam,
@@ -18,7 +25,8 @@ otp, due_date, balance}, note?`
 | otp | any one-time code, even with an amount |
 | promotional | offers, incl. fake "credited" offers |
 | government | only official senders: India `-G` headers; `GOV.UK`, `gov.sg`, US short code `43210`. Never a mobile number |
-| others | deliveries, bookings, travel, utility bills, recharges, service notices, merchant/biller receipts, scams |
+| delivery | the state of an order or parcel, from a business sender |
+| others | bookings, travel, utility bills, recharges, service notices, merchant/biller receipts, scams |
 | personal | saved contacts and unsaved numbers chatting |
 
 `counts_in_totals` is true only for transaction debit, credit, upi, card_spend, atm, refund, reversed (except the reversal of a failed payment).
