@@ -62,3 +62,12 @@ String formatDate(int epochMs, {DateTime? now, bool h24 = false}) {
 
 /// "1 message", "3 messages". Pass [plural] for irregular words.
 String countWord(int n, String one, {String? plural}) => '$n ${n == 1 ? one : (plural ?? '${one}s')}';
+
+/// "Sat 9 Jan, 9:00 AM".
+String formatScheduled(int epochMs, {bool h24 = false}) {
+  final d = DateTime.fromMillisecondsSinceEpoch(epochMs);
+  return '${_weekdays[d.weekday - 1]} ${d.day} ${_months[d.month - 1]}, ${formatClock(epochMs, h24: h24)}';
+}
+
+/// "12,000".
+String formatCount(int n) => n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => ',');

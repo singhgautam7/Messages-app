@@ -1,0 +1,271 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart' hide Chip;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:messages/core/channel/api.g.dart';
+import 'package:messages/features/chat/chat_page.dart' as chat;
+import 'package:messages/features/home/chip_bar.dart';
+import 'package:messages/features/home/home_page.dart';
+import 'package:messages/features/home/home_providers.dart';
+import 'package:messages/features/home/home_states.dart';
+import 'package:mocktail/mocktail.dart';
+
+import 'support.dart';
+
+HomeState home(WidgetTester t) => ProviderScope.containerOf(t.element(find.byType(HomePage))).read(homeProvider);
+
+/// Rows 1 to [n], served 30 at a time with a cursor.
+List<ChatRow> many(int n) => [for (var i = 1; i <= n; i++) row(100 + i, 'Chat $i', 'Hello $i', at(12, 0))];
+
+void main() {
+  testWidgets('a chip switch is timed, and going back is instant', (t) async {
+    final e = sampleEngine();
+    await pumpApp(t, e);
+    verify(e.system.listShown).called(1);
+
+    await t.tap(find.text('All'));
+    await settle(t);
+    expect(find.text('VM-SHOPZY-P'), findsOneWidget);
+    verify(() => e.system.addTiming('chip', any())).called(1);
+
+    // The engine no longer answers: the kept page is still there on the next frame.
+    when(() => e.chats.page(any(), any(), any(), any())).thenAnswer((_) => Completer<ChatPage>().future);
+    await t.tap(find.text('Personal'));
+    await t.pump();
+    expect(find.text('Ravi Kumar'), findsOneWidget);
+    expect(find.text('VM-SHOPZY-P'), findsNothing);
+    verifyNever(e.system.listShown);
+  });
+
+  testWidgets('a refresh keeps every loaded chat, past what one page can hold', (t) async {
+    final e = FakeEngine();
+    final all = many(400);
+    when(() => e.chats.page(any(), any(), any(), any())).thenAnswer((i) async {
+      final from = int.parse(i.positionalArguments[2] as String? ?? '0');
+      final limit = (i.positionalArguments[3] as int).clamp(1, 100);
+      return ChatPage(rows: all.skip(from).take(limit).toList(), cursor: from + limit < all.length ? '${from + limit}' : null);
+    });
+    await pumpApp(t, e, prefs: {'home.openChip': 'all'});
+    while (home(t).list.rows.length < 150) {
+      await t.drag(find.byType(CustomScrollView), const Offset(0, -1600));
+      await settle(t, 4);
+    }
+    final loaded = home(t).list.rows.length;
+    e.emit(ChatsEvent(chatIds: [], chips: []));
+    await settle(t, 6);
+    expect(home(t).list.rows, hasLength(loaded));
+  });
+
+  testWidgets('a first page that failed is asked for again', (t) async {
+    final e = FakeEngine();
+    var calls = 0;
+    when(() => e.chats.page(any(), any(), any(), any())).thenAnswer((_) async {
+      if (calls++ == 0) throw StateError('not ready');
+      return ChatPage(rows: many(3));
+    });
+    await pumpApp(t, e, prefs: {'home.openChip': 'all'});
+    expect(home(t).list.loaded, isFalse);
+    await t.pump(kRetry);
+    await settle(t);
+    expect(home(t).list.rows, hasLength(3));
+  });
+
+  testWidgets('the chip it opens on is in view', (t) async {
+    await pumpApp(t, FakeEngine(), prefs: {'home.openChip': 'others'});
+    await settle(t);
+    final chip = t.getRect(find.text('Others').first);
+    expect(chip.left, greaterThan(0));
+    expect(chip.right, lessThan(320));
+  });
+
+  testWidgets('pages do not repeat rows while events arrive', (t) async {
+    final e = FakeEngine();
+    var all = many(70);
+    Completer<void>? hold;
+    var running = 0, most = 0;
+    when(() => e.chats.page(any(), any(), any(), any())).thenAnswer((i) async {
+      most = ++running > most ? running : most;
+      final from = int.parse(i.positionalArguments[2] as String? ?? '0');
+      final limit = i.positionalArguments[3] as int;
+      final rows = all.skip(from).take(limit).toList();
+      if (hold != null) await hold.future;
+      running--;
+      return ChatPage(rows: rows, cursor: from + limit < all.length ? '${from + limit}' : null);
+    });
+    await pumpApp(t, e, prefs: {'home.openChip': 'all'});
+    expect(home(t).list.rows, hasLength(30));
+
+    hold = Completer();
+    await t.drag(find.byType(CustomScrollView), const Offset(0, -1600));
+    await t.pump();
+    // Two new chats push the rest down while the next page is on its way.
+    all = [...many(72).skip(70), ...all];
+    e.emit(ChatsEvent(chatIds: [], chips: []));
+    e.emit(ChatsEvent(chatIds: [], chips: []));
+    await t.pump();
+    hold.complete();
+    hold = null;
+    await settle(t);
+    for (var i = 0; i < 6; i++) {
+      await t.drag(find.byType(CustomScrollView), const Offset(0, -1600));
+      await settle(t, 4);
+    }
+    final ids = [for (final r in home(t).list.rows) r.chatId];
+    expect(ids.toSet(), hasLength(ids.length));
+    expect(ids, hasLength(72));
+    expect(most, 1);
+  });
+
+  for (final (action, id, word) in [
+    ('read', 2, 'marked read'),
+    ('archive', 3, 'archived'),
+    ('pin', 3, 'pinned'),
+    ('mute', 3, 'muted'),
+  ]) {
+    testWidgets('a swipe to $action can be undone', (t) async {
+      final e = sampleEngine();
+      await pumpApp(t, e, prefs: {'home.swipeRight': action});
+      final name = id == 2 ? 'Ravi Kumar' : 'Amma';
+      await t.drag(find.text(name), const Offset(220, 0));
+      await settle(t);
+      expect(find.text('$name $word'), findsOneWidget);
+      await t.tap(find.text('Undo'));
+      await settle(t);
+      verifyInOrder(switch (action) {
+        'read' => [
+          () => e.chats.setRead([id], Chip.personal, true),
+          () => e.chats.setRead([id], Chip.personal, false),
+        ],
+        'archive' => [
+          () => e.chats.setArchived([id], true),
+          () => e.chats.setArchived([id], false),
+        ],
+        'pin' => [
+          () => e.chats.setPinned([id], true),
+          () => e.chats.setPinned([id], false),
+        ],
+        _ => [
+          () => e.chats.setMuted([id], -1),
+          () => e.chats.setMuted([id], 0),
+        ],
+      });
+      await drainSnack(t);
+    });
+  }
+
+  testWidgets('a refused action says why and offers no Undo', (t) async {
+    final e = sampleEngine();
+    when(() => e.chats.setPinned(any(), any())).thenAnswer((_) async => Result(ok: false, errorId: 'E-33'));
+    await pumpApp(t, e, prefs: {'home.swipeRight': 'pin'});
+    await t.drag(find.text('Amma'), const Offset(220, 0));
+    await settle(t);
+    expect(find.text('Undo'), findsNothing);
+    await drainSnack(t);
+  });
+
+  testWidgets('Back leaves selecting first', (t) async {
+    final e = sampleEngine();
+    await pumpApp(t, e);
+    await t.longPress(find.text('Amma'));
+    await settle(t);
+    await t.tap(find.text('Ravi Kumar'));
+    await settle(t);
+    expect(find.text('2 selected'), findsOneWidget);
+    await t.binding.handlePopRoute();
+    await settle(t);
+    expect(find.text('2 selected'), findsNothing);
+    expect(find.byType(HomePage), findsOneWidget);
+
+    await t.longPress(find.text('Amma'));
+    await settle(t);
+    await t.tap(find.bySemanticsLabel('Pin'));
+    await settle(t);
+    verify(() => e.chats.setPinned([3], true)).called(1);
+    expect(home(t).selected, isEmpty);
+    await drainSnack(t);
+  });
+
+  testWidgets('no empty state while loading: skeleton after 150 ms', (t) async {
+    final e = FakeEngine();
+    final page = Completer<ChatPage>();
+    when(() => e.chats.page(any(), any(), any(), any())).thenAnswer((_) => page.future);
+    await pumpApp(t, e, settled: false);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+    expect(find.byType(HomeEmpty), findsNothing);
+    await t.pump(const Duration(milliseconds: 100));
+    expect(find.byType(HomeSkeleton), findsOneWidget);
+    expect(find.byType(HomeEmpty), findsNothing);
+    page.complete(ChatPage(rows: []));
+    await settle(t);
+    expect(find.byType(HomeEmpty), findsOneWidget);
+  });
+
+  testWidgets('no empty state while older messages are sorted', (t) async {
+    final e = FakeEngine();
+    e.status = e.status
+      ..importDone = 1
+      ..importTotal = 10;
+    await pumpApp(t, e);
+    expect(find.text('Sorting older messages, 1 of 10'), findsOneWidget);
+    expect(find.byType(HomeEmpty), findsNothing);
+    e.emit(ImportEvent(done: 10, total: 10));
+    await settle(t);
+    expect(find.byType(HomeEmpty), findsOneWidget);
+  });
+
+  testWidgets('Unread only', (t) async {
+    await pumpApp(t, sampleEngine());
+    await t.tap(find.text('Unread only'));
+    await settle(t);
+    expect(find.text('Ravi Kumar'), findsOneWidget);
+    expect(find.text('Amma'), findsNothing);
+  });
+
+  testWidgets('Government is hidden while it has no chats', (t) async {
+    await pumpApp(t, FakeEngine());
+    await t.tap(find.bySemanticsLabel(RegExp('^All categories')));
+    await settle(t);
+    expect(find.byType(CategorySheet), findsOneWidget);
+    expect(find.text('Promotional'), findsWidgets);
+    expect(find.text('Government'), findsNothing);
+  });
+
+  testWidgets('a launch opens its chat, at the start and again on LaunchEvent', (t) async {
+    final e = sampleEngine();
+    var launch = Launch(chatId: 3);
+    when(e.system.takeLaunch).thenAnswer((_) async => launch);
+    await pumpApp(t, e);
+    expect(t.widget<chat.ChatPage>(find.byType(chat.ChatPage)).chatId, 3);
+    await t.binding.handlePopRoute();
+    await settle(t);
+    launch = Launch(chatId: 2, messageId: 20);
+    e.emit(LaunchEvent(atMs: 1));
+    await settle(t);
+    expect(t.widget<chat.ChatPage>(find.byType(chat.ChatPage)).chatId, 2);
+  });
+
+  testWidgets('the button folds on scroll', (t) async {
+    await pumpApp(t, sampleEngine(rows: {Chip.personal: many(30)}));
+    final button = find.bySemanticsLabel('New message');
+    expect(t.getSize(button).width, greaterThan(150));
+    await t.drag(find.byType(CustomScrollView), const Offset(0, -300));
+    await settle(t);
+    expect(t.getSize(button).width, 56);
+  });
+
+  testWidgets('targets are 48 dp and every control and row has a label', (t) async {
+    final semantics = t.ensureSemantics();
+    await pumpApp(t, sampleEngine());
+    await expectLater(t, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(t, meetsGuideline(labeledTapTargetGuideline));
+    expect(find.bySemanticsLabel('Profile and settings'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('Meera.*Reached', dotAll: true)), findsOneWidget);
+    await t.longPress(find.text('Amma'));
+    await settle(t);
+    await expectLater(t, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(t, meetsGuideline(labeledTapTargetGuideline));
+    semantics.dispose();
+  });
+}

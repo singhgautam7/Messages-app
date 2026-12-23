@@ -112,6 +112,7 @@ class MsgAppBar extends StatefulWidget implements PreferredSizeWidget {
     this.onBack,
     this.background,
     this.search,
+    this.onTitleLongPress,
     this.floating = true,
     this.tall = false,
   });
@@ -128,6 +129,9 @@ class MsgAppBar extends StatefulWidget implements PreferredSizeWidget {
 
   /// Adds the search button; see [MsgHeaderSearch].
   final MsgHeaderSearch? search;
+
+  /// Holding the title (Home opens its timings with it).
+  final VoidCallback? onTitleLongPress;
 
   /// Overrides the default back behavior (pop). Used e.g. to clear a
   /// multi-select instead of leaving the screen.
@@ -214,12 +218,7 @@ class _MsgAppBarState extends State<MsgAppBar> {
 
     Widget? titleWidget;
     if (title != null) {
-      titleWidget = Text(
-        title,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: theme.textTheme.titleLarge!.copyWith(color: cs.onSurface),
-      );
+      titleWidget = _FitTitle(title, theme.textTheme.titleLarge!.copyWith(color: cs.onSurface));
     }
 
     final left =
@@ -236,6 +235,10 @@ class _MsgAppBarState extends State<MsgAppBar> {
     final floating = scope != null && scope.floating;
     if (w.tall && scope != null && title != null) {
       titleWidget = Semantics(header: true, child: _tallTitle(context, scope, title));
+    }
+    if (w.onTitleLongPress != null && titleWidget != null) {
+      // tap-exempt: a hidden shortcut with no visible press state
+      titleWidget = GestureDetector(onLongPress: w.onTitleLongPress, child: titleWidget);
     }
     Widget titleSlot = Align(
       alignment: AlignmentDirectional.centerStart,
@@ -462,6 +465,54 @@ class _MsgAppBarState extends State<MsgAppBar> {
     if (p == null) return child;
     return _ProgressFade(progress: p, end: end, child: child);
   }
+}
+
+/// The screen title: shrinks to 17 to stay on one line, then takes two, and only then is cut.
+class _FitTitle extends StatelessWidget {
+  const _FitTitle(this.title, this.style);
+  final String title;
+  final TextStyle style;
+
+  static const double _min = 17;
+
+  /// Two lines may use the header's padding above and below the 48 row.
+  static const double _maxHeight = 72;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, box) {
+          final scaler = MediaQuery.textScalerOf(context);
+          final painter = TextPainter(textDirection: Directionality.of(context), textScaler: scaler, maxLines: 1);
+          var size = style.fontSize!;
+          bool fits() {
+            painter
+              ..text = TextSpan(text: title, style: style.copyWith(fontSize: size))
+              ..layout();
+            return painter.width <= box.maxWidth;
+          }
+
+          while (!fits() && size > _min) {
+            size = size - 1 < _min ? _min : size - 1;
+          }
+          final one = fits();
+          painter.dispose();
+          final text = Text(
+            title,
+            maxLines: one ? 1 : 2,
+            overflow: TextOverflow.ellipsis,
+            textScaler: one ? null : scaler.clamp(maxScaleFactor: 1.5),
+            style: style.copyWith(fontSize: size),
+          );
+          // At large text even one line is taller than the 48 row.
+          return OverflowBox(
+            alignment: AlignmentDirectional.centerStart,
+            minWidth: 0,
+            minHeight: 0,
+            maxHeight: _maxHeight,
+            child: text,
+          );
+        },
+      );
 }
 
 /// The overflow (more_vert) button: tonal while its menu is open.

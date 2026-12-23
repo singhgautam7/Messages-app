@@ -1,15 +1,344 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
+
+import 'package:flutter/material.dart' hide Chip;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/routes.dart';
+import '../../core/channel/api.g.dart';
+import '../../core/data/apis.dart';
+import '../../core/data/events.dart';
+import '../../core/format/format.dart';
+import '../../core/settings/settings_store.dart';
+import '../../core/theme/app_theme.dart';
+import '../../shared/widgets/app_icon_button.dart';
+import '../../shared/widgets/msg_app_bar.dart';
+import '../../shared/widgets/msg_bottom_sheet.dart';
+import '../../shared/widgets/msg_extended_fab.dart';
+import '../../shared/widgets/settings_section.dart';
+import '../../shared/widgets/timed_snackbar.dart';
+import 'chat_tile.dart';
+import 'chip_bar.dart';
+import 'home_providers.dart';
+import 'home_states.dart';
+import 'selection.dart';
+import 'swipe_row.dart';
 
-class HomePage extends StatelessWidget {
+/// The chat list (boards Home and its states).
+class HomePage extends ConsumerStatefulWidget {
   const HomePage({super.key});
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: Center(
-      child: FilledButton(onPressed: () => context.push(Routes.settings), child: const Text('Settings')),
+  ConsumerState<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends ConsumerState<HomePage> {
+  final _scroll = ScrollController();
+
+  /// One widget per chat, so a row rebuilds only when its own data does.
+  final _rows = <int, Widget>{};
+  StreamSubscription<EngineEvent>? _events;
+  bool _listShown = false;
+
+  HomeController get _home => ref.read(homeProvider.notifier);
+
+  @override
+  void initState() {
+    super.initState();
+    _events = ref.read(engineEventsProvider).listen((e) {
+      if (e is LaunchEvent) _launch();
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _launch());
+  }
+
+  @override
+  void dispose() {
+    _events?.cancel();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// What a notification, link or share asked for.
+  Future<void> _launch() async {
+    final launch = await ref.read(systemApiProvider).takeLaunch();
+    if (launch == null || !mounted) return;
+    if (launch.chip != null) _home.select(launch.chip!, tap: false);
+    if (launch.chatId != null) {
+      context.push(Routes.chat(launch.chatId!, messageId: launch.messageId));
+    } else if (launch.text != null) {
+      context.push(Routes.newMessage);
+    }
+  }
+
+  Future<void> _act(RowAction action, List<ChatRow> rows) async {
+    if (rows.isEmpty) return;
+    final done = await _home.apply(action, rows);
+    if (!mounted) return;
+    if (done.errorId != null) {
+      showMsgSnackBar(context, ref.read(errorTextProvider)(done.errorId!), isError: true);
+      return;
+    }
+    showMsgSnackBar(context, done.message, actionLabel: 'Undo', onAction: done.undo);
+  }
+
+  /// The selection header is the short one, so the list keeps its place under it.
+  void _keepPlace(bool selecting) {
+    if (!_scroll.hasClients || ref.read(settingProvider('ui.header')) != 'tall') return;
+    const delta = MsgAppBar.tallHeight - 74;
+    final at = _scroll.offset;
+    if (selecting) {
+      _scroll.jumpTo(at < delta ? 0 : at - delta);
+    } else if (at > 0) {
+      _scroll.jumpTo(at + delta);
+    }
+  }
+
+  void _profile() => showMsgSheet<void>(
+    context,
+    builder: (sheet) => MsgBottomSheet(
+      title: 'Messages',
+      child: SettingsTile(
+        icon: Icons.settings_rounded,
+        label: 'Settings',
+        onTap: () {
+          Navigator.of(sheet).pop();
+          context.push(Routes.settings);
+        },
+      ),
     ),
   );
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen(homeProvider.select((s) => s.selected.isNotEmpty), (_, selecting) => _keepPlace(selecting));
+    final chip = ref.watch(homeProvider.select((s) => s.chip));
+    final list = ref.watch(homeProvider.select((s) => s.list));
+    final counts = ref.watch(homeProvider.select((s) => s.counts));
+    final selected = ref.watch(homeProvider.select((s) => s.selected));
+    final unreadOnly = ref.watch(homeProvider.select((s) => s.unreadOnly));
+    final sorting = ref.watch(importProvider);
+    final countLine = ref.watch(settingProvider('home.countLine')) == true;
+    final chips = visibleChips((ref.watch(settingProvider('home.chips')) as List).cast<String>(), counts, chip);
+    final badges = ref.watch(settingProvider('home.chipBadges')) == true;
+    final tall = ref.watch(settingProvider('ui.header')) == 'tall';
+    final side = switch (ref.watch(settingProvider('ui.fabSide'))) {
+      'left' => MsgFabPosition.left,
+      'centre' => MsgFabPosition.center,
+      _ => MsgFabPosition.right,
+    };
+    final selecting = selected.isNotEmpty;
+
+    // A chip hidden in Settings gives way to the first one shown; so does the filter with its line.
+    if (!chips.contains(chip) || (unreadOnly && !countLine)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (!chips.contains(chip)) _home.select(chips.first, tap: false);
+        if (!countLine) _home.setUnreadOnly(false);
+      });
+    }
+    if (list.loaded) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (!_listShown) {
+          _listShown = true;
+          ref.read(systemApiProvider).listShown();
+        }
+        _home.shown();
+      });
+    }
+
+    final rows = list.rows;
+    final index = {for (var i = 0; i < rows.length; i++) rows[i].chatId: i};
+    final busy = importing(sorting);
+    final count = counts[chip];
+
+    Widget? line;
+    if (busy) {
+      line = CountLine(
+        text: 'Sorting older messages, ${formatCount(sorting.$1)} of ${formatCount(sorting.$2)}',
+        progress: sorting.$1 / sorting.$2,
+      );
+    } else if (countLine) {
+      line = CountLine(
+        text: !list.loaded || count == null
+            ? 'Loading chats'
+            : '${formatCount(count.unreadChats)} unread out of ${formatCount(count.totalChats)} total',
+        unreadOnly: unreadOnly,
+        onUnreadOnly: _home.setUnreadOnly,
+      );
+    }
+
+    final header = selecting
+        ? selectionHeader(
+            context,
+            count: selected.length,
+            rows: _home.selectedRows,
+            onClose: _home.clearSelection,
+            onSelectAll: _home.selectAll,
+            onAction: (a) => _act(a, _home.selectedRows),
+          )
+        : MsgAppBar(
+            title: 'Messages',
+            tall: tall,
+            onTitleLongPress: () => context.push(Routes.timings),
+            actions: [
+              AppIconButton(
+                icon: Icons.person_rounded,
+                semanticLabel: 'Profile and settings',
+                kind: AppIconButtonKind.tonal,
+                onPressed: _profile,
+              ),
+            ],
+          );
+
+    final Widget content;
+    if (rows.isNotEmpty) {
+      content = SliverList(
+        delegate: SliverChildBuilderDelegate(
+          (context, i) {
+            if (i >= rows.length - 10 && list.cursor != null) Future.microtask(_home.loadMore);
+            final id = rows[i].chatId;
+            return _rows[id] ??= _HomeRow(key: ValueKey(id), chatId: id, onAction: _act);
+          },
+          childCount: rows.length,
+          findChildIndexCallback: (key) => index[(key as ValueKey<int>).value],
+        ),
+      );
+    } else if (!list.loaded || busy) {
+      content = const SliverToBoxAdapter(child: HomeSkeleton());
+    } else {
+      content = SliverFillRemaining(
+        hasScrollBody: false,
+        child: HomeEmpty(chip: chip, unreadOnly: unreadOnly),
+      );
+    }
+
+    return PopScope(
+      canPop: !selecting,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) _home.clearSelection();
+      },
+      child: MsgFabScroll(
+        child: Scaffold(
+          floatingActionButtonLocation: selecting ? FloatingActionButtonLocation.centerFloat : msgFabLocation,
+          floatingActionButton: selecting
+              ? SelectionBar(rows: _home.selectedRows, onAction: (a) => _act(a, _home.selectedRows))
+              : MsgExtendedFab(
+                  icon: Icons.edit_square,
+                  label: 'New message',
+                  position: side,
+                  collapsed: largeText(context) ? true : null,
+                  onPressed: () => context.push(Routes.newMessage),
+                ),
+          body: MsgHeaderPage(
+            header: header,
+            body: CustomScrollView(
+              controller: _scroll,
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                MsgHeaderPage.sliverGap(),
+                SliverToBoxAdapter(
+                  child: ChipBar(
+                    chips: chips,
+                    selected: chip,
+                    counts: counts,
+                    badges: badges,
+                    onSelected: _home.select,
+                  ),
+                ),
+                if (line != null) SliverToBoxAdapter(child: line),
+                content,
+                const SliverToBoxAdapter(child: SizedBox(height: MsgExtendedFab.clearance)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One row with its taps and swipes. Watches only its own chat.
+class _HomeRow extends ConsumerWidget {
+  const _HomeRow({super.key, required this.chatId, required this.onAction});
+  final int chatId;
+  final Future<void> Function(RowAction, List<ChatRow>) onAction;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final (row, selected, selecting, chip) = ref.watch(
+      homeProvider.select(
+        (s) => (s.list.byId[chatId], s.selected.contains(chatId), s.selected.isNotEmpty, s.chip),
+      ),
+    );
+    if (row == null) return const SizedBox.shrink();
+    final home = ref.read(homeProvider.notifier);
+    final format = ref.watch(settingProvider('ui.timeFormat'));
+    final tile = ChatTile(
+      row: row,
+      now: ref.watch(clockProvider)(),
+      errorText: ref.watch(errorTextProvider),
+      compact: ref.watch(settingProvider('ui.density')) == 'compact',
+      previewLines: ref.watch(settingProvider('ui.previewLines')) as int,
+      photos: ref.watch(settingProvider('ui.contactPhotos')) == true,
+      rowCopy: ref.watch(settingProvider('otp.rowCopy')) == true,
+      h24: format == 'h24' || (format == 'system' && MediaQuery.alwaysUse24HourFormatOf(context)),
+      selected: selected,
+      // Under All the row does not say what kind of business it is.
+      icon: chip == Chip.all || chip == Chip.others ? null : chipIcons[chip],
+      onTap: selecting
+          ? () => home.toggle(chatId)
+          : () => context.push(Routes.chat(chatId, messageId: row.messageId)),
+      onLongPress: () => home.toggle(chatId),
+      onCopy: (code) => ref.read(systemApiProvider).copy(code, true),
+    );
+    if (selecting) return tile;
+    return SwipeRow(
+      right: _side(context, ref.watch(settingProvider('home.swipeRight')), row),
+      left: _side(context, ref.watch(settingProvider('home.swipeLeft')), row),
+      child: tile,
+    );
+  }
+
+  /// Delete and Move to are not in the channel yet, so a swipe set to them does nothing.
+  SwipeSide? _side(BuildContext context, Object? setting, ChatRow row) {
+    final action = RowAction.values.asNameMap()[setting];
+    if (action == null) return null;
+    final cs = Theme.of(context).colorScheme;
+    final back = HomeController.reverses(action, [row]);
+    final (icon, label, color, onColor) = switch (action) {
+      RowAction.read => (
+        back ? Icons.mark_chat_unread_rounded : Icons.done_all_rounded,
+        back ? 'Mark unread' : 'Mark read',
+        cs.primaryContainer,
+        cs.onPrimaryContainer,
+      ),
+      RowAction.archive => (
+        Icons.archive_rounded,
+        'Archive',
+        context.msg.moneyInContainer,
+        context.msg.onMoneyInContainer,
+      ),
+      RowAction.pin => (
+        Icons.push_pin_rounded,
+        back ? 'Unpin' : 'Pin',
+        cs.secondaryContainer,
+        cs.onSecondaryContainer,
+      ),
+      RowAction.mute => (
+        back ? Icons.notifications_rounded : Icons.notifications_off_rounded,
+        back ? 'Unmute' : 'Mute',
+        cs.surfaceContainerHighest,
+        cs.onSurface,
+      ),
+    };
+    return SwipeSide(
+      icon: icon,
+      label: label,
+      color: color,
+      onColor: onColor,
+      removes: action == RowAction.archive,
+      onSwiped: () => onAction(action, [row]),
+    );
+  }
 }

@@ -10,6 +10,8 @@ import 'package:messages/core/settings/setting_def.dart';
 import 'package:messages/core/settings/settings_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../fakes/fake_engine.dart';
+
 final catalog = SettingsCatalog.parse(File('assets/settings.json').readAsStringSync());
 
 class FakeSettingsApi extends SettingsApi {
@@ -23,13 +25,23 @@ class FakeSettingsApi extends SettingsApi {
   Future<void> resetAll() async {}
 }
 
+List<Override> _engine() {
+  final e = FakeEngine();
+  return [
+    chatsApiProvider.overrideWithValue(e.chats),
+    systemApiProvider.overrideWithValue(e.system),
+    eventsApiProvider.overrideWithValue(e.events),
+    settingsApiProvider.overrideWithValue(FakeSettingsApi()),
+  ];
+}
+
 Future<Widget> scope(Widget child, {Map<String, Object> prefs = const {}, List<Override> overrides = const []}) async {
   SharedPreferences.setMockInitialValues(prefs);
   return ProviderScope(
     overrides: [
+      ..._engine(),
       catalogProvider.overrideWithValue(catalog),
       prefsProvider.overrideWithValue(await SharedPreferences.getInstance()),
-      settingsApiProvider.overrideWithValue(FakeSettingsApi()),
       wallpaperSeedProvider.overrideWith((ref) => null),
       ...overrides,
     ],

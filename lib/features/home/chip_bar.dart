@@ -1,0 +1,387 @@
+import 'dart:ui';
+
+import 'package:flutter/material.dart' hide Chip;
+import 'package:go_router/go_router.dart';
+
+import '../../app/routes.dart';
+import '../../core/channel/api.g.dart';
+import '../../core/theme/app_theme.dart';
+import '../../shared/widgets/app_button.dart';
+import '../../shared/widgets/app_icon_button.dart';
+import '../../shared/widgets/msg_bottom_sheet.dart';
+import '../../shared/widgets/msg_chips.dart';
+import '../../shared/widgets/msg_ink_well.dart';
+import '../settings/settings_model.dart' show chipsPage;
+
+const chipLabels = {
+  Chip.all: 'All',
+  Chip.personal: 'Personal',
+  Chip.transactions: 'Transactions',
+  Chip.otp: 'OTP',
+  Chip.delivery: 'Delivery',
+  Chip.promotional: 'Promotional',
+  Chip.government: 'Government',
+  Chip.others: 'Others',
+};
+
+const chipIcons = {
+  Chip.all: Icons.forum_rounded,
+  Chip.personal: Icons.person_rounded,
+  Chip.transactions: Icons.account_balance_wallet_rounded,
+  Chip.otp: Icons.password_rounded,
+  Chip.delivery: Icons.local_shipping_rounded,
+  Chip.promotional: Icons.local_offer_rounded,
+  Chip.government: Icons.account_balance_rounded,
+  Chip.others: Icons.inventory_2_rounded,
+};
+
+const _chipAbout = {
+  Chip.all: 'Every message from every sender',
+  Chip.personal: 'People you talk to',
+  Chip.transactions: 'Bank and wallet alerts',
+  Chip.otp: 'One-time codes',
+  Chip.delivery: 'Parcels and food orders',
+  Chip.promotional: 'Offers and sales',
+  Chip.government: 'Official notices',
+  Chip.others: 'Travel, bills and the rest',
+};
+
+/// The chips in the setting's order, without the hidden ones. Government waits for its
+/// first message ([counts] not yet read counts as none).
+List<Chip> visibleChips(List<String> order, Map<Chip, ChipCount> counts, Chip current) => [
+  for (final name in order)
+    if (Chip.values.asNameMap()[name] case final c?)
+      if (c != Chip.government || (counts[c]?.totalChats ?? (current == c ? 1 : 0)) > 0) c,
+];
+
+/// The chip row with its fade and the category button (boards Home, ChipSheet).
+class ChipBar extends StatefulWidget {
+  const ChipBar({
+    super.key,
+    required this.chips,
+    required this.selected,
+    required this.counts,
+    required this.badges,
+    required this.onSelected,
+  });
+
+  final List<Chip> chips;
+  final Chip selected;
+  final Map<Chip, ChipCount> counts;
+  final bool badges;
+  final ValueChanged<Chip> onSelected;
+
+  @override
+  State<ChipBar> createState() => _ChipBarState();
+}
+
+class _ChipBarState extends State<ChipBar> {
+  final _scroll = ScrollController();
+  final _keys = {for (final c in Chip.values) c: GlobalKey()};
+
+  @override
+  void initState() {
+    super.initState();
+    _show(widget.selected);
+  }
+
+  @override
+  void didUpdateWidget(ChipBar old) {
+    super.didUpdateWidget(old);
+    if (old.selected != widget.selected || old.chips.length != widget.chips.length) _show(widget.selected);
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// Scrolls the row only, never the list under it.
+  void _show(Chip c) => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!mounted) return;
+    final box = _keys[c]!.currentContext?.findRenderObject();
+    if (box != null && _scroll.hasClients) _scroll.position.ensureVisible(box, alignment: 0.3);
+  });
+
+  Future<void> _sheet() async {
+    final picked = await showMsgSheet<Chip>(
+      context,
+      builder: (_) => CategorySheet(chips: widget.chips, selected: widget.selected, counts: widget.counts),
+    );
+    if (picked == null || !mounted) return;
+    widget.onSelected(picked);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Stack(
+      children: [
+        SingleChildScrollView(
+          key: const PageStorageKey('chips'),
+          controller: _scroll,
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.fromLTRB(MsgSpace.screenMargin, 0, 72, 0),
+          child: Row(
+            spacing: MsgSpace.sm,
+            children: [
+              for (final c in widget.chips) _chip(c),
+            ],
+          ),
+        ),
+        Positioned(
+          right: 0,
+          top: 0,
+          bottom: 0,
+          width: 112,
+          child: IgnorePointer(
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  left: 28,
+                  child: ClipRect(
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 2.5, sigmaY: 2.5),
+                      child: const SizedBox.expand(),
+                    ),
+                  ),
+                ),
+                Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [cs.surface.withValues(alpha: 0), cs.surface],
+                        stops: const [0, 0.56],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        Positioned(
+          right: MsgSpace.md,
+          top: 0,
+          bottom: 0,
+          child: Center(
+            child: AppIconButton(
+              icon: Icons.menu_rounded,
+              semanticLabel: 'All categories. ${chipLabels[widget.selected]} is selected',
+              onPressed: _sheet,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _chip(Chip c) {
+    final n = widget.counts[c]?.unreadChats ?? 0;
+    final badge = widget.badges && n > 0;
+    return MsgChip(
+      key: _keys[c],
+      label: chipLabels[c]!,
+      badge: badge ? '$n' : null,
+      plainBadge: true,
+      compact: true,
+      emphasis: true,
+      showCheck: false,
+      selected: c == widget.selected,
+      semanticLabel: badge ? '${chipLabels[c]}, $n unread chats' : chipLabels[c],
+      onTap: () => widget.onSelected(c),
+    );
+  }
+}
+
+/// Every chip with its unread count, the current one marked (board ChipSheet).
+class CategorySheet extends StatelessWidget {
+  const CategorySheet({super.key, required this.chips, required this.selected, required this.counts});
+  final List<Chip> chips;
+  final Chip selected;
+  final Map<Chip, ChipCount> counts;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    return MsgBottomSheet(
+      title: 'Show messages',
+      showClose: false,
+      actions: AppButton(
+        label: 'Edit chips',
+        icon: Icons.tune_rounded,
+        type: AppButtonType.text,
+        fullWidth: true,
+        onPressed: () {
+          final router = GoRouter.of(context);
+          Navigator.of(context).pop();
+          router.push(Routes.settingsPage(chipsPage));
+        },
+      ),
+      child: Material(
+        color: cs.surfaceContainer,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(MsgShape.largeIncreased),
+          side: BorderSide(color: cs.outlineVariant),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          children: [
+            for (final (i, c) in chips.indexed) ...[
+              if (i > 0) Divider(height: 1, thickness: 1, color: cs.outlineVariant),
+              _row(context, c),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _row(BuildContext context, Chip c) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final on = c == selected;
+    final fg = on ? cs.onPrimaryContainer : cs.onSurface;
+    final n = counts[c]?.unreadChats ?? 0;
+    return Semantics(
+      button: true,
+      selected: on,
+      child: ColoredBox(
+        color: on ? cs.primaryContainer : cs.surfaceContainer,
+        child: MsgInkWell(
+          material: true,
+          onTap: () => Navigator.of(context).pop(c),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 56),
+            padding: const EdgeInsets.symmetric(horizontal: MsgSpace.lg, vertical: 6),
+            child: Row(
+              children: [
+                Icon(chipIcons[c], size: 22, color: fg),
+                const SizedBox(width: MsgSpace.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        chipLabels[c]!,
+                        style: theme.textTheme.titleMedium!.copyWith(
+                          fontSize: 16,
+                          height: 22 / 16,
+                          color: fg,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        _chipAbout[c]!,
+                        style: theme.textTheme.bodySmall!.copyWith(fontSize: 12, color: on ? fg : cs.onSurfaceVariant),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: MsgSpace.md),
+                if (n > 0) Text('$n', style: theme.textTheme.labelLarge!.copyWith(color: fg)),
+                const SizedBox(width: MsgSpace.md),
+                SizedBox(width: 20, child: on ? Icon(Icons.check_rounded, size: 20, color: fg) : null),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "2 unread out of 5 total" with Unread only; the sorting line while older messages
+/// are sorted.
+class CountLine extends StatelessWidget {
+  const CountLine({super.key, required this.text, this.unreadOnly, this.onUnreadOnly, this.progress});
+  final String text;
+
+  /// Null hides the filter.
+  final bool? unreadOnly;
+  final ValueChanged<bool>? onUnreadOnly;
+
+  /// Done share of the sorting.
+  final double? progress;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final words = Text(
+      text,
+      style: theme.textTheme.bodyMedium!.copyWith(fontSize: 14, height: 20 / 14, color: cs.onSurfaceVariant),
+    );
+    final filter = unreadOnly == null
+        ? null
+        : MsgChip(
+            label: 'Unread only',
+            compact: true,
+            showCheck: false,
+            selected: unreadOnly!,
+            semanticLabel: 'Show unread only',
+            onTap: () => onUnreadOnly!(!unreadOnly!),
+          );
+    final large = MediaQuery.textScalerOf(context).scale(100) >= 150;
+    final row = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48),
+      child: Padding(
+        padding: const EdgeInsets.only(left: MsgSpace.screenMargin, right: MsgSpace.sm),
+        child: large
+            ? Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Wrap(
+                  spacing: MsgSpace.sm,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [words, if (filter != null) _Quiet(child: filter)],
+                ),
+              )
+            : Row(
+                children: [
+                  Expanded(child: words),
+                  if (filter != null) _Quiet(child: filter),
+                ],
+              ),
+      ),
+    );
+    if (progress == null) return row;
+    return Column(
+      children: [
+        row,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(MsgSpace.screenMargin, 0, MsgSpace.screenMargin, MsgSpace.xs),
+          child: ClipRRect(
+            borderRadius: MsgShape.fullR,
+            child: ColoredBox(
+              color: cs.surfaceContainerHigh,
+              child: FractionallySizedBox(
+                alignment: AlignmentDirectional.centerStart,
+                widthFactor: progress!.clamp(0.0, 1.0),
+                child: ColoredBox(color: cs.primary, child: const SizedBox(height: 4, width: double.infinity)),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The unselected filter has no outline on this line.
+class _Quiet extends StatelessWidget {
+  const _Quiet({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Theme(
+      data: theme.copyWith(
+        colorScheme: theme.colorScheme.copyWith(outlineVariant: theme.colorScheme.surface),
+      ),
+      child: child,
+    );
+  }
+}

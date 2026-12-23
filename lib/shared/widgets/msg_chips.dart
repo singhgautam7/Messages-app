@@ -51,7 +51,15 @@ class MsgChip extends StatelessWidget {
     this.compact = false,
     this.emphasis = false,
     this.dimmed = false,
+    this.plainBadge = false,
+    this.semanticLabel,
   });
+
+  /// The count as bare text after the label (Home's chips), not on a pill.
+  final bool plainBadge;
+
+  /// Read instead of the label and count.
+  final String? semanticLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -117,7 +125,15 @@ class MsgChip extends StatelessWidget {
                 ),
               if (lead != null) ...[lead, const SizedBox(width: 8)],
               Flexible(child: text),
-              if (badge != null) ...[
+              if (badge != null && plainBadge) ...[
+                const SizedBox(width: 6),
+                Text(
+                  badge!,
+                  style: theme.textTheme.labelSmall!.copyWith(
+                      fontSize: 12, fontWeight: FontWeight.w600, color: selected ? onSel : cs.primary),
+                ),
+              ],
+              if (badge != null && !plainBadge) ...[
                 const SizedBox(width: 8),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6),
@@ -200,6 +216,9 @@ class MsgChip extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
+      label: semanticLabel,
+      onTap: semanticLabel == null ? null : tap,
+      excludeSemantics: semanticLabel != null,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         excludeFromSemantics: true,

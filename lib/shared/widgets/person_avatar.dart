@@ -33,7 +33,15 @@ class PersonAvatar extends StatelessWidget {
     this.size = 48,
     this.icon,
     this.photo,
+    this.colorIndex,
+    this.square = false,
   });
+
+  /// The engine's colour seed, used instead of [senderKey].
+  final int? colorIndex;
+
+  /// A rounded square (a bank).
+  final bool square;
 
   /// What the colour is chosen by (address or sender ID), so a renamed contact
   /// keeps it.
@@ -49,7 +57,7 @@ class PersonAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (bg, fg) = context.msg.avatar(avatarIndex(senderKey));
+    final (bg, fg) = context.msg.avatar(colorIndex == null ? avatarIndex(senderKey) : colorIndex!.abs() % MsgTokens.avatarCount);
     final initials = avatarInitials(name);
     return ExcludeSemantics(
       // The name is read from the row.
@@ -57,7 +65,11 @@ class PersonAvatar extends StatelessWidget {
         width: size,
         height: size,
         alignment: Alignment.center,
-        decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
+        decoration: BoxDecoration(
+          color: bg,
+          shape: square ? BoxShape.rectangle : BoxShape.circle,
+          borderRadius: square ? MsgShape.mediumR : null,
+        ),
         foregroundDecoration: photo == null
             ? null
             : BoxDecoration(shape: BoxShape.circle, image: DecorationImage(image: photo!, fit: BoxFit.cover)),

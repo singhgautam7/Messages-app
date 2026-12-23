@@ -3,6 +3,7 @@ abstract final class Routes {
   static const home = '/';
   static const chatPattern = '/chat/:id';
   static const newMessage = '/new';
+  static const timings = '/timings';
   static const settings = '/settings';
   static const settingsPagePattern = '/settings/page/:page';
   static const settingsSoonPattern = '/settings/soon/:key';

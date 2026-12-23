@@ -95,6 +95,8 @@ void main() {
     useBoard(t, 780);
     await t.pumpWidget(await scope(const MsgApp()));
     await t.pumpAndSettle();
+    await t.tap(find.bySemanticsLabel(RegExp('profile', caseSensitive: false)));
+    await t.pumpAndSettle();
     await t.tap(find.text('Settings'));
     await t.pumpAndSettle();
     expect(find.text('What Messages sorts'.toUpperCase()), findsOneWidget);

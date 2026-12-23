@@ -7,7 +7,9 @@ import '../features/chat/recipients_page.dart';
 import '../features/home/home_page.dart';
 import '../features/settings/settings_model.dart';
 import '../features/settings/settings_pages.dart';
+import '../features/home/timings_page.dart';
 import '../features/settings/theme_page.dart';
+import '../features/setup/setup_gate.dart';
 import 'routes.dart';
 import 'transitions.dart';
 
@@ -18,7 +20,8 @@ final routerProvider = Provider<GoRouter>((ref) {
   );
   return GoRouter(
     routes: [
-      GoRoute(path: Routes.home, builder: (context, state) => const HomePage()),
+      GoRoute(path: Routes.home, builder: (context, state) => const SetupGate(child: HomePage())),
+      page(Routes.timings, (_) => const TimingsPage()),
       page(
         Routes.chatPattern,
         (s) => ChatPage(
