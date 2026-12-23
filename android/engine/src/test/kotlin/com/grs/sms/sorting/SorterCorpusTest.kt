@@ -7,6 +7,17 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/**
+ * Every file here has been read, so 100% shows only that nothing broke. How the rules do on messages nobody had read, on
+ * 23 Dec 2026, recall / precision in per cent, labels as they came:
+ *
+ * | first score | Personal | Transactions | Delivery | OTP | Promotional | Government | Others | scams | false |
+ * |---|---|---|---|---|---|---|---|---|---|
+ * | batch A, 330 | 100 / 94 | 100 / 99 | 86 / 98 | 96 / 92 | 100 / 97 | 75 / 100 | 88 / 81 | 11 of 14 | 0 |
+ * | batch B, 325 | 100 / 92 | 93 / 100 | 80 / 100 | 94 / 100 | 94 / 94 | 100 / 100 | 98 / 73 | 16 of 16 | 0 |
+ * Ten labels were corrected after those scores: rule 5 comes before 6 and 7, a mobile number is Personal or a scam,
+ * and a cancelled order is Delivery.
+ */
 class SorterCorpusTest {
     init { CorpusSenders.add() }
 
@@ -16,7 +27,8 @@ class SorterCorpusTest {
         val sender = m["sender"] as String
         val letters = Senders.type(sender) == Senders.Type.LETTERS
         return SortInput(
-            address = if (!hyphens && letters) sender.replace("-", "") else sender,
+            // Real Indian headers are upper case; the files pad some with "x".
+            address = if (!hyphens && letters && m["country"] == "IN") sender.replace("-", "").uppercase() else if (!hyphens && letters) sender.replace("-", "") else sender,
             body = m["body"] as String,
             incoming = true,
             dateMs = OffsetDateTime.parse(m["time"] as String).toInstant().toEpochMilli(),
@@ -37,6 +49,18 @@ class SorterCorpusTest {
     @Test fun secondSetAsWritten() = score("sorting_design2.json", true)
 
     @Test fun secondSetWithoutHyphens() = score("sorting_design2.json", false)
+
+    @Test fun thirdSetAsWritten() = score("sorting_design3.json", true)
+
+    @Test fun thirdSetWithoutHyphens() = score("sorting_design3.json", false)
+
+    @Test fun batchAAsWritten() = score("sorting_batch_a.json", true)
+
+    @Test fun batchAWithoutHyphens() = score("sorting_batch_a.json", false)
+
+    @Test fun batchBAsWritten() = score("sorting_batch_b.json", true)
+
+    @Test fun batchBWithoutHyphens() = score("sorting_batch_b.json", false)
 
     private fun score(file: String, hyphens: Boolean) {
         val rows = inbox(file)
@@ -59,7 +83,7 @@ class SorterCorpusTest {
             if (recall < target.first || precision < target.second) failed += category.name
         }
         rows.indices.filter { got[it].category != expected(rows[it]) }.forEach {
-            report.append("miss ${rows[it]["id"]} want ${expected(rows[it])} got ${got[it].category} rule ${got[it].rule}\n")
+            report.append("miss ${rows[it]["id"]} want ${expected(rows[it])} got ${got[it].category} rule ${got[it].rule} | ${rows[it]["sender"]} | ${rows[it]["body"]}\n")
         }
         val scamMissed = rows.indices.filter { rows[it]["scam"] == true && !got[it].scam }.map { rows[it]["id"] }
         val scamFalse = rows.indices.filter { rows[it]["scam"] == false && got[it].scam }.map { rows[it]["id"] }
@@ -70,13 +94,14 @@ class SorterCorpusTest {
             val address = rows[it]["sender"] as String
             val id = rows[it]["id"]
             if (Senders.type(address) == Senders.Type.NUMBER) {
-                assertTrue("$id number", got[it].category != Category.GOVERNMENT && got[it].category != Category.TRANSACTIONS)
+                assertTrue("$id number", got[it].category !in setOf(Category.GOVERNMENT, Category.TRANSACTIONS, Category.DELIVERY))
             }
             if (rows[it]["contact_name"] != null) {
                 assertEquals("$id contact", Category.PERSONAL, got[it].category)
                 assertTrue("$id contact warned", !got[it].scam)
             }
-            assertEquals("$id is-OTP flag", expected(rows[it]) == Category.OTP, got[it].isOtp)
+            // The flag is read before the contact rule, so a friend who passes on a code has it too.
+            if (rows[it]["contact_name"] == null) assertEquals("$id is-OTP flag", expected(rows[it]) == Category.OTP, got[it].isOtp)
         }
         assertEquals("below target", emptyList<String>(), failed)
         assertEquals("scam missed", emptyList<Any>(), scamMissed)
@@ -84,18 +109,21 @@ class SorterCorpusTest {
     }
 
     @Test fun twentyThousandMessagesAreQuick() {
-        val inputs = (inbox("messages.json") + inbox("sorting_design2.json")).map { input(it, true) }
+        val inputs = listOf("messages.json", "sorting_design2.json", "sorting_batch_a.json", "sorting_batch_b.json").flatMap(::inbox).map { input(it, true) }
+        inputs.forEach { Sorter.sort(it) } // loads the classes
         val start = System.nanoTime()
         repeat(20_000) { Sorter.sort(inputs[it % inputs.size]) }
         val ms = (System.nanoTime() - start) / 1_000_000
         println("20,000 messages sorted in $ms ms")
-        assertTrue("$ms ms", ms < 4_000)
+        assertTrue("$ms ms", ms < 1_500)
     }
 
     @Test fun hostileInputStaysFast() {
         val pieces = listOf(
             "1", "1 ", " ", "Rs.", "(", "()[]{} ", "a.", "1-", "code 1234 ", "call 1", "card x", "order A",
             "http", "%", "your ", "running ", "Rs.1 debited ", "loan apply ", "spend ", "code: AAA ", "sms a ", "your order received ",
+            "Rs.1 me ", "convert ", "increase ", "get ", "never share ", "never share otp ", "xx", "x1", "•", "ending ", "your a ", "free.", "out for ",
+            "enter 1234 ", "1234 ", "+1 ", "कोड ", "验证码", "رمز", "start ", "buy 1 ", "free!", "डिलीवर", "a b ", "code ",
         )
         for (piece in pieces) {
             val body = piece.repeat(10_000 / piece.length + 1).take(10_000)

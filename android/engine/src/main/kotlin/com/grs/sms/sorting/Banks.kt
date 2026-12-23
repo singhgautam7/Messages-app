@@ -1,8 +1,8 @@
 package com.grs.sms.sorting
 
 /**
- * Header to institution (05 sections 4.1 and 4.2). Exact match only. Sorting of categories never depends on it; only the
- * scam check skips known banks.
+ * Header to institution (05 sections 4.1 and 4.2). Exact match only. For sorting it is one hint of a
+ * bank among others (Senders.kind), never needed; the scam check skips the banks listed here.
  * ponytail: no header here has been checked against TRAI's register yet; do that and date the rows before release.
  */
 object Banks {

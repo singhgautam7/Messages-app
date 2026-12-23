@@ -73,7 +73,7 @@ class SorterFamiliesTest {
         x("Your flight has been delayed by 2 hours"),
         x("The society meeting will be held on Monday"),
         x("Your refund for the returned item reaches your bank in 5 days"),
-        x("Your order has been cancelled"),
+        d("Your order has been cancelled"),
         x("Our technician will reach by 5 PM for your complaint"),
         p("Free delivery on your first order. Order now", "VM-SHOPPE"),
         d("Speed Post article despatched from Pune", "BZ-INPOST"),

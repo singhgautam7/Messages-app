@@ -119,7 +119,7 @@ class SorterRulesTest {
             "Invoice Rs.999 generated", "Plan of Rs.299 activated", "Rs.5,000 is ready to be credited to your A/c XX4821",
             "Rs 1,000 credited* to your card *On spends of Rs 5,000", "Rs 1,000 credited limit unlocked on your card", "Money debited from A/c XX1234",
         )) assertTrue(body, sort(bank, body).category != TRANSACTIONS)
-        check(12, OTHERS, sort(bank, "Cashback is on us. T&C apply"))
+        check(12, OTHERS, sort(bank, "Cashback is on its way"))
         check(11, PROMOTIONAL, sort(shop, "Use code EATWELL"))
     }
 

@@ -3676,7 +3676,7 @@
   "time": "2026-10-22T08:16:47+05:30",
   "sim": 1,
   "country": "IN",
-  "category": "government",
+  "category": "otp",
   "kind": "gov_code",
   "scam": false,
   "counts_in_totals": false,

@@ -4,6 +4,34 @@ package com.grs.sms.sorting
 object Senders {
     enum class Type { NUMBER, SHORT_CODE, LETTERS }
 
+    /** A guess from the letters of the sender. It adds evidence and never decides alone. */
+    internal enum class Kind { BANK, COURIER, UNKNOWN }
+
+    private val BANK = words(
+        "bank|bnk|bk(?:[stpg]|$)|sbi|hdfc|icici|axis|kotak|citi|hsbc|amex|paytm|pytm|phon?pe|gpay|payzap|payl|pay$|pay[stpg]$|upi|wallet|fastag|c(?:a)?rd(?:[stpg]|$)|" +
+            "barclay|monzo|revolut|starling|natwest|lloyds|halifax|santander|nationwide|n26|sparkasse|volksbank|commerz|paypal|venmo|chase|wellsfargo|bofa|" +
+            "^(?:dbs|uob|ocbc|posb|fab|adcb|adib|cimb|anz|nab|ing|wise)|mashreq|maybank|rakbank|jupitr|slice|mobikw",
+    )
+    /** Parcel companies, and shops whose whole business is bringing food or groceries. */
+    private val COURIER = words(
+        "dhl|dtdc|bludrt|bluedart|dlhvry|delhvr|delhiv|ekart|xpbees|xpress|shdwfx|shadow|ecomex|aramex|fedex|^ups$|usps|^dpd|evri|hermes|yodel|royalmail|auspost|singpost|" +
+            "ninja|inpost|indpost|^gls|poslaju|j&?t ?exp|lalamove|shprkt|swiggy|zomato|blinki?t|blnkit|zepto|dunzo|domino|pizza|talabat|deliveroo|foodpanda|doordash|" +
+            "ubereats|grubhub|instacart|bigb[sa]?k|courier|parcel|eatsur|porter|pharme",
+    )
+
+    /** A bank's insurance, funds or broking arm sells and bills like anybody else. */
+    private val NOT_BANK = words("(?:li|lif|life|ergo|ins|insu|mf|sec|direct)[stpg]?$")
+
+    internal fun kind(address: String, country: String): Kind {
+        if (address.isEmpty() || type(address) != Type.LETTERS) return Kind.UNKNOWN
+        val name = header(address, country).name
+        return when {
+            Banks.name(name, country) != null || (BANK.containsMatchIn(name) && !NOT_BANK.containsMatchIn(name)) -> Kind.BANK
+            COURIER.containsMatchIn(name) -> Kind.COURIER
+            else -> Kind.UNKNOWN
+        }
+    }
+
     class Header(val route: String?, val name: String, val suffix: Char?) {
         override fun toString() = "Header"
     }

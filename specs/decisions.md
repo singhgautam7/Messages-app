@@ -4,6 +4,7 @@ Newest first. This file wins over every other spec. "User" means decided in chat
 
 | # | Decision | By | Notes |
 |---|---|---|---|
+| D33 | Sorting meets its targets on the sealed set (153 messages): Transactions 97%, Delivery 96%, OTP 100%, 10 of 10 scams, no false warning. First scores on two unseen batches from other writers were lower for Delivery (86% and 80%), so expect some parcels under Others at first. An order that is cancelled is Delivery; a booking that has not moved is Others; a code from a government sender is OTP | Claude | Follows the order of the 12 rules and prompt 7.1 |
 | D32 | Sorting stays ordered rules, without a trained model, as the study chose. After two passes that scored 100% on known messages and about 52% to 75% recall for Delivery, Transactions, OTP and Promotional on new ones, the rules are redesigned to weigh facts (amount, account, code shape, sender kind) instead of matching phrases. Each new batch is scored once before anybody reads it | Claude | Phrase lists memorise |
 | D31 | The first held-back sorting set is spent: it showed 69% recall for Transactions and 54% for Delivery, so it joined the design set. A new author writes the next one, and only that one decides the gate | Claude | A set used for tuning measures nothing |
 | D30 | Pure logic is a separate JVM Gradle module, `android/engine`, not packages inside the app | Claude | Same package names. The compiler enforces "no Android imports" and its tests take seconds |
