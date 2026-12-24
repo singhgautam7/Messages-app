@@ -1149,7 +1149,7 @@ class _ChatPageState extends ConsumerState<ChatPage> with WidgetsBindingObserver
               Expanded(
                 child: MsgHeaderPage(
                   header: MsgCustomHeader(
-                    // At rest at the newest message; a pill further up. With the pill off it stays where it is.
+                    // A pill over the messages, at rest at the oldest one. With the pill off it stays where it is.
                     floating: !selecting && HeaderSettings.of(context) != FloatingHeaderMode.off,
                     background: cs.surface,
                     child: MsgReveal(

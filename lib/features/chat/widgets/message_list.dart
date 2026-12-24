@@ -6,6 +6,7 @@ import 'package:flutter/physics.dart';
 import '../../../core/channel/api.g.dart';
 import '../../../core/motion/motion.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../shared/widgets/msg_app_bar.dart' show MsgHeaderPage;
 import 'chat_tokens.dart';
 import 'message_bubble.dart';
 import 'thread_controller.dart';
@@ -232,7 +233,7 @@ class _MessageListState extends State<MessageList> {
       sliver(count: newerCount, index: (i) => newerCount - 1 - i, childOf: (i) => i < newerCount ? newerCount - 1 - i : null),
       sliver(key: _centre, count: c.older.length, index: (i) => newerCount + i, childOf: (i) => i >= newerCount ? i - newerCount : null),
       if (widget.header != null && c.olderCursor == null) SliverToBoxAdapter(child: widget.header),
-      SliverToBoxAdapter(child: SizedBox(height: widget.topInset)),
+      SliverToBoxAdapter(child: SizedBox(key: MsgHeaderPage.endKeyOf(context), height: widget.topInset)),
     ];
     final surface = Theme.of(context).colorScheme.surface;
     return Stack(

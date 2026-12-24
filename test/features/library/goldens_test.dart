@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart' hide Chip;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:messages/app/routes.dart';
 import 'package:messages/core/channel/api.g.dart';
+import 'package:messages/features/home/profile_sheet.dart';
 
 import 'support.dart';
 
@@ -58,17 +60,29 @@ void main() {
     await tap(t, find.bySemanticsLabel('Profile and settings'));
     await tap(t, find.bySemanticsLabel('Change icon'));
   });
-  // The picture is the icon 'mark' at first, which has no letter or emoji of its own.
-  testWidgets('every kind of profile icon opens', (t) async {
-    await pumpApp(t, libraryEngine());
+  board('profile_icon_grid', prefs: {'home.profileIcon': 'icon:Rocket'}, open: (t) async {
     await tap(t, find.bySemanticsLabel('Profile and settings'));
     await tap(t, find.bySemanticsLabel('Change icon'));
-    for (final kind in ['Emoji', 'Initial']) {
-      await tap(t, find.bySemanticsLabel(kind));
-      expect(t.takeException(), isNull);
-      expect(find.byType(TextField), findsOneWidget);
-    }
   });
+  Future<String?> pick(WidgetTester t, String was, List<String> taps) async {
+    await pumpApp(t, libraryEngine(), prefs: {'home.profileIcon': was});
+    await tap(t, find.bySemanticsLabel('Profile and settings'));
+    await tap(t, find.bySemanticsLabel('Change icon'));
+    for (final label in taps) {
+      await tap(t, find.bySemanticsLabel(label));
+      expect(t.takeException(), isNull);
+    }
+    await tap(t, find.text('Save'));
+    return ProviderScope.containerOf(t.element(find.byType(ProfileAvatar).first)).read(profileIconProvider);
+  }
+
+  testWidgets('an icon is chosen from the grid', (t) async {
+    expect(await pick(t, 'mark', ['Icon', 'Paw']), 'icon:Paw');
+    expect(find.byIcon(Icons.pets_rounded), findsWidgets);
+  });
+  testWidgets('an initial is still typed', (t) async => expect(await pick(t, 'mark', ['Initial']), 'initial:M'));
+  // From before there were icons.
+  testWidgets('a saved emoji stays until an icon is chosen', (t) async => expect(await pick(t, 'emoji:🙂', []), 'emoji:🙂'));
   board('delete_ask', prefs: {'home.openChip': 'promotional'}, open: (t) async {
     await t.longPress(find.text('VM-SHOPZY-P'));
     await settle(t);

@@ -630,6 +630,7 @@ class _FloatScope extends InheritedWidget {
     required this.restHeight,
     required this.inset,
     required this.onSearch,
+    required this.end,
     required super.child,
   });
 
@@ -660,6 +661,7 @@ class _FloatScope extends InheritedWidget {
   final double restHeight;
   final double inset;
   final ValueChanged<bool> onSearch;
+  final GlobalKey end;
 
   static _FloatScope? maybeOf(BuildContext context, {bool listen = true}) =>
       listen
@@ -727,6 +729,9 @@ class MsgHeaderPage extends StatefulWidget {
         alignment: alignment, duration: duration, curve: curve);
   }
 
+  /// For the last sliver of a reversed list, in place of [sliverGap]: tells the header where the content ends.
+  static Key? endKeyOf(BuildContext context) => _FloatScope.maybeOf(context, listen: false)?.end;
+
   /// A box the height of [insetOf]: the first child of a box scrollable.
   static Widget gap() => Builder(
         builder: (c) => SizedBox(height: insetOf(c)),
@@ -757,6 +762,13 @@ class _MsgHeaderPageState extends State<MsgHeaderPage>
 
   bool _pill = false;
   bool _scrolled = false;
+
+  /// A reversed list (a chat) has been laid out once.
+  bool _placed = false;
+  final GlobalKey _end = GlobalKey();
+
+  /// How much of a reversed list's scroll extent has nothing in it.
+  double _spare = 0;
   bool _searching = false;
   double _pixels = 0;
   double _down = 0, _up = 0, _moved = 0;
@@ -899,11 +911,32 @@ class _MsgHeaderPageState extends State<MsgHeaderPage>
 
   bool _keyboardOpen() => View.of(context).viewInsets.bottom > 0;
 
+  /// How far the content has gone up behind the header. A reversed list (a chat) opens at its other end.
+  static bool _reversed(ScrollMetrics m) => m.axisDirection == AxisDirection.up;
+  double _behind(ScrollMetrics m) => _reversed(m) ? m.maxScrollExtent - m.pixels - _spare : m.pixels - m.minScrollExtent;
+
+  /// A reversed list is behind the header before anyone scrolls, and what is behind it changes as messages come.
+  bool _onMetrics(ScrollMetricsNotification n) {
+    final m = n.metrics;
+    if (!_reversed(m)) return false;
+    // What such a list has below its centre can be scrolled to even while all of it fits.
+    final end = _end.currentContext?.findRenderObject() as RenderBox?;
+    _spare = m.maxScrollExtent > 0 || end == null
+        ? 0
+        : math.max(0, m.maxScrollExtent - m.pixels + end.localToGlobal(Offset.zero, ancestor: n.context.findRenderObject()).dy);
+    if (_placed) return _onScroll(n.asScrollUpdate());
+    _placed = true;
+    _pixels = _behind(m);
+    _snap();
+    return false;
+  }
+
   bool _onScroll(ScrollNotification n) {
     if (n.metrics.axis != Axis.vertical) return false;
     final inner = widget.nested && n.depth > 0;
     if (inner && (!_pill || _mode == FloatingHeaderMode.off)) return false;
-    final px = n.metrics.pixels - n.metrics.minScrollExtent;
+    final reversed = _reversed(n.metrics);
+    final px = _behind(n.metrics);
     if (!inner) {
       _pixels = px;
       if (_mode != FloatingHeaderMode.off) _shrink.value = px.clamp(0.0, _range);
@@ -926,7 +959,8 @@ class _MsgHeaderPageState extends State<MsgHeaderPage>
       _down = _up = _moved = 0;
     }
     if (!_pill) return false;
-    final delta = n is ScrollUpdateNotification ? (n.scrollDelta ?? 0) : 0.0;
+    final along = n is ScrollUpdateNotification ? (n.scrollDelta ?? 0) : 0.0;
+    final delta = reversed ? -along : along;
     switch (_mode) {
       case FloatingHeaderMode.scrollUp:
         if (delta > 0) {
@@ -953,6 +987,11 @@ class _MsgHeaderPageState extends State<MsgHeaderPage>
       case FloatingHeaderMode.always:
       case FloatingHeaderMode.off:
         break;
+    }
+    // A chat goes to its newest message by itself: that never leaves it without a header.
+    if (reversed && n.metrics.extentBefore <= _Fh.toHeader) {
+      _down = _moved = 0;
+      _setHidden(false);
     }
     return false;
   }
@@ -1037,15 +1076,19 @@ class _MsgHeaderPageState extends State<MsgHeaderPage>
       restHeight: restH,
       inset: inset,
       onSearch: _onSearch,
+      end: _end,
       child: Stack(
         children: [
           NotificationListener<ScrollNotification>(
             key: const ValueKey('fh-body'),
             onNotification: _onScroll,
-            child: MediaQuery.removePadding(
-              context: context,
-              removeTop: true,
-              child: widget.body,
+            child: NotificationListener<ScrollMetricsNotification>(
+              onNotification: _onMetrics,
+              child: MediaQuery.removePadding(
+                context: context,
+                removeTop: true,
+                child: widget.body,
+              ),
             ),
           ),
           if (!off) scrim,

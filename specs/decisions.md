@@ -4,7 +4,8 @@ Newest first. This file wins over every other spec. "User" means decided in chat
 
 | # | Decision | By | Notes |
 |---|---|---|---|
-| D54 | Every page with something to scroll has the floating header, a chat too: 64 dp and still at the newest message, a pill further up. The setting "Floating header" governs it. Not: the welcome tour, setup, the picture viewer, and a selection | **Owner, 24 Dec 2026** | Replaces "a chat's header is fixed" of the handoff |
+| D55 | "Your icon" offers a grid of 36 icons in place of a field for an emoji, as Kuber's picker does: circles, the chosen one a filled rounded square. No search, as all fit at once. An emoji saved before stays until something else is chosen | **Owner, 24 Dec 2026** | The board `ProfileIcon` has an emoji button and no board for what it opens |
+| D54 | Every page with something to scroll has the floating header, a chat too: there it is a pill wherever messages run on behind it, so also at the newest one, and at rest (64 dp) at the oldest or when the chat fits the screen. The setting "Floating header" governs it. Not: the welcome tour, setup, the picture viewer, and a selection | **Owner, 24 Dec 2026** | Replaces "a chat's header is fixed" of the handoff |
 | D53 | The round buttons of a chat's menu (Pin, Mute, Archive, Move to) leave the menu open and change in place. A row opens something else, so it closes the menu | **Owner, 24 Dec 2026** | Android's Back or a tap beside it closes it |
 | D52 | Every sender is a circle: a person with initials or a photo, a business with the icon of its category | Claude, after the owner asked | The boards draw a named bank as a square with a letter. The app never knows a bank's name, and any sender id with a small letter (`JZ-AbcPay-S`) was taken for one |
 | D51 | A photo of a contact is read through the engine (`contactPhoto`), as Flutter cannot open Android's `content://` addresses | Claude | Contact photos never showed before, only initials |

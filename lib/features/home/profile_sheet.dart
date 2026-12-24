@@ -23,7 +23,7 @@ import 'home_providers.dart';
 
 const _iconKey = 'home.profileIcon';
 
-/// `mark`, `initial:G` or `emoji:…`.
+/// `mark`, `initial:G`, `icon:Rocket`, or `emoji:…` chosen before there were icons.
 final profileIconProvider = NotifierProvider<ProfileIconNotifier, String>(ProfileIconNotifier.new);
 
 class ProfileIconNotifier extends Notifier<String> {
@@ -36,6 +36,46 @@ class ProfileIconNotifier extends Notifier<String> {
   }
 }
 
+/// What [ProfileIconSheet] offers, by the name that is stored and read aloud: never change a name.
+const profileIcons = <String, IconData>{
+  'Smile': Icons.mood_rounded,
+  'Person': Icons.person_rounded,
+  'Heart': Icons.favorite_rounded,
+  'Star': Icons.star_rounded,
+  'Paw': Icons.pets_rounded,
+  'Rabbit': Icons.cruelty_free_rounded,
+  'Flower': Icons.local_florist_rounded,
+  'Leaf': Icons.eco_rounded,
+  'Tree': Icons.park_rounded,
+  'Sun': Icons.wb_sunny_rounded,
+  'Moon': Icons.bedtime_rounded,
+  'Snowflake': Icons.ac_unit_rounded,
+  'Flame': Icons.local_fire_department_rounded,
+  'Lightning': Icons.bolt_rounded,
+  'Waves': Icons.waves_rounded,
+  'Mountain': Icons.landscape_rounded,
+  'Coffee': Icons.local_cafe_rounded,
+  'Pizza': Icons.local_pizza_rounded,
+  'Ice cream': Icons.icecream_rounded,
+  'Cake': Icons.cake_rounded,
+  'Cricket': Icons.sports_cricket_rounded,
+  'Football': Icons.sports_soccer_rounded,
+  'Game': Icons.sports_esports_rounded,
+  'Trophy': Icons.emoji_events_rounded,
+  'Music': Icons.music_note_rounded,
+  'Headphones': Icons.headphones_rounded,
+  'Camera': Icons.photo_camera_rounded,
+  'Film': Icons.movie_rounded,
+  'Palette': Icons.palette_rounded,
+  'Book': Icons.menu_book_rounded,
+  'Bicycle': Icons.pedal_bike_rounded,
+  'Car': Icons.directions_car_rounded,
+  'Plane': Icons.flight_rounded,
+  'Rocket': Icons.rocket_launch_rounded,
+  'Globe': Icons.public_rounded,
+  'Diamond': Icons.diamond_rounded,
+};
+
 /// The chosen icon on its disc.
 class ProfileAvatar extends StatelessWidget {
   const ProfileAvatar({super.key, required this.icon, required this.size});
@@ -46,12 +86,15 @@ class ProfileAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final at = icon.indexOf(':');
+    final glyph = icon.startsWith('icon:') ? profileIcons[icon.substring(5)] : null;
     return Container(
       width: size,
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(color: cs.primaryContainer, shape: BoxShape.circle),
-      child: at < 0
+      child: glyph != null
+          ? Icon(glyph, size: size * 0.55, color: cs.onPrimaryContainer)
+          : at < 0 || icon.startsWith('icon:')
           ? AppMark(size: size * 0.62, color: cs.onPrimaryContainer)
           : Text(
               icon.substring(at + 1),
@@ -510,7 +553,7 @@ class _SheetPosition extends ScrollPositionWithSingleContext {
   }
 }
 
-/// Board ProfileIcon.
+/// Board ProfileIcon. In place of its emoji field: a grid of icons, as in Kuber's picker.
 class ProfileIconSheet extends ConsumerStatefulWidget {
   const ProfileIconSheet({super.key});
 
@@ -520,64 +563,50 @@ class ProfileIconSheet extends ConsumerStatefulWidget {
 
 class _ProfileIconSheetState extends ConsumerState<ProfileIconSheet> {
   late final String _was = ref.read(profileIconProvider);
-  late String _kind = _was.split(':').first;
+  late String _kind = switch (_was.split(':').first) {
+    'emoji' => 'icon',
+    final kind => kind,
+  };
   late final _initial = TextEditingController(text: _was.startsWith('initial:') ? _was.substring(8) : 'M');
-  late final _emoji = TextEditingController(text: _was.startsWith('emoji:') ? _was.substring(6) : '🙂');
+
+  /// Null while an emoji from before stays.
+  late String? _icon = _was.startsWith('icon:')
+      ? _was.substring(5)
+      : _was.startsWith('emoji:')
+      ? null
+      : profileIcons.keys.first;
 
   @override
   void dispose() {
     _initial.dispose();
-    _emoji.dispose();
     super.dispose();
   }
 
-  /// One character as it is seen, or the app mark for none.
+  /// The app mark for no letter. One character as it is seen.
   String get _value {
-    if (_kind == 'mark') return 'mark';
-    final text = (_kind == 'initial' ? _initial : _emoji).text.trim().characters;
-    if (text.isEmpty) return 'mark';
-    return '$_kind:${_kind == 'initial' ? text.first.toUpperCase() : text.first}';
+    if (_kind == 'icon') return _icon == null ? _was : 'icon:$_icon';
+    final text = _initial.text.trim().characters;
+    return _kind == 'mark' || text.isEmpty ? 'mark' : 'initial:${text.first.toUpperCase()}';
+  }
+
+  void _show(String kind) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _kind = kind);
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    Widget option(String kind, String label, Widget child) {
-      final on = _kind == kind;
-      return Semantics(
-        button: true,
-        selected: on,
-        label: label,
-        excludeSemantics: true,
-        onTap: () => setState(() => _kind = kind),
-        child: Material(
-          color: on ? cs.primary : cs.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(on ? MsgShape.large : MsgShape.full),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(on ? MsgShape.large : MsgShape.full),
-            onTap: () => setState(() => _kind = kind),
-            child: SizedBox.square(
-              dimension: 56,
-              child: Center(
-                child: IconTheme(
-                  data: IconThemeData(color: on ? cs.onPrimary : cs.onSurface, size: 26),
-                  child: DefaultTextStyle.merge(
-                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: on ? cs.onPrimary : cs.onSurface),
-                    child: child,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-    }
+    Widget option(String kind, String label, Widget child) =>
+        _Choice(size: 56, selected: _kind == kind, label: label, onTap: () => _show(kind), child: child);
 
     return MsgBottomSheet(
       title: 'Your icon',
       showClose: false,
       description: 'Shown at the top of Home. Only you see it.',
+      // MsgReveal below moves the height.
+      reflow: false,
       actions: AppButton(
         label: 'Save',
         type: AppButtonType.primary,
@@ -589,7 +618,6 @@ class _ProfileIconSheetState extends ConsumerState<ProfileIconSheet> {
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: MsgSpace.lg,
         children: [
           Row(
             spacing: MsgSpace.md,
@@ -600,25 +628,119 @@ class _ProfileIconSheetState extends ConsumerState<ProfileIconSheet> {
                 'Initial',
                 Text(_initial.text.characters.isEmpty ? 'A' : _initial.text.characters.first.toUpperCase()),
               ),
-              option('emoji', 'Emoji', const Icon(Icons.mood_outlined)),
+              option('icon', 'Icon', _icon == null ? Text(_was.substring(6)) : Icon(profileIcons[_icon] ?? profileIcons.values.first)),
             ],
           ),
-          if (_kind != 'mark')
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: MsgSpace.sm,
+          MsgReveal(
+            child: _kind == 'mark'
+                ? null
+                : Padding(
+                    key: ValueKey(_kind),
+                    padding: const EdgeInsets.only(top: MsgSpace.lg),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: MsgSpace.sm,
+                      children: [
+                        Text(
+                          (_kind == 'initial' ? 'Initial' : 'Icon').toUpperCase(),
+                          style: theme.textTheme.labelMedium!.copyWith(color: cs.onSurfaceVariant, fontWeight: FontWeight.w600, letterSpacing: 0.8),
+                        ),
+                        if (_kind == 'initial')
+                          Semantics(
+                            label: 'Initial',
+                            child: TextField(controller: _initial, onChanged: (_) => setState(() {})),
+                          )
+                        else
+                          _grid(),
+                      ],
+                    ),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Six across on a phone, more on a wide screen, always in full rows. The outer circles stand on the sheet's margins.
+  Widget _grid() => LayoutBuilder(
+    builder: (context, box) {
+      final fit = (box.maxWidth + MsgSpace.xs) ~/ (MsgSpace.tapTarget + MsgSpace.xs);
+      final across = const [12, 9, 6].firstWhere((n) => n <= fit, orElse: () => fit);
+      final names = profileIcons.keys.toList();
+      return Column(
+        spacing: MsgSpace.sm,
+        children: [
+          for (var i = 0; i < names.length; i += across)
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  (_kind == 'initial' ? 'Initial' : 'Emoji').toUpperCase(),
-                  style: theme.textTheme.labelMedium!.copyWith(color: cs.onSurfaceVariant, fontWeight: FontWeight.w600, letterSpacing: 0.8),
-                ),
-                Semantics(
-                  label: _kind == 'initial' ? 'Initial' : 'Emoji',
-                  child: TextField(controller: _kind == 'initial' ? _initial : _emoji, onChanged: (_) => setState(() {})),
-                ),
+                for (var j = i; j < i + across; j++)
+                  j < names.length
+                      ? _Choice(
+                          size: MsgSpace.tapTarget,
+                          selected: _icon == names[j],
+                          label: names[j],
+                          onTap: () => setState(() => _icon = names[j]),
+                          child: Icon(profileIcons[names[j]]),
+                        )
+                      : const SizedBox.square(dimension: MsgSpace.tapTarget),
               ],
             ),
         ],
+      );
+    },
+  );
+}
+
+/// A circle to choose; chosen, a filled rounded square.
+class _Choice extends StatelessWidget {
+  const _Choice({required this.size, required this.selected, required this.label, required this.onTap, required this.child});
+  final double size;
+  final bool selected;
+  final String label;
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final ink = selected ? cs.onPrimary : cs.onSurface;
+    // Half the size is a circle: from "full" the corners would only move at the very end.
+    final radius = BorderRadius.circular(selected ? MsgShape.large : size / 2);
+    void tap() {
+      if (!selected) MsgHaptics.tick();
+      onTap();
+    }
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      excludeSemantics: true,
+      onTap: tap,
+      child: Pressable(
+        kind: PressKind.card,
+        child: AnimatedContainer(
+          duration: MsgMotion.levelOf(context) == MotionLevel.off ? Duration.zero : MsgMotion.fast,
+          curve: MsgMotion.curveEffects,
+          width: size,
+          height: size,
+          decoration: BoxDecoration(color: selected ? cs.primary : cs.surfaceContainerHigh, borderRadius: radius),
+          child: MsgInkWell(
+            borderRadius: radius,
+            material: true,
+            onTap: tap,
+            child: Center(
+              child: IconTheme(
+                data: IconThemeData(color: ink, size: size * 0.46),
+                child: DefaultTextStyle.merge(
+                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: ink),
+                  child: child,
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

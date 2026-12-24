@@ -3,7 +3,7 @@
 Updated 24 Dec 2026. Pick the work up from here.
 
 ## State
-Every phase of the plan is built and on main. Tests: 929 Flutter, 226 app, 149 engine (2 of them skipped), none fail. Release APK 11.8 MB, permissions match `permissions-release.txt`, no INTERNET.
+Every phase of the plan is built and on main. Tests: 936 Flutter, 226 app, 149 engine (2 of them skipped), none fail. Release APK 11.8 MB, permissions match `permissions-release.txt`, no INTERNET.
 Reviewed twice by somebody who wrote none of the code. All 15 findings are fixed.
 
 | Part | Result on texts nobody had seen | Target |
