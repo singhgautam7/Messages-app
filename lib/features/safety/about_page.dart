@@ -9,6 +9,7 @@ import '../../core/motion/motion.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/locale_font.dart';
 import '../../shared/widgets/msg_list.dart';
+import '../home/profile_sheet.dart' show AppMark;
 import '../settings/setting_rows.dart';
 import 'page_frame.dart';
 import 'safety_providers.dart';
@@ -17,15 +18,20 @@ const whatsNewPath = '/about/new';
 const privacyPath = '/about/privacy';
 const termsPath = '/about/terms';
 
+/// The launcher icon.
 class AppIcon extends StatelessWidget {
   const AppIcon({super.key, required this.size});
   final double size;
 
   @override
-  Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(size * 0.27),
-    // The boards show the middle 72 of the launcher icon's 108.
-    child: Transform.scale(scale: 1.5, child: Image.asset('assets/legal/icon.png', width: size, height: size, excludeFromSemantics: true)),
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    alignment: Alignment.center,
+    // The launcher icon's own colours, the same in every theme (app-icon/icon.md).
+    decoration: BoxDecoration(color: const Color(0xFFDCE9FF), borderRadius: BorderRadius.circular(size * 0.27)),
+    // The boards show the middle 72 of its 108; the mark is the middle 60.
+    child: AppMark(size: size * 60 / 72, color: const Color(0xFF0B3B8C), dot: const Color(0xFF2F7BEE)),
   );
 }
 

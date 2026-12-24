@@ -85,6 +85,8 @@ Changed in the export with nothing to see: `LinkConfirm`, `MessageInfo`, `ScamWh
 - In light, red words in menus are one step darker than the board: on the red tint the board's red has a contrast of 4.2, and small text needs 4.5. In dark they are the board's red.
 - Banks are circles, not squares (D52), and a chat's header floats (D54).
 - "Your icon" has a grid of icons, not an emoji field (D55).
+- The header is normal by default, and the tall one is One UI's height with the icon and name in its middle (D57). Floating header has a card with a moving picture for each choice (D59).
+- "Category on app open", not "Category on opening" (D57).
 - The dots of the tour can't be tapped: seven in a row are under 48 dp. Swiping and Next do the same.
 - The report's preview also shows what was typed and the versions, because the line above it says "This is what gets sent".
 - A draft's date is written as everywhere else in the app: "Thu", not "Thu 7 Jan".

@@ -11,6 +11,7 @@ import 'home_providers.dart';
 MsgAppBar selectionHeader(
   BuildContext context, {
   required int count,
+  bool tall = false,
   required List<ChatRow> rows,
   required VoidCallback onClose,
   required ValueChanged<RowAction> onAction,
@@ -21,6 +22,7 @@ MsgAppBar selectionHeader(
   showBack: true,
   closeIcon: true,
   floating: false,
+  tall: tall,
   onBack: onClose,
   background: Theme.of(context).colorScheme.surfaceContainer,
   actions: [

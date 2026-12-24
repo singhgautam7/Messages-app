@@ -21,6 +21,7 @@ import '../../shared/widgets/msg_app_bar.dart';
 import '../../shared/widgets/msg_extended_fab.dart';
 import '../../shared/widgets/timed_snackbar.dart';
 import '../library/actions.dart';
+import '../safety/about_page.dart' show AppIcon;
 import 'chat_tile.dart';
 import 'chip_bar.dart';
 import 'first_card.dart';
@@ -152,21 +153,8 @@ class _HomePageState extends ConsumerState<HomePage> with SingleTickerProviderSt
       ..animateTo(0, duration: subtle ? MsgMotion.fast : MsgMotion.tabSlide, curve: MsgMotion.curveEffects);
   }
 
-  /// The selection header is the short one, so the list keeps its place under it.
-  void _keepPlace(bool selecting) {
-    if (!_scroll.hasClients || ref.read(settingProvider('ui.header')) != 'tall') return;
-    const delta = MsgAppBar.tallHeight - 74;
-    final at = _scroll.offset;
-    if (selecting) {
-      _scroll.jumpTo(at < delta ? 0 : at - delta);
-    } else if (at > 0) {
-      _scroll.jumpTo(at + delta);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    ref.listen(homeProvider.select((s) => s.selected.isNotEmpty), (_, selecting) => _keepPlace(selecting));
     ref.listen(homeProvider.select((s) => s.chip), (before, after) => _slideFrom(before!, after));
     final chip = ref.watch(homeProvider.select((s) => s.chip));
     final list = ref.watch(homeProvider.select((s) => s.list));
@@ -228,6 +216,7 @@ class _HomePageState extends ConsumerState<HomePage> with SingleTickerProviderSt
     final header = selecting
         ? selectionHeader(
             context,
+            tall: tall,
             count: selected.length,
             rows: _home.selectedRows,
             onClose: _home.clearSelection,
@@ -238,6 +227,7 @@ class _HomePageState extends ConsumerState<HomePage> with SingleTickerProviderSt
         : MsgAppBar(
             title: 'Messages',
             tall: tall,
+            tallIcon: const AppIcon(size: 48),
             onTitleLongPress: () => context.push(Routes.timings),
             actions: [
               AppIconButton(
@@ -318,6 +308,7 @@ class _HomePageState extends ConsumerState<HomePage> with SingleTickerProviderSt
                 SliverToBoxAdapter(child: MsgReveal(child: head is CountLine && !busy && instead != null ? null : head)),
                 ...instead ?? [content],
                 const SliverToBoxAdapter(child: SizedBox(height: MsgExtendedFab.clearance)),
+                MsgHeaderPage.sliverRoom(),
               ],
               ),
             ),

@@ -60,12 +60,18 @@ Future<void> select(WidgetTester t) async {
 }
 
 void main() {
-  board('home');
+  const tall = {'ui.header': 'tall'};
+  board('home', prefs: tall);
+  board('home_shrunk', prefs: tall, open: (t) async {
+    await t.drag(find.byType(CustomScrollView), const Offset(0, -240));
+    await settle(t);
+  });
+  board('home_select_tall', prefs: tall, open: select);
   // Enough rows to scroll.
   board('home_scrolled', engine: () => sampleEngine(rows: {
     Chip.personal: [...sample[Chip.personal]!, ...sample[Chip.all]!.skip(3), ...sample[Chip.others]!],
-  }), open: (t) async {
-    await t.drag(find.byType(CustomScrollView), const Offset(0, -330));
+  }), prefs: tall, open: (t) async {
+    await t.drag(find.byType(CustomScrollView), const Offset(0, -420));
     await settle(t);
   });
   board('home_normal', prefs: {'ui.header': 'normal'});

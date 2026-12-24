@@ -17,6 +17,10 @@ import 'samples.dart';
 
 const _status = 32.0;
 
+/// The tall header with the status bar, as One UI's: 0.39 of the 780 high phone.
+const _tall = 780 * 0.39;
+const _range = _tall - _status - 74;
+
 Future<void> _settle(WidgetTester t) async {
   for (var i = 0; i < 30; i++) {
     await t.pump(const Duration(milliseconds: 50));
@@ -39,7 +43,8 @@ Future<ScrollController> _home(
   return scroll;
 }
 
-Rect _title(WidgetTester t) => t.getRect(find.text('Messages'));
+/// The small title of the row; a tall header also has a large one.
+Rect _title(WidgetTester t) => t.getRect(find.text('Messages').last);
 Rect _search(WidgetTester t) => t.getRect(find.bySemanticsLabel('Search'));
 Size _fab(WidgetTester t) => t.getSize(
     find.ancestor(of: find.byIcon(Icons.edit_square), matching: find.byType(Material)).first);
@@ -56,7 +61,7 @@ void main() {
       testWidgets('header round trip returns exactly to rest (tall $tall, ${level.name})', (t) async {
         final scroll = await _home(t, level: level, tall: tall);
         final title = _title(t), search = _search(t), row = _firstRowTop(t);
-        expect(row, greaterThan(_status + (tall ? 184 : 74)));
+        expect(row, greaterThan(tall ? _tall : _status + 74));
         expect(find.bySemanticsLabel('Search').hitTestable(), findsOneWidget);
 
         scroll.jumpTo(600);
@@ -76,28 +81,88 @@ void main() {
   testWidgets('tall header shrinks with the finger, then 32 more makes the pill', (t) async {
     final scroll = await _home(t);
     final rest = _search(t).center.dy;
-    expect(rest, _status + 184 - 14 - 24);
+    expect(rest, closeTo(_tall - 14 - 24, 0.01));
 
-    scroll.jumpTo(60);
+    // Under the finger it follows; let go, it opens or closes and never stays half way.
+    final finger = await t.startGesture(const Offset(180, 600));
+    await finger.moveBy(const Offset(0, -20));
+    await finger.moveBy(const Offset(0, -60));
     await t.pump();
-    expect(_search(t).center.dy, closeTo(rest - 60, 1.5));
+    expect(scroll.offset, greaterThan(50));
+    expect(_search(t).center.dy, closeTo(rest - scroll.offset, 1.5));
+    await finger.up();
+    await _settle(t);
+    expect(scroll.offset, 0);
+    scroll.jumpTo(150);
+    await _settle(t);
+    expect(scroll.offset, closeTo(_range, 0.01));
 
-    scroll.jumpTo(110 + 31);
+    scroll.jumpTo(_range + 31);
     await _settle(t);
     expect(_search(t).center.dy, _status + 74 - 12 - 24);
 
-    scroll.jumpTo(110 + 32);
+    scroll.jumpTo(_range + 32);
     await _settle(t);
     // Pill: 8 under the status bar, 56 high.
     expect(_search(t).center.dy, _status + 8 + 28);
 
     // Stays a pill until 8 from the top.
     scroll.jumpTo(9);
-    await _settle(t);
+    await t.pump();
     expect(_search(t).center.dy, _status + 8 + 28);
     scroll.jumpTo(8);
     await _settle(t);
-    expect(_search(t).center.dy, closeTo(rest - 8, 1));
+    expect(scroll.offset, 0);
+    expect(_search(t).center.dy, rest);
+  });
+
+  testWidgets('tall header: the large title is in the middle at rest and gives way to the small one', (t) async {
+    final scroll = await _home(t);
+    double shown(Finder f) => t
+        .widgetList<Opacity>(find.ancestor(of: f, matching: find.byType(Opacity)))
+        .fold(1, (o, w) => o * w.opacity);
+    final large = find.text('Messages').first, small = find.text('Messages').last;
+    expect(t.getCenter(large).dx, 180);
+    expect((shown(large), shown(small)), (1, 0));
+    scroll.jumpTo(_range);
+    await _settle(t);
+    expect((shown(large), shown(small)), (0, 1));
+  });
+
+  testWidgets('tall header: dragging its empty part scrolls the list', (t) async {
+    final scroll = await _home(t);
+    await t.dragFrom(t.getCenter(find.text('Messages').first), const Offset(0, -220));
+    await _settle(t);
+    expect(scroll.offset, greaterThan(150));
+  });
+
+  testWidgets('a list too short to scroll still lets the tall header become small', (t) async {
+    usePhone(t);
+    final scroll = ScrollController();
+    addTearDown(scroll.dispose);
+    await t.pumpWidget(themed(
+      Scaffold(
+        body: MsgHeaderPage(
+          header: const MsgAppBar(title: 'Messages', tall: true),
+          body: CustomScrollView(controller: scroll, slivers: [
+            MsgHeaderPage.sliverGap(),
+            const SliverToBoxAdapter(child: SizedBox(height: 100)),
+            MsgHeaderPage.sliverRoom(),
+          ]),
+        ),
+      ),
+      boundary: false,
+    ));
+    await _settle(t);
+    expect(scroll.position.maxScrollExtent, closeTo(_range, 0.01));
+  });
+
+  testWidgets('tall header is the normal one on a phone on its side', (t) async {
+    await _home(t);
+    t.view.physicalSize = const Size(780, 360) * t.view.devicePixelRatio;
+    await _settle(t);
+    expect(find.text('Messages'), findsOneWidget);
+    expect(_search(t).center.dy, _status + 14 + 24);
   });
 
   testWidgets('floating header: when scrolling up, when scrolling stops, off', (t) async {
@@ -122,7 +187,7 @@ void main() {
     expect(_search(t).bottom, lessThan(_status));
     scroll.jumpTo(0);
     await t.pump();
-    expect(_search(t).center.dy, _status + 184 - 14 - 24);
+    expect(_search(t).center.dy, closeTo(_tall - 14 - 24, 0.01));
   });
 
   testWidgets('button folds to its icon on the way down and unfolds on the way up', (t) async {

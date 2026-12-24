@@ -36,7 +36,6 @@ Future<void> _tap(WidgetTester t, String text) async {
 }
 
 Future<void> _icon(WidgetTester t) async {
-  await t.runAsync(() => precacheImage(const AssetImage('assets/legal/icon.png'), t.element(find.byType(MaterialApp))));
   await settle(t);
 }
 
@@ -242,7 +241,6 @@ void main() {
     await t.pump();
     AnimationController loop(int page) =>
         t.widget<TourScene>(find.byWidgetPredicate((w) => w is TourScene && w.page == page)).t as AnimationController;
-    await t.runAsync(() => precacheImage(const AssetImage('assets/legal/icon.png'), t.element(find.byType(MaterialApp))));
     loop(0)
       ..stop()
       ..value = 1.6 / 8;

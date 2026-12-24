@@ -155,6 +155,32 @@ void main() {
     });
   }
 
+  testWidgets('a short flick on a chat does nothing, a real one does', (t) async {
+    final e = sampleEngine();
+    await pumpApp(t, e, prefs: {'home.swipeRight': 'archive'});
+    // Both far quicker than a flick has to be.
+    await t.fling(find.text('Amma'), const Offset(70, 0), 2000);
+    await settle(t);
+    verifyNever(() => e.chats.setArchived(any(), any()));
+    await t.fling(find.text('Amma'), const Offset(130, 0), 2000);
+    await settle(t);
+    verify(() => e.chats.setArchived([3], true)).called(1);
+    await drainSnack(t);
+  });
+
+  testWidgets('with the tall header, chats stay where they are when one is selected', (t) async {
+    await pumpApp(t, sampleEngine(), prefs: {'ui.header': 'tall'});
+    final at = t.getTopLeft(find.text('Amma'));
+    await t.longPress(find.text('Amma'));
+    await settle(t);
+    expect(find.text('1 selected').hitTestable(), findsWidgets);
+    expect(t.getTopLeft(find.text('Amma')), at);
+    // It shrinks under a selection too.
+    await t.drag(find.text('Amma'), const Offset(0, -260));
+    await settle(t);
+    expect(t.getCenter(find.bySemanticsLabel('Delete')).dy, lessThan(100));
+  });
+
   testWidgets('a refused action says why and offers no Undo', (t) async {
     final e = sampleEngine();
     when(() => e.chats.setPinned(any(), any())).thenAnswer((_) async => Result(ok: false, errorId: 'E-33'));

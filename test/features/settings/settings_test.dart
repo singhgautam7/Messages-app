@@ -13,7 +13,9 @@ import 'package:messages/core/channel/safety.g.dart';
 import 'package:messages/core/settings/settings_store.dart';
 import 'package:messages/features/settings/settings_model.dart';
 import 'package:messages/features/setup/welcome_tour.dart';
+import 'package:messages/features/settings/floating_header_sheet.dart';
 import 'package:messages/features/settings/swipe_picture.dart';
+import 'package:messages/shared/widgets/msg_app_bar.dart';
 import 'package:messages/shared/widgets/settings_anchor.dart';
 
 import '../safety/support.dart' show FakeSafety;
@@ -45,7 +47,7 @@ void main() {
       ],
       themePage: ['Mode', 'Pure black', 'Expressive colours', 'Wallpaper colours', 'Colour theme'],
       'Home and chats': [
-        'Categories', 'Category on opening', 'Unread badges on categories', 'Unread count above the list', 'Swipe actions', //
+        'Categories', 'Category on app open', 'Unread badges on categories', 'Unread count above the list', 'Swipe actions', //
         'Keep archived chats archived', 'Search history',
       ],
       swipePage: ['Swipe right', 'Swipe left'],
@@ -192,6 +194,48 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  testWidgets('Floating header: small pages show each choice, and the sheet stays open', (t) async {
+    await app(t, at: Routes.settingsPage('Appearance'));
+    await Scrollable.ensureVisible(t.element(find.text('Floating header')), alignment: 0.5);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Floating header'));
+    Future<void> wait(int ms) async {
+      for (var i = 0; i < ms ~/ 50; i++) {
+        await t.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    // Slid in, and the pages scrolled down and stopped: a pill, none on the way down, a pill.
+    await wait(1500);
+    final sheet = find.byType(FloatingHeaderSheet);
+    final pages = find.descendant(of: sheet, matching: find.byType(MsgHeaderPage));
+    expect(pages, findsNWidgets(3));
+    expect([for (final p in t.widgetList<MsgHeaderPage>(pages)) p.mode], [
+      FloatingHeaderMode.always,
+      FloatingHeaderMode.scrollUp,
+      FloatingHeaderMode.scrollStop,
+    ]);
+    final list = t.state<ScrollableState>(find.descendant(of: pages.first, matching: find.byType(Scrollable)));
+    expect(list.position.pixels, greaterThan(200));
+
+    String now() => ProviderScope.containerOf(t.element(sheet)).read(settingProvider('ui.floatingHeader')) as String;
+    await t.tap(find.text('When scrolling up'));
+    await wait(100);
+    expect(now(), 'scrollUp');
+    await t.tap(find.descendant(of: sheet, matching: find.byType(Switch)));
+    await wait(300);
+    expect(now(), 'off');
+    // Off: a card does nothing, and the switch goes back to what was chosen.
+    await t.tap(find.text('Always').last);
+    await wait(100);
+    expect(now(), 'off');
+    await t.tap(find.descendant(of: sheet, matching: find.byType(Switch)));
+    await wait(100);
+    expect(now(), 'scrollUp');
+    expect(sheet, findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+  });
+
   testWidgets('the swipe picture follows the choice', (t) async {
     await app(t, at: Routes.settingsPage(swipePage));
     expect(find.text('Mark read'), findsOneWidget);
@@ -214,7 +258,7 @@ void main() {
 
     c.read(routerProvider).push(Routes.settingsPage('Home and chats'));
     await t.pumpAndSettle();
-    await t.tap(find.text('Category on opening'));
+    await t.tap(find.text('Category on app open'));
     await t.pumpAndSettle();
     expect(find.text('Last used'), findsOneWidget);
     expect(find.text('Personal'), findsOneWidget); // the row's value, not a choice

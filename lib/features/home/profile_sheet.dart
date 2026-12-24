@@ -746,19 +746,22 @@ class _Choice extends StatelessWidget {
   }
 }
 
-/// The app's own mark, an open bubble with a dot (specs/design/Messages-design/app-icon/icon.md), in one colour.
+/// The app's own mark, an open bubble with a dot (specs/design/Messages-design/app-icon/icon.md).
 class AppMark extends StatelessWidget {
-  const AppMark({super.key, required this.size, required this.color});
+  const AppMark({super.key, required this.size, required this.color, this.dot});
   final double size;
   final Color color;
 
+  /// The dot's own colour, if not [color].
+  final Color? dot;
+
   @override
-  Widget build(BuildContext context) => CustomPaint(size: Size.square(size), painter: _Mark(color));
+  Widget build(BuildContext context) => CustomPaint(size: Size.square(size), painter: _Mark(color, dot ?? color));
 }
 
 class _Mark extends CustomPainter {
-  const _Mark(this.color);
-  final Color color;
+  const _Mark(this.color, this.dot);
+  final Color color, dot;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -784,9 +787,9 @@ class _Mark extends CustomPainter {
           ..strokeCap = StrokeCap.round
           ..strokeJoin = StrokeJoin.round,
       )
-      ..drawCircle(const Offset(72, 35), 6.5, Paint()..color = color);
+      ..drawCircle(const Offset(72, 35), 6.5, Paint()..color = dot);
   }
 
   @override
-  bool shouldRepaint(_Mark old) => old.color != color;
+  bool shouldRepaint(_Mark old) => old.color != color || old.dot != dot;
 }

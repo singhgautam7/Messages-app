@@ -49,7 +49,7 @@ void main() {
   goldenScreenBoth('home_tall', () => const HomeSample(), open: _settle);
   goldenScreenBoth('home_normal', () => const HomeSample(tall: false), open: _settle);
   goldenScreenBoth('home_shrunk', () => const HomeSample(), open: (t) async {
-    await t.drag(find.byType(CustomScrollView), const Offset(0, -130));
+    await t.drag(find.byType(CustomScrollView), const Offset(0, -220));
     await _settle(t);
   });
   goldenScreenBoth('home_scrolled', () => const HomeSample(), open: (t) async {

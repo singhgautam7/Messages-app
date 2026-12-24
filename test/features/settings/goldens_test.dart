@@ -33,6 +33,7 @@ final pages = <(String, String, double)>[
 final sheets = <(String, String, List<String>)>[
   ('sheet_header', 'Appearance', ['Header']),
   ('sheet_motion', 'Appearance', ['Motion']),
+  ('sheet_floating', 'Appearance', ['Floating header']),
   ('sheet_sim', 'Sending and SIM', ['SIM for new chats']),
   ('sheet_swipe', swipePage, ['Change']),
   ('sheet_bin', 'Blocked and clean-up', ['Recycle bin', 'Off']),
@@ -58,6 +59,13 @@ Future<void> tapThrough(WidgetTester t, List<String> taps) async {
     await Scrollable.ensureVisible(t.element(find.text(tap).first), alignment: 0.5);
     await t.pumpAndSettle();
     await t.tap(find.text(tap).first);
+    if (tap == 'Floating header') {
+      // Its pages scroll for as long as it is open: 3.4 s in, a little way back up.
+      for (var i = 0; i < 68; i++) {
+        await t.pump(const Duration(milliseconds: 50));
+      }
+      continue;
+    }
     await t.pumpAndSettle();
   }
   expect(find.byType(BottomSheet), findsOneWidget);

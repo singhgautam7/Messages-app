@@ -41,6 +41,9 @@ class _SwipeRowState extends State<SwipeRow> with TickerProviderStateMixin {
   static const _share = 0.4;
   static const _fling = 800.0;
 
+  /// A quick flick has to go this far too, or a touch that slips does something to a chat.
+  static const _flingShare = 0.25;
+
   double _dx = 0;
   AnimationController? _anim;
   bool _past = false;
@@ -69,8 +72,10 @@ class _SwipeRowState extends State<SwipeRow> with TickerProviderStateMixin {
   Future<void> _end(DragEndDetails d) async {
     final width = context.size!.width;
     final v = d.velocity.pixelsPerSecond.dx;
-    final flung = v.abs() >= _fling && v.sign == _dx.sign;
-    final side = _past || flung ? (_dx > 0 ? widget.right : (_dx < 0 ? widget.left : null)) : null;
+    final fast = v.abs() >= _fling;
+    final back = fast && v.sign != _dx.sign;
+    final flung = fast && !back && _dx.abs() >= width * _flingShare;
+    final side = (_past && !back) || flung ? (_dx > 0 ? widget.right : (_dx < 0 ? widget.left : null)) : null;
     _past = false;
     if (side != null && !side.removes) side.onSwiped();
     final to = side != null && side.removes ? _dx.sign * width : 0.0;

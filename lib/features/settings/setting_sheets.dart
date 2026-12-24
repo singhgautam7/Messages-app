@@ -11,6 +11,8 @@ import '../../shared/widgets/app_button.dart';
 import '../../shared/widgets/msg_bottom_sheet.dart';
 import '../../shared/widgets/msg_ink_well.dart';
 import '../../shared/widgets/msg_list.dart';
+import '../safety/about_page.dart' show AppIcon;
+import 'floating_header_sheet.dart';
 import 'settings_model.dart';
 import 'swipe_picture.dart';
 
@@ -28,6 +30,14 @@ const _autoDeletes = {'otp.autoDelete', 'cleanup.oldPromo', 'cleanup.oldBlocked'
 /// The radio list for a choice row, in the form its board gives it.
 Future<void> chooseSetting(BuildContext context, WidgetRef ref, SettingDef d, void Function(Object) write) async {
   final container = ProviderScope.containerOf(context);
+  if (d.key == 'ui.floatingHeader') {
+    return showMsgSheet<void>(
+      context,
+      builder: (_) => Consumer(
+        builder: (_, ref, _) => FloatingHeaderSheet(def: d, now: ref.watch(settingProvider(d.key)) as String, write: write),
+      ),
+    );
+  }
   var options = d.options;
   if (d.key == 'home.openChip') {
     final chips = (ref.read(settingProvider('home.chips')) as List).cast<String>();
@@ -76,7 +86,7 @@ Future<void> chooseSetting(BuildContext context, WidgetRef ref, SettingDef d, vo
               ],
               if (switch (d.key) {
                     'ui.header' =>
-                      'Tall keeps the title and buttons within reach of your thumb. '
+                      'Tall keeps the buttons and the first chats within reach of your thumb. '
                           'It shrinks to the normal header as soon as you scroll.',
                     'ui.motion' => 'If your phone\'s Remove animations is on, Messages is always Off.',
                     'send.simNewChats' => 'Existing chats use the SIM of the last message you received.',
@@ -188,6 +198,11 @@ class _HeaderPicker extends StatelessWidget {
       margin: const EdgeInsets.only(top: MsgSpace.sm),
       decoration: BoxDecoration(color: cs.surfaceContainerHigh, borderRadius: MsgShape.fullR),
     );
+    Widget name(TextStyle style) => Text(
+      'Messages',
+      textScaler: TextScaler.noScaling,
+      style: style.copyWith(color: cs.onSurface, fontWeight: FontWeight.w700),
+    );
     return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -226,18 +241,19 @@ class _HeaderPicker extends StatelessWidget {
                           clipBehavior: Clip.hardEdge,
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
-                            mainAxisAlignment: o.value == 'tall' ? MainAxisAlignment.center : MainAxisAlignment.start,
                             children: [
                               // A picture, so it does not grow with the font.
-                              Text(
-                                'Messages',
-                                textScaler: TextScaler.noScaling,
-                                style: (o.value == 'tall' ? tt.titleMedium! : tt.labelSmall!).copyWith(
-                                  color: cs.onSurface,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              for (var i = 0; i < (o.value == 'tall' ? 2 : 5); i++) bar(),
+                              if (o.value == 'tall')
+                                Expanded(
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    spacing: MsgSpace.xs,
+                                    children: [const AppIcon(size: 20), name(tt.titleSmall!)],
+                                  ),
+                                )
+                              else
+                                name(tt.labelSmall!),
+                              for (var i = 0; i < (o.value == 'tall' ? 3 : 5); i++) bar(),
                             ],
                           ),
                         ),

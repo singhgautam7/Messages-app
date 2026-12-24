@@ -51,7 +51,7 @@ void main() {
 
   test('fixed defaults and theme keys', () {
     const expected = {
-      'ui.header': 'tall',
+      'ui.header': 'normal',
       'ui.theme': 'system',
       'ui.family': 'airmail',
       'ui.dynamicColor': false,

@@ -26,8 +26,6 @@ void board(
       await pumpApp(t, engine, prefs: {...prefs, 'ui.theme': mode}, height: height, overrides: safety.overrides);
       if (path != null) {
         await goTo(t, path);
-        // The icon is decoded off the fake clock.
-        await t.runAsync(() => precacheImage(const AssetImage('assets/legal/icon.png'), t.element(find.byType(MaterialApp))));
         await settle(t);
       }
       await open?.call(t);
@@ -91,7 +89,6 @@ void main() {
   board('rate_sheet', null, open: (t) async {
     showRateSheet(t.element(find.byType(Scaffold).first));
     await settle(t);
-    await t.runAsync(() => precacheImage(const AssetImage('assets/legal/icon.png'), t.element(find.byType(MaterialApp))));
     await settle(t);
   });
   board('restored', Routes.backup, set: (s, e) => s.status = backupStatus(SafetyPhase.restored, added: 9980, failed: 20));
@@ -102,7 +99,6 @@ void main() {
   board('app_lock', null, prefs: {'safety.appLock': true}, set: (s, e) {
     s.lock = SafetyLock(enabled: true, locked: true, deviceSecure: true);
   }, open: (t) async {
-    await t.runAsync(() => precacheImage(const AssetImage('assets/legal/icon.png'), t.element(find.byType(MaterialApp))));
     await settle(t);
   });
 }
