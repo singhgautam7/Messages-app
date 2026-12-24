@@ -21,6 +21,7 @@ Debug build, plain notification, from the start of `onReceive`. Five texts each.
 |---|---|
 | APK | 11.1 MB (limit 15) |
 | Import of 20,022 messages, Android 16 emulator | Newest chats at once, done within 18 s |
+| Import of a backup file with 482 texts, same emulator, 21,000 already there | About 12 s, 31 s before texts went in batches |
 | Cold start to the first frame, 5 runs, same emulator, other builds running | 904, 941, 914, 840, 848 ms (653 to 1,568 before the features) |
 | Money: 8,000 transactions, JVM on the Mac | 95 ms |
 | Parcels: 2,000 texts, JVM on the Mac | 167 ms |

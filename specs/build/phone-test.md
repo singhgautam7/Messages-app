@@ -8,6 +8,8 @@ Reply with the step number and what happened, for example `12: arrived, showed S
 
 **You need:** this phone with both SIMs (SIM 1 and SIM 2), a second phone, a third number for the group step, mobile data on. Turn RCS chats off in your current SMS app first.
 
+**A phone without a SIM or texts:** do steps 1 to 9, 28 and 31. In step 5, after setting the default app, open Settings, Backup, Import and pick `test-messages.xml` from Downloads (made by `tool/sms/make_import.py`). All of it is invented. Skip every step that costs a text.
+
 ## Set up and speed
 
 1. Make the release key, once, and keep it and its password somewhere safe outside the project: `keytool -genkeypair -v -keystore ~/messages-release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias messages`. Then create `android/key.properties` with `storeFile=` (the full path, not `~`), `storePassword=`, `keyAlias=messages`, `keyPassword=`. **Should:** git does not list either file.

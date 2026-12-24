@@ -197,6 +197,7 @@ class Backup(
         var done = 0
         var tried = 0
         threads.clear()
+        batch.clear()
         var core: JSONObject? = null
         // Decisions that change how a message is indexed have to be in before it is.
         open().use { input ->
@@ -219,6 +220,7 @@ class Backup(
                     write(m, simFor(m, present))
                 }
             }
+            flush()
         } catch (e: CancellationException) {
             // What is in stays. Running it again skips it.
             indexAgain()
@@ -318,9 +320,27 @@ class Backup(
     private fun threadOf(address: String): Long? = threads[address]
         ?: runCatching { Telephony.Threads.getOrCreateThreadId(context, address) }.getOrNull()?.also { threads[address] = it }
 
+    /** Texts on their way in. Android tells every app about each insert, so they go together. */
+    private val batch = ArrayList<ContentValues>()
+    private var batchChars = 0
+
+    private fun flush() {
+        val rows = batch.toTypedArray()
+        batch.clear()
+        batchChars = 0
+        if (rows.isEmpty() || runCatching { resolver.bulkInsert(Sms.CONTENT_URI, rows) }.getOrDefault(0) == rows.size) return
+        // Android says how many it took, not which. Twins in one batch count as one here: the total then says so.
+        for (row in rows) runCatching { if (!has(row)) insert(Sms.CONTENT_URI, row) }
+    }
+
+    private fun has(row: ContentValues): Boolean = resolver.query(
+        Sms.CONTENT_URI, arrayOf("_id"), "date = ? AND type = ? AND address = ? AND body = ?",
+        arrayOf(Sms.DATE, Sms.TYPE, Sms.ADDRESS, Sms.BODY).map { row.getAsString(it).orEmpty() }.toTypedArray(), null,
+    )!!.use { it.count > 0 }
+
     private fun writeSms(m: BMsg, subId: Int) {
-        insert(
-            Sms.CONTENT_URI,
+        batchChars += m.body.length
+        batch.add(
             ContentValues().apply {
                 put(Sms.ADDRESS, m.address)
                 put(Sms.BODY, m.body)
@@ -334,6 +354,8 @@ class Backup(
                 if (subId >= 0) put(Sms.SUBSCRIPTION_ID, subId)
             },
         )
+        // One call to Android holds about 1 MB.
+        if (batch.size == 100 || batchChars > 100_000) flush()
     }
 
     private fun writeMms(m: BMsg, subId: Int) {

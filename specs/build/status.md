@@ -3,7 +3,7 @@
 Updated 24 Dec 2026. Pick the work up from here.
 
 ## State
-Every phase of the plan is built and on main. Tests: 813 Flutter, 212 app, 140 engine, all pass. Release APK 11.8 MB, permissions match `permissions-release.txt`, no INTERNET.
+Every phase of the plan is built and on main. Tests: 825 Flutter, 220 app, 140 engine (2 of them skipped), none fail. Release APK 11.7 MB, permissions match `permissions-release.txt`, no INTERNET.
 Reviewed twice by somebody who wrote none of the code. All 15 findings are fixed.
 
 | Part | Result on texts nobody had seen | Target |
@@ -19,7 +19,7 @@ More tuning on examples has stopped helping either. The two misses are the owner
 2. Release key (D5): step 1 of `phone-test.md`, before the app is first installed on the phone. After it, build again.
 3. Speed gate and `phone-test.md` on the phone, 40 steps.
 4. Upload the video as Unlisted and paste its link: `play-console-steps.md`. If a screen in it changes after the phone test, run `tool/emulator/permission_video.sh` again.
-5. Risk to know: `READ_CELL_BROADCASTS` is not on Google's list for default SMS apps, but the role check on the emulators fails without it. The explanation for the review is ready in `play-console-steps.md`.
+5. A tap on a scheduled text opens its chat, and a long press opens its menu. The study says a tap edits it. Keep or change.
 
 ## Seen on emulators, 24 Dec 2026
 - Android 10, 11, 16: role, receiving with the app dead, code, bank, person and parcel notifications.
@@ -27,6 +27,15 @@ More tuning on examples has stopped helping either. The two misses are the owner
 - Android 16: full screen alert locked and unlocked, search over 20,000 messages, dark mode, app lock, encrypted backup and restore.
 - Android 16, frame by frame: the motion of the welcome, setup, chip changes, OTP, Delivery, opening the parcel stack, opening a chat, the microphone turning into Send, and sending. Two faults found and fixed. The emulator draws too few frames to judge smoothness: that is for the phone.
 - Largest font, 360 dp: four faults found, two causes fixed (Android 14 and later scale large text less, so the large layouts never showed).
+
+- Without `READ_CELL_BROADCASTS` (removed from the app): on Android 10 and 16 a text still arrives with the app dead, is stored and announced. On 16 one sent from the app goes out once.
+- All 187 boards were drawn: 155 set beside the app's screens, 28 more checked in the code. The differences that mattered are fixed.
+- Importing a file of 482 texts on Android 16, with 21,000 already there: about 12 s, was 31 s. Texts now go to Android in batches.
+
+## Different from the boards on purpose
+- The composer, the New message icon and the welcome animation: asked for by the owner (D43).
+- Nothing to show it with: "They will try again tomorrow", food orders, a parcel's time of day, the logos of Kuber and Mull.
+- Scam reasons are worded for any sender, not only couriers. The recording panel has no waveform. "Save without a password" is a link.
 
 ## Not seen anywhere yet
 - Sending or receiving a real picture message, two SIMs, Android 14 and 17 (images not downloaded), real speed. The phone test covers all but Android 14 and 17.
@@ -36,7 +45,7 @@ More tuning on examples has stopped helping either. The two misses are the owner
 
 ## Known limits
 - "Sender only" works on the lock screen only when Android's own "Sensitive notifications" is off, and Android starts with it on. Settings and Check notifications say so and open that page.
-- No motion yet: the Copy button leaving when a code expires, the count in the selection header, Android's own date and time pickers.
+- No motion of ours: Android's own date and time pickers.
 - A phone number longer than the line wraps inside the number in the rules list at the largest font. Long shop names in money rows can do the same.
 - Scheduled texts can be a minute or two late when Android's exact alarm permission is off. The app says so.
 - No time of day for a parcel ("before 8 PM"): it would need a new column and nothing shows it on the boards.

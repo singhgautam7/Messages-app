@@ -34,7 +34,12 @@ import org.robolectric.shadows.ShadowContentResolver
 /** [FakeTelephony] that can also drop a row without saying so, as Android 16 does. */
 private class Phone(private val fake: FakeTelephony) : ContentProvider() {
     var refuse: (ContentValues) -> Boolean = { false }
+    val batches = mutableListOf<Int>()
     override fun onCreate() = true
+    override fun bulkInsert(uri: Uri, values: Array<out ContentValues>): Int {
+        batches += values.size
+        return values.count { insert(uri, it) != null }
+    }
     override fun query(uri: Uri, p: Array<String>?, s: String?, a: Array<String>?, o: String?): Cursor? = fake.query(uri, p, s, a, o)
     override fun insert(uri: Uri, values: ContentValues?): Uri? = if (refuse(values!!)) null else fake.insert(uri, values)
     override fun update(uri: Uri, v: ContentValues?, s: String?, a: Array<String>?) = fake.update(uri, v, s, a)
@@ -243,6 +248,21 @@ class BackupTest {
         val result = restore(w, xml.toByteArray())
         assertEquals(2, result.added)
         assertEquals(1, result.failed)
+    }
+
+    /** One at a time, Android tells every app about each. A batch it takes only part of is finished one by one, none twice. */
+    @Test
+    fun textsGoInTogetherAndNoneIsLostOrDoubled() {
+        val w = world()
+        w.phone.refuse = { it.containsKey("sub_id") && it.getAsLong("date") % 10 == 3L }
+        val rows = List(250) { "<sms address=\"+91980000000${it % 3}\" date=\"${1_700_000_000_000 + it}\" type=\"1\" body=\"it's $it\"/>" }
+        val file = "<smses>${rows.joinToString("")}</smses>".toByteArray()
+        val result = restore(w, file)
+        assertEquals(250 to 0, result.added to result.failed)
+        assertEquals(listOf(100, 100, 50), w.phone.batches)
+        val bodies = w.f.db.messages().lights(Kind.SMS).map { w.f.db.messages().body(it.id) }
+        assertEquals(List(250) { "it's $it" }.sorted(), bodies.map { it!! }.sorted())
+        assertEquals(0, restore(w, file).added)
     }
 
     /** Android searches all its addresses for a chat, so a big file asks once an address, not once a message. */

@@ -1,4 +1,4 @@
-# SMS test tools (emulator only)
+# SMS test tools (emulator only, except make_import.py)
 
 Throwaway test tooling, not the app. Needs the Android SDK (build-tools 36.1.0, platform 36), JDK 17, python3.
 Both scripts take `-s emulator-NNNN` (or `ANDROID_SERIAL`) and refuse anything that is not an emulator.
@@ -24,6 +24,13 @@ differ from the rows expected.
 
 Sends inbox corpus messages as SMS-DELIVER PDUs (`adb emu sms pdu`), so apps receive them live.
 Arrival time is "now", not the corpus time. `sim` is ignored.
+
+## make_import.py
+
+    tool/sms/make_import.py build/test-messages.xml
+
+Writes 482 invented messages, dated up to now, as an SMS Backup & Restore file. For a phone without texts or a SIM:
+copy it to the phone, then Settings, Backup, Import. It touches no device itself.
 
 ## Limits
 
