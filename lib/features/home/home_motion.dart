@@ -78,6 +78,7 @@ class RowDiff<T> {
     final kept = {for (final e in old) if (stay.contains(e.id)) e.id: e};
     final next = <RowEntry<T>>[];
     var changed = old.length - stay.length;
+    final seen = {for (final e in entries) e.id};
     for (var i = 0; i < rows.length; i++) {
       final k = id(rows[i]);
       final same = kept[k];
@@ -87,7 +88,7 @@ class RowDiff<T> {
       }
       final page = paged && append && i > lastStay;
       if (!page) changed++;
-      final turn = at.containsKey(k) || entries.any((e) => e.id == k) ? (_turns[k] = (_turns[k] ?? 0) + 1) : _turns[k] ?? 0;
+      final turn = seen.contains(k) ? (_turns[k] = (_turns[k] ?? 0) + 1) : _turns[k] ?? 0;
       next.add(RowEntry(rows[i], k, turn, animateIn: !page));
     }
     if (!animate || changed > _most) {
@@ -98,16 +99,17 @@ class RowDiff<T> {
       return;
     }
     // Each row that goes stays behind the one it was under.
-    var slot = 0;
+    final here = next.toSet();
+    final after = <RowEntry<T>?, List<RowEntry<T>>>{};
+    RowEntry<T>? last;
     for (final e in entries) {
-      final i = next.indexOf(e);
-      if (i >= 0) {
-        slot = i + 1;
+      if (here.contains(e)) {
+        last = e;
       } else if (built.contains(e.key)) {
-        next.insert(slot++, e..leaving = true);
+        (after[last] ??= []).add(e..leaving = true);
       }
     }
-    entries = next;
+    entries = after.isEmpty ? next : [...?after[null], for (final e in next) ...[e, ...?after[e]]];
   }
 
   void remove(RowEntry<T> e) {
@@ -166,6 +168,8 @@ class _DiffRowsState<T> extends State<DiffRows<T>> {
   @override
   void didUpdateWidget(DiffRows<T> old) {
     super.didUpdateWidget(old);
+    // Most rebuilds of the page bring the same rows: no work, however long the list is.
+    if (identical(old.rows, widget.rows) && old.loaded == widget.loaded) return;
     if (!widget.loaded && widget.rows.isEmpty && _diff.entries.isNotEmpty) return;
     final moving = MsgMotion.levelOf(context) != MotionLevel.off;
     final first = !old.loaded && _diff.entries.isEmpty && widget.rows.isNotEmpty;
