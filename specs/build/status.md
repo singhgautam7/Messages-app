@@ -3,7 +3,7 @@
 Updated 24 Dec 2026. Pick the work up from here.
 
 ## State
-Every phase of the plan is built and on main. Tests: 925 Flutter, 226 app, 147 engine (2 of them skipped), none fail. Release APK 11.8 MB, permissions match `permissions-release.txt`, no INTERNET.
+Every phase of the plan is built and on main. Tests: 926 Flutter, 226 app, 147 engine (2 of them skipped), none fail. Release APK 11.8 MB, permissions match `permissions-release.txt`, no INTERNET.
 Reviewed twice by somebody who wrote none of the code. All 15 findings are fixed.
 
 | Part | Result on texts nobody had seen | Target |
@@ -35,7 +35,7 @@ More tuning on examples has stopped helping either. The two misses are the owner
 
 ## The new design of 24 Dec 2026
 All 35 changes are built and were set beside their boards, light and dark: `design-update.md` has the list, the differences kept and why, and what was fixed on the way.
-Seen on Android 16 in the release build: the tour from the profile sheet, the sheet opening, growing and folding, drafts, New message with a contact photo, the chat menu, a masked report, feedback, rate, export with real numbers, and motion at Expressive, Subtle and Off.
+Seen on Android 16 in the release build: the tour from the profile sheet, the sheet opening, growing and folding, drafts, New message with a contact photo, the chat menu, a masked report, feedback, rate, export with real numbers, pin and mute, deleting a draft and Undo, the largest text, and motion at Expressive, Subtle and Off.
 
 ## Different from the boards on purpose
 - See `design-update.md`, and D43, D45 and D46 for what the owner asked to keep.

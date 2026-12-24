@@ -270,6 +270,16 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('the three count tiles are equally tall when the largest text shrinks one label', (t) async {
+    await pumpApp(t, sampleEngine(), textScale: 2);
+    await t.tap(find.bySemanticsLabel('Profile and settings'));
+    await settle(t);
+    double tall(String label) =>
+        t.getSize(find.ancestor(of: find.text(label), matching: find.byType(Material)).first).height;
+    expect(tall('Scheduled'), tall('Drafts'));
+    expect(tall('Starred'), tall('Drafts'));
+  });
+
   group('motion', () {
     const moving = {'ui.motion': 'expressive'};
     double x(WidgetTester t, String text) => t.getTopLeft(find.text(text)).dx;

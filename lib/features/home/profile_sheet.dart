@@ -439,13 +439,17 @@ class _ProfileSheetState extends ConsumerState<_ProfileSheet> with SingleTickerP
       spacing: 10,
       children: [
         card(const [(Icons.done_all_rounded, 'Mark all as read', 'read', null)]),
-        Row(
-          spacing: MsgSpace.sm,
-          children: [
-            tile(Icons.edit_note_rounded, 'Drafts', Routes.drafts, c?.drafts),
-            tile(Icons.schedule_rounded, 'Scheduled', Routes.scheduled, c?.scheduled),
-            tile(Icons.star_border_rounded, 'Starred', Routes.starred, c?.starred),
-          ],
+        // One height for all three, also when the largest text shrinks one label.
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: MsgSpace.sm,
+            children: [
+              tile(Icons.edit_note_rounded, 'Drafts', Routes.drafts, c?.drafts),
+              tile(Icons.schedule_rounded, 'Scheduled', Routes.scheduled, c?.scheduled),
+              tile(Icons.star_border_rounded, 'Starred', Routes.starred, c?.starred),
+            ],
+          ),
         ),
         card([
           (Icons.archive_outlined, 'Archived', Routes.archived, c?.archived),
