@@ -261,4 +261,16 @@ class WordingTest {
         assertEquals(false, abbreviates("lumora", "zarika"))
         assertEquals(false, abbreviates("ab", "amberbooks"))
     }
+
+    @Test fun itemInBrackets() =
+        assertEquals("Desk lamp", facts("Your BlueKart parcel SW123456 (Desk lamp) is out for delivery").item)
+
+    @Test fun cashToKeepReady() {
+        for (body in listOf("Pay Rs.349", "Pay Rs.349 to the rider", "Out for delivery, keep Rs 349 ready", "COD amount Rs 349")) {
+            assertEquals(body, 34900L, facts(body).cash?.minor)
+        }
+        for (body in listOf("Pay Rs.349 online to recharge", "Get 10% off, pay Rs 349 and order now")) {
+            assertEquals(body, null, facts(body).cash)
+        }
+    }
 }

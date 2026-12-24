@@ -165,7 +165,9 @@ private fun idInLink(url: String): Id? {
 
 // ---- Cash, code, item, kind ----
 
-private val CASH_WORDS = rx("\\bcod\\b|\\bcash\\b|नकद|कैश|payable|pay on delivery|\\bkeep\\b.{0,30}ready|due on delivery|amt to pay")
+private val CASH_WORDS = rx("\\bcod\\b|\\bcash\\b|नकद|कैश|payable|pay on delivery|\\bkeep\\b.{0,30}ready|due on delivery|amt to pay|" +
+    // "Pay Rs.349" and nothing more, or to whoever brings it.
+    "\\bpay (?:rs\\.?|inr|₹) ?[\\d,]+(?:\\.\\d\\d)?(?:\\.?$| (?:to|at) (?:the |our )?(?:rider|agent|delivery|door))")
 private val NO_CASH = rx("prepaid|already paid|cash received|refund|cashback")
 private val MONEY = rx("(₹|\\brs\\.?|\\binr|\\baed|£|\\$|\\bsgd|€)\\s?(\\d[\\d,]{0,9}(?:\\.\\d{1,2})?)")
 
