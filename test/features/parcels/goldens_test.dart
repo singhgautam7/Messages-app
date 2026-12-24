@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart' hide Chip;
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:messages/app/routes.dart';
+import 'package:messages/core/channel/api.g.dart';
 import 'package:messages/core/channel/parcels.g.dart';
 import 'package:messages/features/home/home_page.dart';
 import 'package:messages/features/parcels/delivery_stack.dart';
@@ -293,5 +295,106 @@ void main() {
     expect(expectedLine(kurta(), now: now, h24: false), 'Tomorrow, Sat 9 Jan');
     expect(statusTime(at(19, 42, 7), now: now, h24: false), 'yesterday, 7:42 PM');
     expect(cashText(34900, 'INR'), '₹349');
+  });
+
+  group('motion', () {
+    late List<ParcelsCard> cards;
+    late FakeEngine engine;
+
+    Future<void> open(WidgetTester t, List<ParcelsCard> start, String motion) async {
+      cards = start;
+      final a = api(start);
+      when(a.open).thenAnswer((_) async => cards);
+      engine = sampleEngine();
+      await pumpApp(
+        t,
+        engine,
+        prefs: {'home.openChip': 'delivery', 'ui.header': 'normal', 'ui.motion': motion},
+        overrides: [parcelsApiProvider.overrideWithValue(a)],
+      );
+    }
+
+    Future<void> change(WidgetTester t, List<ParcelsCard> next, [int ms = 60]) async {
+      cards = next;
+      engine.emit(DataEvent(what: 'parcels'));
+      await t.pump();
+      await t.pump();
+      // The tickers' first tick.
+      await t.pump(const Duration(milliseconds: 1));
+      await t.pump(Duration(milliseconds: ms));
+    }
+
+    Finder truck() => find.descendant(of: find.byType(StepLine), matching: find.byIcon(Icons.local_shipping_rounded));
+    Finder card(int id) => find.byWidgetPredicate((w) => w is DeliveryCard && w.card.id == id);
+    ParcelsCard moved() => lamp()
+      ..done = 6
+      ..statusText = 'Nearly there';
+
+    testWidgets('a step forward is travelled and the status cross-fades', (t) async {
+      await open(t, [lamp()..done = 2], 'expressive');
+      final from = t.getCenter(truck()).dx;
+      await change(t, [moved()]);
+      final half = t.getCenter(truck()).dx;
+      expect(find.text('Out for delivery'), findsOneWidget);
+      expect(find.text('Nearly there'), findsOneWidget);
+      await settle(t, 20);
+      expect(half, inExclusiveRange(from + 5, t.getCenter(truck()).dx - 5));
+      expect(find.text('Out for delivery'), findsNothing);
+      expect(t.binding.hasScheduledFrame, isFalse);
+    });
+
+    testWidgets('Mark as delivered fills the line, lands the check and lets the card go', (t) async {
+      await open(t, [lamp(), kurta()], 'expressive');
+      final a = ProviderScope.containerOf(t.element(find.byType(HomePage))).read(parcelsApiProvider) as MockParcelsApi;
+      when(() => a.act(1, ParcelsAction.delivered)).thenAnswer((_) async {
+        cards = [kurta()];
+        return 5;
+      });
+      await t.tap(find.bySemanticsLabel('Card actions').first);
+      await settle(t);
+      await t.tap(find.text('Mark as delivered'));
+      await settle(t, 9);
+      expect(find.descendant(of: card(1), matching: find.byIcon(Icons.check_rounded)), findsOneWidget);
+      await settle(t, 20);
+      expect(card(1), findsNothing);
+      expect(card(2), findsOneWidget);
+      await drainSnack(t);
+    });
+
+    testWidgets('a card that goes from the spread list shrinks away', (t) async {
+      await open(t, [lamp(), kurta()], 'expressive');
+      await t.tap(find.text('Show all'));
+      await settle(t, 20);
+      final full = t.getTopLeft(find.text('Stack')).dy;
+      final below = t.getTopLeft(find.text('Closed deliveries')).dy;
+      await change(t, [lamp(), kurta(), maybe()], 40);
+      expect(t.getTopLeft(find.text('Closed deliveries')).dy, lessThan(below + t.getSize(card(4)).height));
+      await settle(t, 20);
+      final three = t.getTopLeft(find.text('Closed deliveries')).dy;
+      await change(t, [lamp(), kurta()]);
+      expect(card(4), findsOneWidget);
+      await settle(t, 20);
+      expect(card(4), findsNothing);
+      expect(three, greaterThan(t.getTopLeft(find.text('Closed deliveries')).dy));
+      expect(t.getTopLeft(find.text('Stack')).dy, full);
+    });
+
+    testWidgets('a card that arrives on the stack rises into place', (t) async {
+      await open(t, [kurta()], 'expressive');
+      await change(t, [lamp(), kurta()]);
+      double shown() => t.widget<Opacity>(find.ancestor(of: card(1), matching: find.byType(Opacity)).first).opacity;
+      expect(shown(), lessThan(1));
+      await settle(t, 20);
+      expect(shown(), 1);
+    });
+
+    testWidgets('Off: a step and a new status are there on the next frame', (t) async {
+      await open(t, [lamp()..done = 2], 'off');
+      await change(t, [moved()], 1);
+      final at = t.getCenter(truck()).dx;
+      expect(find.text('Out for delivery'), findsNothing);
+      await settle(t);
+      expect(t.getCenter(truck()).dx, at);
+    });
   });
 }

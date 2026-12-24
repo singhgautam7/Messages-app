@@ -10,6 +10,8 @@ import '../../core/channel/parcels.g.dart';
 import '../../core/motion/motion.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/app_button.dart';
+import '../home/home_motion.dart';
+import 'parcel_actions.dart';
 import 'parcel_card.dart';
 import 'parcels_data.dart';
 
@@ -27,6 +29,10 @@ class _DeliveryStackState extends ConsumerState<DeliveryStack> with TickerProvid
   late final AnimationController _x = AnimationController.unbounded(vsync: this);
   /// 0 where the stack is, 1 with every card in its place in the list.
   late final AnimationController _spread = AnimationController(vsync: this);
+  /// A card that came to the top by itself (added, or the one above it left) rises into place.
+  late final AnimationController _rise = AnimationController(vsync: this, value: 1, duration: MsgMotion.fxDefault);
+  /// The cards of the spread list, with those on their way out.
+  RowDiff<ParcelsCard>? _diff;
   final _column = GlobalKey();
   int _index = 0;
   bool _all = false;
@@ -38,6 +44,7 @@ class _DeliveryStackState extends ConsumerState<DeliveryStack> with TickerProvid
   void dispose() {
     _x.dispose();
     _spread.dispose();
+    _rise.dispose();
     super.dispose();
   }
 
@@ -51,6 +58,7 @@ class _DeliveryStackState extends ConsumerState<DeliveryStack> with TickerProvid
     setState(() {
       _all = true;
       _index = 0;
+      _diff = null;
     });
     if (MsgMotion.levelOf(context) == MotionLevel.off) return;
     _spread
@@ -129,14 +137,24 @@ class _DeliveryStackState extends ConsumerState<DeliveryStack> with TickerProvid
 
   @override
   Widget build(BuildContext context) {
-    final cards = ref.watch(openParcelsProvider).valueOrNull ?? const <ParcelsCard>[];
-    if (cards.isEmpty) return const SizedBox.shrink();
-    _index = _index.clamp(0, cards.length - 1);
     final level = MsgMotion.levelOf(context);
+    ref.listen(openParcelsProvider, (before, after) {
+      final was = before?.valueOrNull, now = after.valueOrNull;
+      if (was == null || now == null || now.isEmpty || _all || MsgMotion.levelOf(context) == MotionLevel.off) return;
+      if (was.isEmpty || was[_index.clamp(0, was.length - 1)].id != now[_index.clamp(0, now.length - 1)].id) {
+        _rise.forward(from: 0);
+      }
+    });
+    final cards = ref.watch(openParcelsProvider).valueOrNull ?? const <ParcelsCard>[];
+    _index = cards.isEmpty ? 0 : _index.clamp(0, cards.length - 1);
     final all = _all && cards.length > 1;
-    final content = all ? _list(context, cards) : _stack(context, cards);
-    return Padding(
-      padding: const EdgeInsets.only(top: MsgSpace.md, bottom: MsgSpace.sm),
+    final content = cards.isEmpty
+        ? const SizedBox(width: double.infinity)
+        : Padding(
+            padding: const EdgeInsets.only(top: MsgSpace.md, bottom: MsgSpace.sm),
+            child: all ? _list(context, cards) : _stack(context, cards),
+          );
+    return SlideIn(
       // AnimatedSize cannot take no time at all.
       child: level == MotionLevel.off
           ? content
@@ -148,6 +166,23 @@ class _DeliveryStackState extends ConsumerState<DeliveryStack> with TickerProvid
             ),
     );
   }
+
+  /// Fades and, at Expressive, grows from .96.
+  Widget _risen(Widget child) => AnimatedBuilder(
+    animation: _rise,
+    child: child,
+    builder: (context, child) {
+      final t = MsgMotion.curveEffects.transform(_rise.value);
+      final grow = MsgMotion.levelOf(context) == MotionLevel.expressive;
+      return Opacity(opacity: t, child: Transform.scale(scale: grow ? .96 + .04 * t : 1, child: child));
+    },
+  );
+
+  /// "2 of 4": the words cross-fade when a number changes.
+  Widget _count(String text, TextStyle style) => MsgReveal(
+    alignment: Alignment.centerLeft,
+    child: Text(text, key: ValueKey(text), style: style),
+  );
 
   Widget _card(ParcelsCard c) => RepaintBoundary(child: DeliveryCard(c, key: ValueKey(c.id)));
 
@@ -209,7 +244,7 @@ class _DeliveryStackState extends ConsumerState<DeliveryStack> with TickerProvid
               if (_index > 0) under(_index - 1, 1, width),
               AnimatedBuilder(
                 animation: _x,
-                child: _card(cards[_index]),
+                child: _risen(_card(cards[_index])),
                 builder: (context, child) {
                   final level = MsgMotion.levelOf(context);
                   if (level == MotionLevel.off) return child!;
@@ -245,7 +280,7 @@ class _DeliveryStackState extends ConsumerState<DeliveryStack> with TickerProvid
               children: [
                 ConstrainedBox(
                   constraints: const BoxConstraints(minWidth: 88),
-                  child: Text('${_index + 1} of $n', style: tt.bodyMedium!.copyWith(color: cs.onSurfaceVariant)),
+                  child: _count('${_index + 1} of $n', tt.bodyMedium!.copyWith(color: cs.onSurfaceVariant)),
                 ),
                 Expanded(
                   child: Semantics(
@@ -283,6 +318,10 @@ class _DeliveryStackState extends ConsumerState<DeliveryStack> with TickerProvid
 
   Widget _list(BuildContext context, List<ParcelsCard> cards) {
     final theme = Theme.of(context);
+    final diff = _diff ??= RowDiff<ParcelsCard>((c) => c.id, cards, paged: false);
+    diff.update(cards, animate: MsgMotion.levelOf(context) != MotionLevel.off);
+    diff.built.addAll([for (final e in diff.entries) e.key]);
+    final gone = ref.watch(leavingParcelProvider);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: MsgSpace.screenMargin),
       // Built from the bottom up, so that the first card is painted over the ones travelling from under it.
@@ -291,23 +330,39 @@ class _DeliveryStackState extends ConsumerState<DeliveryStack> with TickerProvid
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         verticalDirection: VerticalDirection.up,
-        spacing: MsgSpace.cardGap,
+        // The gap is each part's own, so that it goes with a card that goes.
         children: [
-          AppButton(
-            label: 'Closed deliveries',
-            type: AppButtonType.text,
-            height: MsgSpace.tapTarget,
-            onPressed: () => context.push(Routes.closedDeliveries),
+          Padding(
+            padding: const EdgeInsets.only(top: MsgSpace.cardGap),
+            child: AppButton(
+              label: 'Closed deliveries',
+              type: AppButtonType.text,
+              height: MsgSpace.tapTarget,
+              onPressed: () => context.push(Routes.closedDeliveries),
+            ),
           ),
-          for (final (i, c) in cards.indexed.toList().reversed)
-            KeyedSubtree(key: ValueKey(c.id), child: _travelling(i, cards.length, _card(c))),
+          for (final (i, e) in diff.entries.indexed.toList().reversed)
+            MsgAnimatedListItem(
+              key: e.key,
+              present: !e.leaving,
+              animateIn: e.animateIn,
+              onRemoved: () => setState(() => diff.remove(e)),
+              child: Padding(
+                padding: const EdgeInsets.only(top: MsgSpace.cardGap),
+                child: _travelling(
+                  i,
+                  diff.entries.length,
+                  ExpandCollapse(expanded: !e.leaving && gone != e.row.id, child: _card(e.row)),
+                ),
+              ),
+            ),
           FadeTransition(
             // Without motion the controller never runs.
             opacity: MsgMotion.levelOf(context) == MotionLevel.off ? kAlwaysCompleteAnimation : _spread,
             child: Row(
               children: [
                 Expanded(
-                  child: Text('${cards.length} on the way', style: theme.textTheme.bodyMedium!.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+                  child: _count('${cards.length} on the way', theme.textTheme.bodyMedium!.copyWith(color: theme.colorScheme.onSurfaceVariant)),
                 ),
                 AppButton(
                   label: 'Stack',

@@ -46,12 +46,15 @@ class RowEntry<T> {
 /// What is shown for a list whose rows come, go and move. A row that moved is taken out of its old place
 /// and grows in at the new one, so nothing jumps.
 class RowDiff<T> {
-  RowDiff(this.id, List<T> rows) {
+  RowDiff(this.id, List<T> rows, {this.paged = true}) {
     entries = [for (final r in rows) RowEntry(r, id(r), 0)];
   }
 
   final Object Function(T row) id;
   late List<RowEntry<T>> entries;
+
+  /// Rows added after the others are a next page, brought by scrolling, and do not move.
+  final bool paged;
 
   /// Only a row that was built can shrink away, and say when it has.
   final built = <Key>{};
@@ -82,10 +85,10 @@ class RowDiff<T> {
         next.add(same..row = rows[i]);
         continue;
       }
-      final paged = append && i > lastStay;
-      if (!paged) changed++;
+      final page = paged && append && i > lastStay;
+      if (!page) changed++;
       final turn = at.containsKey(k) || entries.any((e) => e.id == k) ? (_turns[k] = (_turns[k] ?? 0) + 1) : _turns[k] ?? 0;
-      next.add(RowEntry(rows[i], k, turn, animateIn: !paged));
+      next.add(RowEntry(rows[i], k, turn, animateIn: !page));
     }
     if (!animate || changed > _most) {
       for (final e in next) {

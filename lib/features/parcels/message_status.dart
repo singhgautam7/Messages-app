@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/motion/motion.dart';
 import '../../core/theme/app_theme.dart';
 import '../home/home_providers.dart' show clockProvider;
 import 'parcel_card.dart';
@@ -37,14 +38,15 @@ class ParcelMessageStatus extends ConsumerWidget {
               children: [
                 Icon(Icons.local_shipping_rounded, size: 20, color: t.onDeliveryContainer),
                 Expanded(
-                  child: Column(
+                  child: MsgReveal(alignment: Alignment.centerLeft, child: Column(
+                    key: ValueKey(line.statusText),
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(line.statusText, style: tt.titleSmall!.copyWith(color: t.onDeliveryContainer, fontWeight: FontWeight.w700)),
                       Text([line.title, ?expected].join(', '), style: tt.bodySmall!.copyWith(color: t.onDeliveryContainer)),
                     ],
-                  ),
+                  )),
                 ),
                 Icon(Icons.chevron_right_rounded, size: 20, color: t.onDeliveryContainer),
               ],

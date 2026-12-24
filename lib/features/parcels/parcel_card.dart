@@ -16,7 +16,8 @@ import 'parcel_actions.dart';
 import 'parcels_data.dart';
 
 /// Steps done, the one it is at (a truck), and those to come. All lit and ticked once delivered.
-class StepLine extends StatelessWidget {
+/// A step forward or back is travelled: the line fills and the truck moves to its new place.
+class StepLine extends StatefulWidget {
   const StepLine({required this.done, required this.steps, this.delivered = false, this.landing = false, super.key});
   final int done;
   final int steps;
@@ -26,15 +27,25 @@ class StepLine extends StatelessWidget {
   final bool landing;
 
   @override
+  State<StepLine> createState() => _StepLineState();
+}
+
+class _StepLineState extends State<StepLine> {
+  /// Already delivered when first drawn, so there is nothing to land.
+  late final _was = widget.delivered;
+
+  @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final t = context.msg;
+    final delivered = widget.delivered;
+    final steps = widget.steps;
     final color = delivered ? t.moneyIn : t.delivery;
-    final last = delivered ? steps : done;
+    final last = delivered ? steps : widget.done;
     final level = MsgMotion.levelOf(context);
     final off = level == MotionLevel.off;
     Widget land(Widget check) {
-      if (!landing || off) return check;
+      if (!(widget.landing || !_was) || off) return check;
       final subtle = level == MotionLevel.subtle;
       return TweenAnimationBuilder<double>(
         tween: Tween(begin: 0, end: 1),
@@ -45,46 +56,90 @@ class StepLine extends StatelessWidget {
       );
     }
 
-    Widget dot(int i) {
-      final current = i == last;
-      final size = current ? 32.0 : 12.0;
-      return AnimatedContainer(
-        duration: off ? Duration.zero : MsgMotion.fxDefault,
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: i <= last ? color : color.withValues(alpha: 0),
-          border: Border.all(color: i <= last ? color : cs.outline, width: 2),
-        ),
-        child: !current
-            ? null
-            : delivered
-            ? land(Icon(Icons.check_rounded, size: 18, color: cs.surface))
-            : Icon(Icons.local_shipping_rounded, size: 18, color: cs.surface),
+    Widget circle(double size, bool lit, Widget? child) => Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: lit ? color : color.withValues(alpha: 0),
+        border: Border.all(color: lit ? color : cs.outline, width: 2),
+      ),
+      child: child,
+    );
+
+    /// The bar with the truck at step [p], which may be between two.
+    Widget bar(double p) {
+      final travelling = p != last;
+      Widget dot(int i) {
+        final near = (1 - (p - i).abs()).clamp(0.0, 1.0);
+        return circle(
+          12 + 20 * near,
+          i <= p + .001,
+          travelling || i != last
+              ? null
+              : delivered
+              ? land(Icon(Icons.check_rounded, size: 18, color: cs.surface))
+              : Icon(Icons.local_shipping_rounded, size: 18, color: cs.surface),
+        );
+      }
+
+      Widget link(int i) {
+        final full = (p - (i - 1)).clamp(0.0, 1.0);
+        final round = BorderRadius.circular(MsgShape.full);
+        return Container(
+          height: 4,
+          alignment: AlignmentDirectional.centerStart,
+          decoration: BoxDecoration(color: full >= 1 ? color : cs.outlineVariant, borderRadius: round),
+          child: full <= 0 || full >= 1
+              ? null
+              : FractionallySizedBox(
+                  widthFactor: full,
+                  heightFactor: 1,
+                  child: DecoratedBox(decoration: BoxDecoration(color: color, borderRadius: round)),
+                ),
+        );
+      }
+
+      final row = Row(
+        spacing: MsgSpace.xs,
+        children: [
+          for (var i = 1; i <= steps; i++) ...[
+            if (i > 1) Expanded(child: link(i)),
+            dot(i),
+          ],
+        ],
+      );
+      if (!travelling || steps < 2) return row;
+      return LayoutBuilder(
+        builder: (context, box) {
+          // From one dot to the next: a small dot, the gaps and one link.
+          final link = (box.maxWidth - 12 * steps - 20 - 2 * MsgSpace.xs * (steps - 1)) / (steps - 1);
+          return Stack(
+            fit: StackFit.passthrough,
+            children: [
+              row,
+              PositionedDirectional(
+                start: (p - 1) * (12 + 2 * MsgSpace.xs + link),
+                top: 0,
+                child: circle(32, true, Icon(Icons.local_shipping_rounded, size: 18, color: cs.surface)),
+              ),
+            ],
+          );
+        },
       );
     }
 
+    final curve = MsgMotion.spatialCurve(level, MsgMotion.standardCurve);
     return Semantics(
       label: 'Step $last of $steps',
       image: true,
       child: SizedBox(
         height: 32,
-        child: Row(
-          spacing: MsgSpace.xs,
-          children: [
-            for (var i = 1; i <= steps; i++) ...[
-              if (i > 1)
-                Expanded(
-                  child: AnimatedContainer(
-                    duration: off ? Duration.zero : MsgMotion.fxDefault,
-                    height: 4,
-                    decoration: BoxDecoration(color: i <= last ? color : cs.outlineVariant, borderRadius: BorderRadius.circular(MsgShape.full)),
-                  ),
-                ),
-              dot(i),
-            ],
-          ],
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(end: last.toDouble()),
+          duration: off ? Duration.zero : (delivered ? MsgMotion.fxDefault : curve.settle),
+          curve: delivered ? MsgMotion.curveEffects : curve.clamped,
+          builder: (context, p, _) => bar(p),
         ),
       ),
     );
@@ -184,6 +239,12 @@ class DeliveryCard extends ConsumerWidget {
     Widget outline(String label, VoidCallback onTap) =>
         AppButton(label: label, type: AppButtonType.outline, height: MsgSpace.tapTarget, fullWidth: true, onPressed: onTap);
 
+    // A part of the card that comes, goes or changes. [state] tells apart what cross-fades.
+    Widget part(String id, Widget? child, [Object? state]) => MsgReveal(
+      key: ValueKey(id),
+      child: child == null ? null : Padding(key: ValueKey(state ?? id), padding: const EdgeInsets.only(top: 10), child: child),
+    );
+
     final tracking = card.tracking;
     final order = card.order;
     final code = card.code;
@@ -198,7 +259,6 @@ press: PressKind.card,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 10,
             children: [
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -209,7 +269,12 @@ press: PressKind.card,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(card.title, style: tt.titleLarge!.copyWith(fontWeight: FontWeight.w700)),
-                        if (subtitle.isNotEmpty) Text(subtitle, style: tt.bodyMedium!.copyWith(color: cs.onSurfaceVariant)),
+                        MsgReveal(
+                          alignment: AlignmentDirectional.topStart.resolve(Directionality.of(context)),
+                          child: subtitle.isEmpty
+                              ? null
+                              : Text(subtitle, key: ValueKey(subtitle), style: tt.bodyMedium!.copyWith(color: cs.onSurfaceVariant)),
+                        ),
                       ],
                     ),
                   ),
@@ -225,75 +290,118 @@ press: PressKind.card,
                 ],
               ),
               // A parcel that will not arrive has no way left to show (board CardStates).
-              if (!card.food && !asking && (closing || !_stopped.contains(card.status))) StepLine(done: card.done, steps: card.steps, delivered: delivered, landing: closing),
-              if (asking)
-                status('Did this arrive?', t.problem, 'Last text ${weekDate(card.lastMs)}')
-              else
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    status(
-                      closing ? 'Delivered' : card.statusText,
-                      delivered ? t.moneyIn : (trouble ? t.problem : t.delivery),
-                      'As of ${statusTime(card.statusMs, now: at, h24: h24)}',
-                    ),
-                    if (expected != null) Text(expected, style: tt.bodyMedium),
-                  ],
-                ),
-              if (code != null || cash != null)
-                beside([
-                  if (code != null) tile(card.status == ParcelStatusId.readyForPickup ? 'Pickup code' : 'Delivery code', code),
-                  if (cash != null) tile('Cash to pay', cashText(cash, card.currency)),
-                ]),
-              if (card.linked && card.senders != null) ...[
-                Row(
-                  spacing: 10,
-                  children: [
-                    Icon(Icons.link_rounded, size: 20, color: cs.onSurfaceVariant),
-                    Expanded(
-                      child: Text('From ${card.senders}, linked automatically', style: tt.bodyMedium!.copyWith(color: cs.onSurfaceVariant)),
-                    ),
-                  ],
-                ),
-                outline('Separate', () => separateParcel(context, ref, card)),
-              ],
-              if (card.maybeId != null && !asking) ...[
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: MsgSpace.md),
-                  decoration: BoxDecoration(color: cs.primaryContainer, borderRadius: BorderRadius.circular(MsgShape.large)),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text('Same parcel?', style: tt.titleSmall!.copyWith(color: cs.onPrimaryContainer)),
-                      Text(card.maybeText ?? '', style: tt.bodyMedium!.copyWith(color: cs.onPrimaryContainer)),
-                    ],
-                  ),
-                ),
-                answers([
-                  ('Yes', AppButtonType.primary, () => sameParcel(context, ref, card, card.maybeId!)),
-                  ('No', AppButtonType.outline, () => notSameParcel(ref, card, card.maybeId!)),
-                ]),
-              ],
-              if (asking)
-                answers([
-                  ('Yes', AppButtonType.primary, () => markDelivered(context, ref, card)),
-                  ('Not yet', AppButtonType.normal, () => notYetParcel(ref, card)),
-                  ('Close', AppButtonType.text, () => closeParcel(context, ref, card)),
-                ]),
-              if (!asking && !card.food && card.maybeId == null && (tracking != null || order != null))
-                beside(
-                  [if (tracking != null) key('Tracking ID', tracking), if (order != null) key('Order', order)],
-                  end: tracking == null
-                      ? null
-                      : AppIconButton(
-                          icon: Icons.content_copy_rounded,
-                          semanticLabel: 'Copy tracking ID',
-                          size: 36,
-                          onPressed: () => copyTracking(context, ref, tracking),
-                        ),
-                ),
-              if (actions && !card.food && card.maybeId == null && !(card.linked && card.senders != null) && !asking)
-                outline('See messages', () => context.push(Routes.chat(card.chatId, messageId: card.messageId))),
+              part(
+                'steps',
+                !card.food && !asking && (closing || !_stopped.contains(card.status))
+                    ? StepLine(done: card.done, steps: card.steps, delivered: delivered, landing: closing)
+                    : null,
+              ),
+              part(
+                'status',
+                asking
+                    ? status('Did this arrive?', t.problem, 'Last text ${weekDate(card.lastMs)}')
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          status(
+                            closing ? 'Delivered' : card.statusText,
+                            delivered ? t.moneyIn : (trouble ? t.problem : t.delivery),
+                            'As of ${statusTime(card.statusMs, now: at, h24: h24)}',
+                          ),
+                          if (expected != null) Text(expected, style: tt.bodyMedium),
+                        ],
+                      ),
+                (asking, closing, card.statusText, card.statusMs, expected),
+              ),
+              part(
+                'code',
+                code != null || cash != null
+                    ? beside([
+                        if (code != null) tile(card.status == ParcelStatusId.readyForPickup ? 'Pickup code' : 'Delivery code', code),
+                        if (cash != null) tile('Cash to pay', cashText(cash, card.currency)),
+                      ])
+                    : null,
+                (code, cash),
+              ),
+              part(
+                'linked',
+                card.linked && card.senders != null
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        spacing: 10,
+                        children: [
+                          Row(
+                            spacing: 10,
+                            children: [
+                              Icon(Icons.link_rounded, size: 20, color: cs.onSurfaceVariant),
+                              Expanded(
+                                child: Text('From ${card.senders}, linked automatically', style: tt.bodyMedium!.copyWith(color: cs.onSurfaceVariant)),
+                              ),
+                            ],
+                          ),
+                          outline('Separate', () => separateParcel(context, ref, card)),
+                        ],
+                      )
+                    : null,
+              ),
+              part(
+                'maybe',
+                card.maybeId != null && !asking
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        spacing: 10,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: MsgSpace.md),
+                            decoration: BoxDecoration(color: cs.primaryContainer, borderRadius: BorderRadius.circular(MsgShape.large)),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Text('Same parcel?', style: tt.titleSmall!.copyWith(color: cs.onPrimaryContainer)),
+                                Text(card.maybeText ?? '', style: tt.bodyMedium!.copyWith(color: cs.onPrimaryContainer)),
+                              ],
+                            ),
+                          ),
+                          answers([
+                            ('Yes', AppButtonType.primary, () => sameParcel(context, ref, card, card.maybeId!)),
+                            ('No', AppButtonType.outline, () => notSameParcel(ref, card, card.maybeId!)),
+                          ]),
+                        ],
+                      )
+                    : null,
+              ),
+              part(
+                'asking',
+                asking
+                    ? answers([
+                        ('Yes', AppButtonType.primary, () => markDelivered(context, ref, card)),
+                        ('Not yet', AppButtonType.normal, () => notYetParcel(ref, card)),
+                        ('Close', AppButtonType.text, () => closeParcel(context, ref, card)),
+                      ])
+                    : null,
+              ),
+              part(
+                'ids',
+                !asking && !card.food && card.maybeId == null && (tracking != null || order != null)
+                    ? beside(
+                        [if (tracking != null) key('Tracking ID', tracking), if (order != null) key('Order', order)],
+                        end: tracking == null
+                            ? null
+                            : AppIconButton(
+                                icon: Icons.content_copy_rounded,
+                                semanticLabel: 'Copy tracking ID',
+                                size: 36,
+                                onPressed: () => copyTracking(context, ref, tracking),
+                              ),
+                      )
+                    : null,
+              ),
+              part(
+                'see',
+                actions && !card.food && card.maybeId == null && !(card.linked && card.senders != null) && !asking
+                    ? outline('See messages', () => context.push(Routes.chat(card.chatId, messageId: card.messageId)))
+                    : null,
+              ),
             ],
           ),
         ),

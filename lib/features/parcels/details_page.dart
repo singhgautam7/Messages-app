@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/routes.dart';
 import '../../core/channel/parcels.g.dart';
+import '../../core/motion/motion.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/breakpoints.dart';
 import '../../shared/widgets/msg_app_bar.dart';
@@ -33,12 +34,13 @@ class ParcelDetailsPage extends ConsumerWidget {
             spacing: MsgSpace.lg,
             children: [
               MsgHeaderPage.gap(),
-              if (d != null)
-                ..._body(context, ref, d)
-              else if (details.isLoading)
-                const MsgSkeleton(height: 240, borderRadius: MsgShape.largeIncreased)
-              else
-                const MsgEmptyState(icon: Icons.local_shipping_outlined, title: 'No longer here', description: 'This delivery was removed.'),
+              SkeletonCrossFade(
+                loading: d == null && details.isLoading,
+                placeholder: const SizedBox(width: double.infinity, child: MsgSkeleton(height: 240, borderRadius: MsgShape.largeIncreased)),
+                child: d == null
+                    ? const MsgEmptyState(icon: Icons.local_shipping_outlined, title: 'No longer here', description: 'This delivery was removed.')
+                    : Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: MsgSpace.lg, children: _body(context, ref, d)),
+              ),
             ],
           ),
         ),
@@ -62,7 +64,9 @@ class ParcelDetailsPage extends ConsumerWidget {
             Expanded(child: Text('From ${d.card.senders}', style: theme.textTheme.bodyMedium!.copyWith(color: cs.onSurfaceVariant))),
           ],
         ),
-      Column(
+      // A new text grows the timeline.
+      MsgReveal(child: Column(
+        key: ValueKey(d.timeline.length),
         children: [
           for (final (i, s) in d.timeline.indexed)
             IntrinsicHeight(
@@ -106,7 +110,7 @@ class ParcelDetailsPage extends ConsumerWidget {
               ),
             ),
         ],
-      ),
+      )),
     ];
   }
 
