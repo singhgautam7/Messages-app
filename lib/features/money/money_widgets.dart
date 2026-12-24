@@ -97,7 +97,10 @@ class MoneyMonthHeader extends StatelessWidget {
 
 /// One transaction: arrow tile, who, when and labels, the signed amount. Grey when not counted.
 class MoneyRowTile extends StatelessWidget {
-  const MoneyRowTile(this.row, {super.key, this.onTap, this.cards = const {}, this.h24 = false});
+  const MoneyRowTile(this.row, {super.key, this.onTap, this.cards = const {}, this.h24 = false, this.picked});
+
+  /// Ticked or not while rows are being chosen. Null otherwise.
+  final bool? picked;
   final MoneyRow row;
   final VoidCallback? onTap;
   /// Endings that are cards, named on their rows.
@@ -127,6 +130,11 @@ press: PressKind.row,
           child: Row(
             spacing: MsgSpace.md,
             children: [
+              if (picked != null)
+                Semantics(
+                  checked: picked,
+                  child: Icon(picked! ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded, color: cs.primary),
+                ),
               Semantics(
                 label: row.incoming ? 'In' : 'Out',
                 child: MsgIconTile(

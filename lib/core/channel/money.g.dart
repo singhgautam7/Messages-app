@@ -1636,6 +1636,24 @@ class MoneyApi {
     return pigeonVar_replyValue! as bool;
   }
 
+  /// "Fix wrong items": these rows belong to the account with this ending, new or not.
+  Future<void> moveRows(List<int> ids, String ending) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.messages.MoneyApi.moveRows$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[ids, ending]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+
   /// Takes back the last change made through this API.
   Future<void> undo() async {
     final pigeonVar_channelName = 'dev.flutter.pigeon.messages.MoneyApi.undo$pigeonVar_messageChannelSuffix';

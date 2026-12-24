@@ -1420,6 +1420,8 @@ interface MoneyApi {
   suspend fun setUnlinked(id: Long, other: Long, on: Boolean): Boolean
   suspend fun edit(id: Long, edit: MoneyEdit): Boolean
   suspend fun undoEdits(id: Long): Boolean
+  /** "Fix wrong items": these rows belong to the account with this ending, new or not. */
+  suspend fun moveRows(ids: List<Long>, ending: String)
   /** Takes back the last change made through this API. */
   suspend fun undo()
   suspend fun mergeAccounts(bank: String, ending: String?, intoEnding: String?)
@@ -1659,6 +1661,27 @@ interface MoneyApi {
             CoroutineScope(Dispatchers.Main).launch {
               val wrapped: List<Any?> = try {
                 listOf(api.undoEdits(idArg))
+              } catch (exception: Throwable) {
+                MoneyChannelPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.messages.MoneyApi.moveRows$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val idsArg = args[0] as List<Long>
+            val endingArg = args[1] as String
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                api.moveRows(idsArg, endingArg)
+                listOf(null)
               } catch (exception: Throwable) {
                 MoneyChannelPigeonUtils.wrapError(exception)
               }

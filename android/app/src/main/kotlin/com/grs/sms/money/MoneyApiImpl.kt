@@ -178,7 +178,10 @@ class MoneyApiImpl(
         val r = snap.byId[id] ?: return@read null
         val txn = snap.txns.getValue(id)
         val unlinked = snap.edits[txn.fingerprint]?.unlinked.orEmpty().split(',').mapNotNull { it.toLongOrNull() }
-        val apart = snap.txns.values.filter { it.fingerprint in unlinked }.mapNotNull { snap.byId[it.messageId] }
+        // Unlinked from this side or from the other one.
+        val apart = snap.txns.values.filter {
+            it.fingerprint in unlinked || snap.edits[it.fingerprint]?.unlinked?.split(',')?.contains(txn.fingerprint.toString()) == true
+        }.mapNotNull { snap.byId[it.messageId] }
         val others = r.links.mapNotNull { l -> snap.byId[l.otherId]?.let { Triple(l.kind, it, false) } } + apart.map { Triple(null, it, true) }
         val messages = messages(others.map { it.second.id } + id)
         val message = messages[id]
@@ -232,6 +235,11 @@ class MoneyApiImpl(
                 status = edit.status?.let { it.raw + 1 } ?: e.status,
             )
         }
+    }
+
+    override suspend fun moveRows(ids: List<Long>, ending: String) = write {
+        store.editRows(ids) { _, e -> e.copy(ending = ending) }
+        Unit
     }
 
     override suspend fun undoEdits(id: Long) = write {

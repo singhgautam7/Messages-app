@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -27,7 +28,10 @@ const _side = EdgeInsets.symmetric(horizontal: MsgSpace.screenMargin);
 
 /// The frame of every money page: the app's header over lazy slivers.
 class MoneyPageFrame extends StatelessWidget {
-  const MoneyPageFrame({super.key, required this.title, this.subtitle, this.overflow = const [], required this.slivers});
+  const MoneyPageFrame({super.key, required this.title, this.subtitle, this.overflow = const [], required this.slivers, this.bottom});
+
+  /// The page's main button, under the list.
+  final Widget? bottom;
   final String title;
   final String? subtitle;
   final List<MsgOverflowItem> overflow;
@@ -37,11 +41,22 @@ class MoneyPageFrame extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
     body: MsgHeaderPage(
       header: MsgAppBar(showBack: true, title: title, subtitle: subtitle, overflow: overflow),
-      body: CustomScrollView(
-        slivers: [
-          MsgHeaderPage.sliverGap(),
-          ...slivers,
-          SliverToBoxAdapter(child: SizedBox(height: MsgSpace.xxl + systemNavBarInset(context))),
+      body: Column(
+        children: [
+          Expanded(
+            child: CustomScrollView(
+              slivers: [
+                MsgHeaderPage.sliverGap(),
+                ...slivers,
+                SliverToBoxAdapter(child: SizedBox(height: MsgSpace.xxl + (bottom == null ? systemNavBarInset(context) : 0))),
+              ],
+            ),
+          ),
+          if (bottom != null)
+            Padding(
+              padding: _side.copyWith(top: MsgSpace.sm, bottom: MsgSpace.md + systemNavBarInset(context)),
+              child: bottom,
+            ),
         ],
       ),
     ),
@@ -54,7 +69,7 @@ Widget _box(Widget child, {double top = 0, double bottom = MsgSpace.screenMargin
 );
 
 /// The rows of one bank or account, a card per month, cut where money moved without an SMS.
-List<Widget> _rowSlivers(BuildContext context, WidgetRef ref, MoneyRowsKey key, {Set<String> cards = const {}}) {
+List<Widget> _rowSlivers(BuildContext context, WidgetRef ref, MoneyRowsKey key, {Set<String> cards = const {}, Set<int>? picked}) {
   final page = ref.watch(moneyRowsProvider(key)).valueOrNull;
   if (page == null) return const [];
   if (page.rows.isEmpty) {
@@ -89,7 +104,15 @@ List<Widget> _rowSlivers(BuildContext context, WidgetRef ref, MoneyRowsKey key, 
           builder: (context, j) {
             final row = rows[from + j];
             if (from + j == rows.length - 1) Future.microtask(() => ref.read(moneyRowsProvider(key).notifier).more());
-            return MoneyRowTile(row, key: ValueKey(row.id), cards: cards, onTap: () => showTxSheet(context, row.id));
+            return MoneyRowTile(
+              row,
+              key: ValueKey(row.id),
+              cards: cards,
+              picked: picked?.contains(row.id),
+              onTap: picked == null
+                  ? () => showTxSheet(context, row.id)
+                  : () => ref.read(_pickedProvider.notifier).update((s) => s!.contains(row.id) ? s.difference({row.id}) : {...s, row.id}),
+            );
           },
         ),
       ),
@@ -141,6 +164,9 @@ class _GapLine extends StatelessWidget {
     );
   }
 }
+
+/// The rows ticked under "Fix wrong items". Null when that is off.
+final _pickedProvider = StateProvider.autoDispose<Set<int>?>((ref) => null);
 
 /// The All, Out, In chips of the page on screen.
 final moneyFilterProvider = StateProvider.autoDispose<MoneyFilter>((ref) => MoneyFilter.all);
@@ -235,10 +261,33 @@ class MoneyAccountPage extends ConsumerWidget {
     }
 
     final others = data?.accounts.where((o) => o.ending != ending && o.ending != null).toList() ?? const [];
-    return MoneyPageFrame(
-      title: a?.name ?? accountTitle(kind, ending),
-      subtitle: bank,
-      overflow: a == null
+    final picked = ref.watch(_pickedProvider);
+    void stopPicking() => ref.read(_pickedProvider.notifier).state = null;
+
+    Future<void> move() async {
+      var into = await pick('Move to account', [
+        for (final o in others) (o.ending!, o.name ?? accountTitle(o.kind, o.ending)),
+        ('', 'New account'),
+      ]);
+      if (into == '' && context.mounted) into = await showMsgSheet<String>(context, builder: (_) => const _NewAccount());
+      if (into == null || into.isEmpty) return;
+      await api.moveRows(picked!.toList(), into);
+      stopPicking();
+      done('Moved');
+    }
+
+    final page = MoneyPageFrame(
+      title: picked != null ? '${picked.length} selected' : a?.name ?? accountTitle(kind, ending),
+      subtitle: picked != null ? 'Fix wrong items' : bank,
+      bottom: picked == null
+          ? null
+          : AppButton(
+              label: 'Move to account',
+              type: AppButtonType.primary,
+              fullWidth: true,
+              onPressed: picked.isEmpty ? null : move,
+            ),
+      overflow: a == null || picked != null
           ? const []
           : [
               MsgOverflowItem(
@@ -289,6 +338,11 @@ class MoneyAccountPage extends ConsumerWidget {
                   },
                 ),
               MsgOverflowItem(
+                icon: Icons.checklist_rounded,
+                label: 'Fix wrong items',
+                onTap: () => ref.read(_pickedProvider.notifier).state = const {},
+              ),
+              MsgOverflowItem(
                 icon: Icons.visibility_off_outlined,
                 label: 'Hide',
                 onTap: () async {
@@ -314,10 +368,55 @@ class MoneyAccountPage extends ConsumerWidget {
             ],
           ),
         ),
-        ..._rowSlivers(context, ref, (bank: bank, ending: ending, one: true, filter: filter)),
+        ..._rowSlivers(context, ref, (bank: bank, ending: ending, one: true, filter: filter), picked: picked),
       ],
     );
+    // Back leaves the ticking first.
+    return PopScope(canPop: picked == null, onPopInvokedWithResult: (popped, _) => popped ? null : stopPicking(), child: page);
   }
+}
+
+/// The ending of an account the texts never named apart.
+class _NewAccount extends StatefulWidget {
+  const _NewAccount();
+
+  @override
+  State<_NewAccount> createState() => _NewAccountState();
+}
+
+class _NewAccountState extends State<_NewAccount> {
+  final _text = TextEditingController();
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => MsgBottomSheet(
+    title: 'New account',
+    showClose: false,
+    actions: Padding(
+      padding: const EdgeInsets.fromLTRB(MsgSpace.screenMargin, 0, MsgSpace.screenMargin, MsgSpace.xl),
+      child: ListenableBuilder(
+        listenable: _text,
+        builder: (context, _) => AppButton(
+          label: 'Move here',
+          type: AppButtonType.primary,
+          fullWidth: true,
+          onPressed: _text.text.length < 3 ? null : () => Navigator.of(context).pop(_text.text),
+        ),
+      ),
+    ),
+    child: TextField(
+      controller: _text,
+      autofocus: true,
+      keyboardType: TextInputType.number,
+      inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
+      decoration: const InputDecoration(labelText: 'Last digits of the account or card'),
+    ),
+  );
 }
 
 class _BalanceCard extends StatelessWidget {

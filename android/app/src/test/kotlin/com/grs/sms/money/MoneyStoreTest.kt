@@ -128,6 +128,32 @@ class MoneyStoreTest {
     }
 
     @Test
+    fun severalRowsMoveTogetherAndOneUndoBringsThemBack() = runBlocking {
+        val a = debit("100.00", "Cafe", at(1, 8, 9))
+        val b = add("Rs.200.00 debited from A/c XX4821 to Shop by UPI. Ref 111222333.", at(1, 7))
+        api.moveRows(listOf(a.message.id, b.message.id), "7777")
+        assertEquals(listOf("7777"), home().banks.single().accounts.map { it.ending })
+        api.undo()
+        assertEquals(listOf("4821"), home().banks.single().accounts.map { it.ending })
+    }
+
+    @Test
+    fun eitherSideCanLinkAPairAgain() = runBlocking {
+        val out = add("Rs.9,200.00 debited from A/c XX4821 towards credit card XX2291.", at(1, 2))
+        val into = add("Payment of Rs.9,200.00 received on your HDFC Bank credit card XX2291.", at(1, 2, 13))
+        val (x, y) = out.message.id to into.message.id
+        assertEquals(y, api.details(x)!!.links.single().id)
+        api.setUnlinked(x, y, true)
+        // The side that did not unlink offers it too.
+        assertTrue(api.details(y)!!.links.single { it.id == x }.unlinked)
+        api.setUnlinked(y, x, false)
+        assertTrue(api.details(x)!!.links.none { it.unlinked })
+        assertTrue(api.details(y)!!.links.none { it.unlinked })
+        api.undo()
+        assertTrue(api.details(x)!!.links.single().unlinked)
+    }
+
+    @Test
     fun accountFixesAndBackup() = runBlocking {
         debit("100.00", "Cafe", at(1, 8, 9))
         add("Rs.200.00 debited from A/c XX9999 to Shop by UPI. Ref 111222333.", at(1, 7))

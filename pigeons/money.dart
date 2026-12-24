@@ -252,6 +252,10 @@ abstract class MoneyApi {
   @async
   bool undoEdits(int id);
 
+  /// "Fix wrong items": these rows belong to the account with this ending, new or not.
+  @async
+  void moveRows(List<int> ids, String ending);
+
   /// Takes back the last change made through this API.
   @async
   void undo();

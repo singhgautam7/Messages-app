@@ -160,25 +160,36 @@ class MoneyStore(
     }
 
     /** Changes one transaction's edit. False when the message is gone. */
-    fun editRow(id: Long, rename: Pair<String, String>? = null, block: (MoneyEditEntity) -> MoneyEditEntity): Boolean {
-        val print = dao.txn(id)?.fingerprint ?: return false
+    fun editRow(id: Long, rename: Pair<String, String>? = null, block: (MoneyEditEntity) -> MoneyEditEntity) =
+        editRows(listOf(id), rename) { _, e -> block(e) }
+
+    /** The same change to several rows, taken back by one undo. */
+    fun editRows(ids: List<Long>, rename: Pair<String, String>? = null, block: (Long, MoneyEditEntity) -> MoneyEditEntity): Boolean {
+        val prints = ids.mapNotNull { id -> dao.txn(id)?.let { id to it.fingerprint } }
+        if (prints.isEmpty()) return false
         change {
-            val old = dao.edit(print)
-            dao.put(block(old ?: MoneyEditEntity(print)).copy(changedAt = now()))
+            val olds = prints.map { (id, print) ->
+                val old = dao.edit(print)
+                dao.put(block(id, old ?: MoneyEditEntity(print)).copy(changedAt = now()))
+                print to old
+            }
             // "All from this name": every text with that merchant, past and future.
             val renamed = rename?.let { (from, to) -> Triple(Set_.MERCHANT, from.lowercase(), dao.set(Set_.MERCHANT, from.lowercase())?.v).also { dao.put(MoneySetEntity(it.first, it.second, to)) } }
             undoLast = {
-                if (old == null) dao.deleteEdit(print) else dao.put(old.copy(changedAt = now()))
+                olds.forEach { (print, old) -> if (old == null) dao.deleteEdit(print) else dao.put(old.copy(changedAt = now())) }
                 renamed?.let(::write)
             }
         }
         return true
     }
 
+    /** Either side can link the pair again, so that takes the mark off both. */
     fun setUnlinked(id: Long, other: Long, on: Boolean): Boolean {
+        val print = dao.txn(id)?.fingerprint?.toString() ?: return false
         val otherPrint = dao.txn(other)?.fingerprint?.toString() ?: return false
-        return editRow(id) { e ->
-            val all = e.unlinked.split(',').filter { it.isNotEmpty() && it != otherPrint } + listOfNotNull(otherPrint.takeIf { on })
+        return editRows(if (on) listOf(id) else listOf(id, other)) { row, e ->
+            val gone = if (row == id) otherPrint else print
+            val all = e.unlinked.split(',').filter { it.isNotEmpty() && it != gone } + listOfNotNull(gone.takeIf { on })
             e.copy(unlinked = all.joinToString(","))
         }
     }

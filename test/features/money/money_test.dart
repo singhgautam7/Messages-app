@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart' hide Chip;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:messages/core/channel/money.g.dart';
 import 'package:messages/features/money/money_data.dart';
@@ -41,6 +42,35 @@ void main() {
     await settle(t);
     expect(find.text('Balance'), findsNothing);
     expect(find.text('₹430 left this account without an SMS'), findsOneWidget);
+  });
+
+  testWidgets('"Fix wrong items" moves the ticked rows, with Undo', (t) async {
+    final money = await open(t);
+    when(() => money.moveRows(any(), any())).thenAnswer((_) async {});
+    await t.tap(find.text('Northway Bank'));
+    await settle(t);
+    await t.tap(find.text('Account XX4821'));
+    await settle(t);
+    await t.tap(find.byIcon(Icons.more_vert_rounded).last);
+    await settle(t);
+    await t.tap(find.text('Fix wrong items'));
+    await settle(t);
+    await t.tap(find.text('Blue Lotus Cafe'));
+    await t.tap(find.text('City Power'));
+    await settle(t);
+    await t.tap(find.text('Move to account'));
+    await settle(t);
+    await t.tap(find.text('New account'));
+    await settle(t);
+    await t.enterText(find.byType(TextField), '7777');
+    await t.pump();
+    await t.tap(find.text('Move here'));
+    await settle(t);
+    expect(verify(() => money.moveRows(captureAny(), '7777')).captured.single, [1, 3]);
+    await t.tap(find.text('Undo'));
+    await settle(t);
+    verify(money.undo).called(1);
+    await drainSnack(t);
   });
 
   testWidgets('excluding offers Undo, and a foreign payment has no Add to Kuber', (t) async {

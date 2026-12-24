@@ -58,6 +58,11 @@ void main() {
   board('tx_parsing', money: () => sampleMoney(home: sampleHome(reading: true)));
   board('bank_page', route: '/money/bank?name=Northway%20Bank');
   board('account_page', route: '/money/account?bank=Northway%20Bank&ending=4821', prefs: {'money.balances': true});
+  board('fix_wrong', route: '/money/account?bank=Northway%20Bank&ending=4821', open: (t) async {
+    await tap(t, find.byIcon(Icons.more_vert_rounded).last);
+    await tap(t, find.text('Fix wrong items'));
+    await tap(t, find.text('Blue Lotus Cafe'));
+  });
   board('tx_details', route: '/money/bank?name=Northway%20Bank', open: (t) => tap(t, find.text('Blue Lotus Cafe')));
   board('tx_excluded', money: () => sampleMoney(details: detail(cardBill: true)), route: '/money/bank?name=Northway%20Bank', open: (t) => tap(t, find.text('Blue Lotus Cafe')));
   board('tx_excl_undo', route: '/money/bank?name=Northway%20Bank', open: (t) async {
