@@ -633,6 +633,7 @@ class Status {
     required this.sims,
     required this.importDone,
     required this.importTotal,
+    this.lockScreenShows,
   });
   bool isDefault;
 
@@ -650,11 +651,14 @@ class Status {
   int sims;
   int importDone;
   int importTotal;
+
+  /// Android shows whole notifications on a locked phone. It decides, whatever an app asks for.
+  bool? lockScreenShows;
 }
 
 enum Permission { contacts, phone, microphone, notifications }
 
-enum SystemPage { app, notifications, channel, exactAlarms, fullScreen, sim, network, data, storage, battery }
+enum SystemPage { app, notifications, channel, lockScreen, exactAlarms, fullScreen, sim, network, data, storage, battery }
 
 class Launch {
   Launch({this.chatId, this.messageId, this.text, this.chip});

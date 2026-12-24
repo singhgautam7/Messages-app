@@ -54,6 +54,8 @@ As the handoff fixes them (D20). They run in a receiver, without Flutter.
 ## Locked phone
 `VISIBILITY_PRIVATE` with a public version we build. "Sender only" is the default (D19). The public version never has a code, amount, tracking ID or delivery code unless "Show code on lock screen" is on, and that covers codes only. It follows `is_otp`, not the chip, because a contact can send a code.
 
+Android shows the public version only when its own "Sensitive notifications" switch is off. No app can force it, and Android starts with it on. The app reads that switch, says so under "On the lock screen" and in Check notifications, and opens Android's page (D42).
+
 ## Rules
 **When** (all must match): sender is, chip is, text contains, amount above, SIM, time between. Each once. "Except saved contacts" and "Leave codes and bank texts out" are switches on the rule.
 **Then:** Loud, Normal, Silent, Don't notify, Full screen; with sound, vibration and a note.

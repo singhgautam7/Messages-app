@@ -83,4 +83,17 @@ void main() {
     await settle(t);
     expect(opacity('Full screen alerts'), 1);
   });
+
+  testWidgets('says when Android shows whole texts on a locked phone, unless that is what was chosen', (t) async {
+    const line = 'Android shows whole texts on the lock screen.';
+    for (final chosen in ['sender', 'full']) {
+      final e = sampleEngine()..status.lockScreenShows = true;
+      when(e.settings.getAll).thenAnswer((_) async => {'notify.lockScreen': chosen});
+      await pumpApp(t, e, height: 950, overrides: [rulesApiProvider.overrideWithValue(api())]);
+      GoRouter.of(t.element(find.byType(HomePage))).push(Routes.checkNotifications);
+      await settle(t);
+      expect(find.text(line), chosen == 'full' ? findsNothing : findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+    }
+  });
 }

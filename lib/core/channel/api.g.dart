@@ -352,6 +352,7 @@ enum SystemPage {
   app,
   notifications,
   channel,
+  lockScreen,
   exactAlarms,
   fullScreen,
   sim,
@@ -2016,6 +2017,7 @@ class Status {
     required this.sims,
     required this.importDone,
     required this.importTotal,
+    this.lockScreenShows,
   });
 
   bool isDefault;
@@ -2047,6 +2049,9 @@ class Status {
 
   int importTotal;
 
+  /// Android shows whole notifications on a locked phone. It decides, whatever an app asks for.
+  bool? lockScreenShows;
+
   List<Object?> _toList() {
     return <Object?>[
       isDefault,
@@ -2063,6 +2068,7 @@ class Status {
       sims,
       importDone,
       importTotal,
+      lockScreenShows,
     ];
   }
 
@@ -2086,6 +2092,7 @@ class Status {
       sims: result[11]! as int,
       importDone: result[12]! as int,
       importTotal: result[13]! as int,
+      lockScreenShows: result[14] as bool?,
     );
   }
 
@@ -2098,7 +2105,7 @@ class Status {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(isDefault, other.isDefault) && _deepEquals(wasDefault, other.wasDefault) && _deepEquals(sms, other.sms) && _deepEquals(contacts, other.contacts) && _deepEquals(phone, other.phone) && _deepEquals(microphone, other.microphone) && _deepEquals(notifications, other.notifications) && _deepEquals(exactAlarms, other.exactAlarms) && _deepEquals(fullScreen, other.fullScreen) && _deepEquals(backgroundRestricted, other.backgroundRestricted) && _deepEquals(storageFull, other.storageFull) && _deepEquals(sims, other.sims) && _deepEquals(importDone, other.importDone) && _deepEquals(importTotal, other.importTotal);
+    return _deepEquals(isDefault, other.isDefault) && _deepEquals(wasDefault, other.wasDefault) && _deepEquals(sms, other.sms) && _deepEquals(contacts, other.contacts) && _deepEquals(phone, other.phone) && _deepEquals(microphone, other.microphone) && _deepEquals(notifications, other.notifications) && _deepEquals(exactAlarms, other.exactAlarms) && _deepEquals(fullScreen, other.fullScreen) && _deepEquals(backgroundRestricted, other.backgroundRestricted) && _deepEquals(storageFull, other.storageFull) && _deepEquals(sims, other.sims) && _deepEquals(importDone, other.importDone) && _deepEquals(importTotal, other.importTotal) && _deepEquals(lockScreenShows, other.lockScreenShows);
   }
 
   @override

@@ -408,7 +408,7 @@ class _ChatPageState extends ConsumerState<ChatPage> with WidgetsBindingObserver
       } finally {
         if (result == null || !result.ok) {
           if (mounted) {
-            _list.drop(stand.value.id);
+            if (stand.value.id < 0) _list.drop(stand.value.id);
             _restore(text);
           } else {
             _thread.saveDraft(chatId, text);

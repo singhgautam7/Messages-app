@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/channel/api.g.dart';
 import '../../core/channel/rules.g.dart';
 import '../../core/data/apis.dart';
+import '../../core/data/events.dart';
 import '../../core/motion/motion.dart';
 import '../../core/settings/settings_store.dart';
 import '../../core/theme/app_theme.dart';
@@ -68,6 +69,7 @@ class _CheckState extends ConsumerState<CheckNotificationsPage> {
   Future<void> _load() async {
     try {
       final check = await ref.read(rulesApiProvider).check();
+      await ref.read(statusProvider.notifier).refresh();
       if (mounted) setState(() => _check = check);
     } catch (_) {
       if (mounted) setState(() => _failed = true);
@@ -106,6 +108,13 @@ class _CheckState extends ConsumerState<CheckNotificationsPage> {
             fixLabel: 'Turn on',
             fix: () => open(SystemPage.channel, kind),
           ),
+      if (ref.read(settingProvider('notify.lockScreen')) != 'full' && (ref.read(statusProvider).valueOrNull?.lockScreenShows ?? false))
+        _Item(
+          Icons.lock_open_rounded,
+          'Android shows whole texts on the lock screen.',
+          fixLabel: 'Fix',
+          fix: () => open(SystemPage.lockScreen),
+        ),
       if (!c.exactAlarms)
         _Item(
           Icons.schedule_rounded,

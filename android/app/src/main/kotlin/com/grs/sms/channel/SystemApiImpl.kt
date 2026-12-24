@@ -61,6 +61,10 @@ class SystemApiImpl(
             sims = sims.active().size.toLong(),
             importDone = done,
             importTotal = total,
+            // AOSP's own key, readable by apps. A phone without it says nothing.
+            lockScreenShows = runCatching {
+                Settings.Secure.getInt(context.contentResolver, "lock_screen_allow_private_notifications") == 1
+            }.getOrNull(),
         )
     }
 
@@ -108,6 +112,8 @@ class SystemApiImpl(
             SystemPage.CHANNEL ->
                 if (channel == null) notifications(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                 else notifications(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_CHANNEL_ID, channel)
+            // Android's page with "Sensitive notifications". No public constant.
+            SystemPage.LOCK_SCREEN -> Intent("android.settings.NOTIFICATION_SETTINGS")
             SystemPage.EXACT_ALARMS ->
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, own)
                 else details()

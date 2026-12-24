@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/feature_ui.dart';
 import '../../app/routes.dart';
+import '../../core/data/events.dart';
 import '../../core/motion/motion.dart';
 import '../../core/settings/setting_def.dart';
 import '../../core/settings/settings_store.dart';
@@ -71,6 +72,10 @@ class SettingRow extends ConsumerWidget {
       if (right != cat['home.swipeRight'].defaultValue || left != cat['home.swipeLeft'].defaultValue) {
         line = 'Right: ${cat['home.swipeRight'].display(right)}, left: ${cat['home.swipeLeft'].display(left)}';
       }
+    }
+
+    if (key == 'notify.lockScreen' && value != 'full' && ref.watch(statusProvider.select((s) => s.valueOrNull?.lockScreenShows ?? false))) {
+      line = 'Android still shows the whole text. Open Check notifications to fix it.';
     }
 
     final toggle = def.type == SettingType.toggle;

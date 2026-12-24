@@ -495,13 +495,14 @@ enum class SystemPage(val raw: Int) {
   APP(0),
   NOTIFICATIONS(1),
   CHANNEL(2),
-  EXACT_ALARMS(3),
-  FULL_SCREEN(4),
-  SIM(5),
-  NETWORK(6),
-  DATA(7),
-  STORAGE(8),
-  BATTERY(9);
+  LOCK_SCREEN(3),
+  EXACT_ALARMS(4),
+  FULL_SCREEN(5),
+  SIM(6),
+  NETWORK(7),
+  DATA(8),
+  STORAGE(9),
+  BATTERY(10);
 
   companion object {
     private val pigeonValues = values()
@@ -1877,7 +1878,9 @@ data class Status (
   val storageFull: Boolean,
   val sims: Long,
   val importDone: Long,
-  val importTotal: Long
+  val importTotal: Long,
+  /** Android shows whole notifications on a locked phone. It decides, whatever an app asks for. */
+  val lockScreenShows: Boolean? = null
 )
  {
   override fun toString() = "Status"
@@ -1897,7 +1900,8 @@ data class Status (
       val sims = pigeonVar_list[11] as Long
       val importDone = pigeonVar_list[12] as Long
       val importTotal = pigeonVar_list[13] as Long
-      return Status(isDefault, wasDefault, sms, contacts, phone, microphone, notifications, exactAlarms, fullScreen, backgroundRestricted, storageFull, sims, importDone, importTotal)
+      val lockScreenShows = pigeonVar_list[14] as Boolean?
+      return Status(isDefault, wasDefault, sms, contacts, phone, microphone, notifications, exactAlarms, fullScreen, backgroundRestricted, storageFull, sims, importDone, importTotal, lockScreenShows)
     }
   }
   fun toList(): List<Any?> {
@@ -1916,6 +1920,7 @@ data class Status (
       sims,
       importDone,
       importTotal,
+      lockScreenShows,
     )
   }
   override fun equals(other: Any?): Boolean {
@@ -1926,7 +1931,7 @@ data class Status (
       return true
     }
     val other = other as Status
-    return ApiPigeonUtils.deepEquals(this.isDefault, other.isDefault) && ApiPigeonUtils.deepEquals(this.wasDefault, other.wasDefault) && ApiPigeonUtils.deepEquals(this.sms, other.sms) && ApiPigeonUtils.deepEquals(this.contacts, other.contacts) && ApiPigeonUtils.deepEquals(this.phone, other.phone) && ApiPigeonUtils.deepEquals(this.microphone, other.microphone) && ApiPigeonUtils.deepEquals(this.notifications, other.notifications) && ApiPigeonUtils.deepEquals(this.exactAlarms, other.exactAlarms) && ApiPigeonUtils.deepEquals(this.fullScreen, other.fullScreen) && ApiPigeonUtils.deepEquals(this.backgroundRestricted, other.backgroundRestricted) && ApiPigeonUtils.deepEquals(this.storageFull, other.storageFull) && ApiPigeonUtils.deepEquals(this.sims, other.sims) && ApiPigeonUtils.deepEquals(this.importDone, other.importDone) && ApiPigeonUtils.deepEquals(this.importTotal, other.importTotal)
+    return ApiPigeonUtils.deepEquals(this.isDefault, other.isDefault) && ApiPigeonUtils.deepEquals(this.wasDefault, other.wasDefault) && ApiPigeonUtils.deepEquals(this.sms, other.sms) && ApiPigeonUtils.deepEquals(this.contacts, other.contacts) && ApiPigeonUtils.deepEquals(this.phone, other.phone) && ApiPigeonUtils.deepEquals(this.microphone, other.microphone) && ApiPigeonUtils.deepEquals(this.notifications, other.notifications) && ApiPigeonUtils.deepEquals(this.exactAlarms, other.exactAlarms) && ApiPigeonUtils.deepEquals(this.fullScreen, other.fullScreen) && ApiPigeonUtils.deepEquals(this.backgroundRestricted, other.backgroundRestricted) && ApiPigeonUtils.deepEquals(this.storageFull, other.storageFull) && ApiPigeonUtils.deepEquals(this.sims, other.sims) && ApiPigeonUtils.deepEquals(this.importDone, other.importDone) && ApiPigeonUtils.deepEquals(this.importTotal, other.importTotal) && ApiPigeonUtils.deepEquals(this.lockScreenShows, other.lockScreenShows)
   }
 
   override fun hashCode(): Int {
@@ -1945,6 +1950,7 @@ data class Status (
     result = 31 * result + ApiPigeonUtils.deepHash(this.sims)
     result = 31 * result + ApiPigeonUtils.deepHash(this.importDone)
     result = 31 * result + ApiPigeonUtils.deepHash(this.importTotal)
+    result = 31 * result + ApiPigeonUtils.deepHash(this.lockScreenShows)
     return result
   }
 }

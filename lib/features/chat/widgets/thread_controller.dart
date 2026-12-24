@@ -133,6 +133,10 @@ class ThreadController extends ChangeNotifier {
       if (!back.contains(id) && drop(id, notify: false)) shape = true;
     }
     for (final r in rows) {
+      if (_adopt(r)) {
+        shape = true;
+        continue;
+      }
       final added = put(r);
       shape |= added != null;
       incoming |= added == true && r.incoming;
@@ -141,6 +145,19 @@ class ThreadController extends ChangeNotifier {
     }
     if (shape) notifyListeners();
     if (incoming) onIncoming?.call();
+  }
+
+  /// The event about a sent text can come before the answer to the send: the stand-in takes its row, so there is
+  /// never a second bubble.
+  bool _adopt(MessageRow r) {
+    if (r.incoming || r.mms || find(r.id) != null) return false;
+    for (final n in all) {
+      if (n.value.id < 0 && n.value.text == r.text && !leaving.contains(n)) {
+        n.value = r;
+        return true;
+      }
+    }
+    return false;
   }
 
   /// Updates or inserts [r]. Null: updated in place without a change of shape. True: inserted
@@ -213,7 +230,10 @@ class ThreadController extends ChangeNotifier {
     final rows = id == null ? const <MessageRow>[] : await api.rows([id]);
     // Without a row, the event that follows brings it.
     if (_disposed || rows.isEmpty) return;
-    if (find(rows.first.id) != null) {
+    final have = find(rows.first.id);
+    if (have == stand) {
+      stand.value = rows.first;
+    } else if (have != null) {
       remove(stand.value.id);
     } else {
       stand.value = rows.first;
