@@ -28,6 +28,7 @@ class BillsTest {
             "রিচার্জ সফল হয়েছে! প্ল্যান: 299", "રિચાર્જ સફળ થયું! પ્લાન: 299", "रिचार्ज यशस्वी झाला! प्लॅन: 299", "ਰੀਚਾਰਜ ਸਫਲ ਹੋਇਆ! ਪਲਾਨ: 299",
         )
         val ending = listOf(
+            "ಸಂಖ್ಯೆ 90000 00101 ಗಾಗಿ ನಿಮ್ಮ ಪ್ರಸ್ತುತ ಯೋಜನೆ Rs 299_28D_2GB/D UNLIMITED 04-Aug-26 00:10 Hrs ರಂದು ಮುಕ್ತಾಯಗೊಳ್ಳುತ್ತದೆ",
             "ಸಂಖ್ಯೆ 90000 00101 ಗಾಗಿ ನಿಮ್ಮ Rs 299_28D ಯೋಜನೆಯು 03-Aug-26 00:10 Hrs ರಂದು ಅವಧಿ ಮೀರಿದೆ",
             "ನಿಮ್ಮ ಸಂಖ್ಯೆ 90000 00101 ಯೋಜನೆ ಶೀಘ್ರದಲ್ಲೇ ಮುಕ್ತಾಯಗೊಳ್ಳುತ್ತದೆ. ಈಗ ರೀಚಾರ್ಜ್ ಮಾಡಿ", "உங்கள் 90000 00101 திட்டம் விரைவில் முடிவடைகிறது. இப்போது ரீசார்ஜ் செய்யுங்கள்",
             "మీ 90000 00101 ప్లాన్ త్వరలో ముగుస్తుంది. ఇప్పుడే రీఛార్జ్ చేయండి", "നിങ്ങളുടെ 90000 00101 പ്ലാൻ ഉടൻ അവസാനിക്കും. ഇപ്പോൾ റീചാർജ് ചെയ്യൂ",
@@ -35,6 +36,9 @@ class BillsTest {
             "तुमचा 90000 00101 प्लॅन लवकरच संपत आहे. आता रिचार्ज करा", "ਤੁਹਾਡਾ 90000 00101 ਪਲਾਨ ਜਲਦੀ ਖਤਮ ਹੋ ਰਿਹਾ ਹੈ। ਹੁਣੇ ਰੀਚਾਰਜ ਕਰੋ",
         )
         for (t in done.map { "$it $rest" } + ending) assertEquals(t, Category.BILLS, sort("VM-TELIOX-S", t))
+        // From a phone company, a plan with its price or day is enough, as in English. An advert for paying by itself has neither.
+        assertEquals(Category.BILLS, sort("VM-JIOPAY-S", "ಸಂಖ್ಯೆ 90000 00101 ಗಾಗಿ Rs 299_28D ಯೋಜನೆ ಸರದಿಯಲ್ಲಿದೆ"))
+        assertEquals(Category.OTHERS, sort("VM-JIOINF-S", "AutoPay ಆಯ್ಕೆ ಮಾಡಿ, ರೀಚಾರ್ಜ್ ದಿನಾಂಕವನ್ನು ಮರೆಯಬೇಡಿ"))
         // An advertiser's stays an offer, and a question about the service is neither.
         for (t in ending) assertEquals(t, Category.PROMOTIONAL, sort("VM-TELIOX-P", t))
         assertEquals(Category.OTHERS, sort("VM-TELIOX-S", "ನಿಮ್ಮ ಅಭಿಪ್ರಾಯ ನಮಗೆ ಮುಖ್ಯ. ದಯವಿಟ್ಟು ನಿಮ್ಮ ಪ್ರತಿಕ್ರಿಯೆ ಹಂಚಿಕೊಳ್ಳಿ telio.example/f"))
