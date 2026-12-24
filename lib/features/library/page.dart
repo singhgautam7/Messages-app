@@ -191,7 +191,7 @@ Widget pagedSliver<T>(
   }
 
   final none = SliverFillRemaining(hasScrollBody: false, child: empty);
-  if (id != null) return MsgAnimatedRows<T>(rows: list.rows, id: id, row: paged, empty: none);
+  if (id != null) return MsgAnimatedRows<T>(rows: list.rows, id: id, row: paged, empty: none, animateAppends: false);
   if (list.rows.isEmpty) return none;
   return SliverList.builder(
     itemCount: list.rows.length,

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/routes.dart';
+import '../../app/transitions.dart';
 import '../../core/channel/api.g.dart';
 import '../../core/channel/compose.g.dart';
 import '../../core/data/apis.dart';
@@ -581,9 +582,7 @@ class _ChatPageState extends ConsumerState<ChatPage> with WidgetsBindingObserver
   }
 
   Future<void> _selectText(MessageRow row) => Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      builder: (_) => SelectTextPage(text: row.text, onCopy: (part) => _system.copy(part, row.otpCode != null)),
-    ),
+    msgRoute<void>(SelectTextPage(text: row.text, onCopy: (part) => _system.copy(part, row.otpCode != null))),
   );
 
   @override
@@ -614,8 +613,8 @@ class _ChatPageState extends ConsumerState<ChatPage> with WidgetsBindingObserver
     if (!part.mime.startsWith('image/')) return _openFile(row, part);
     final side = (MediaQuery.sizeOf(context).longestSide * MediaQuery.devicePixelRatioOf(context)).round().clamp(1024, 3072);
     await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => PictureViewer(
+      msgRoute<void>(
+        PictureViewer(
           path: _thread.thumbnail(row.id, part.partId, side),
           onSave: () async => _result(await _media.save(row.id, part.partId), 'Saved to phone'),
           onShare: () async => _result(await _media.share(row.id, part.partId)),
@@ -825,12 +824,12 @@ class _ChatPageState extends ConsumerState<ChatPage> with WidgetsBindingObserver
       case ChatMenu.starred:
         _openSearch(starred: true);
       case ChatMenu.media:
-        final id = await Navigator.of(context).push(MaterialPageRoute<int>(builder: (_) => MediaLinksPage(chatId: i.chatId, title: i.title)));
+        final id = await Navigator.of(context).push(msgRoute<int>(MediaLinksPage(chatId: i.chatId, title: i.title)));
         if (id != null) await _jumpTo(id);
       case ChatMenu.details:
         final chip = _list.all.where((n) => n.value.incoming).firstOrNull?.value.chip;
         final pick = await Navigator.of(context).push(
-          MaterialPageRoute<DetailsChoice>(builder: (_) => ChatDetailsPage(info: i, category: chipNames[chip] ?? 'Not set')),
+          msgRoute<DetailsChoice>(ChatDetailsPage(info: i, category: chipNames[chip] ?? 'Not set')),
         );
         if (pick != null && mounted) await _details(pick);
       case ChatMenu.move:

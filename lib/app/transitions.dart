@@ -17,39 +17,49 @@ CustomTransitionPage<T> msgPage<T>(
     child: Builder(builder: (context) => Material(color: Theme.of(context).colorScheme.surface, child: child)),
     transitionDuration: MsgMotion.containerTransform,
     reverseTransitionDuration: MsgMotion.containerTransform,
-    transitionsBuilder: (context, animation, secondary, child) {
-      final level = MsgMotion.levelOf(context);
-      final curved = CurvedAnimation(
-        parent: animation,
-        curve: level == MotionLevel.off ? Curves.linear : MsgMotion.decelerate,
-        reverseCurve:
-            level == MotionLevel.off ? Curves.linear : Curves.easeInCubic,
-      );
-      final faded = FadeTransition(opacity: curved, child: child);
-      return switch (level) {
-        // The route runs 240 ms; the fade takes its first (or last) 90.
-        MotionLevel.off => FadeTransition(
-            opacity: CurvedAnimation(
-              parent: animation,
-              curve: Interval(0, _offShare),
-              reverseCurve: Interval(1 - _offShare, 1),
-            ),
-            child: child,
-          ),
-        MotionLevel.subtle => SlideTransition(
-            position: Tween<Offset>(begin: const Offset(0, 0.02), end: Offset.zero)
-                .animate(curved),
-            child: faded,
-          ),
-        MotionLevel.expressive => FadeTransition(
-            opacity: curved,
-            child: ScaleTransition(
-              scale: Tween<double>(begin: 0.96, end: 1).animate(
-                  CurvedAnimation(parent: animation, curve: MsgMotion.spring)),
-              child: child,
-            ),
-          ),
-      };
-    },
+    transitionsBuilder: _slide,
   );
+}
+
+/// The same transition for a page pushed on the navigator, one that hands back a result.
+Route<T> msgRoute<T>(Widget child) => PageRouteBuilder<T>(
+  pageBuilder: (context, _, _) => Material(color: Theme.of(context).colorScheme.surface, child: child),
+  transitionDuration: MsgMotion.containerTransform,
+  reverseTransitionDuration: MsgMotion.containerTransform,
+  transitionsBuilder: _slide,
+);
+
+Widget _slide(BuildContext context, Animation<double> animation, Animation<double> secondary, Widget child) {
+  final level = MsgMotion.levelOf(context);
+  final curved = CurvedAnimation(
+    parent: animation,
+    curve: level == MotionLevel.off ? Curves.linear : MsgMotion.decelerate,
+    reverseCurve:
+        level == MotionLevel.off ? Curves.linear : Curves.easeInCubic,
+  );
+  final faded = FadeTransition(opacity: curved, child: child);
+  return switch (level) {
+    // The route runs 240 ms; the fade takes its first (or last) 90.
+    MotionLevel.off => FadeTransition(
+        opacity: CurvedAnimation(
+          parent: animation,
+          curve: Interval(0, _offShare),
+          reverseCurve: Interval(1 - _offShare, 1),
+        ),
+        child: child,
+      ),
+    MotionLevel.subtle => SlideTransition(
+        position: Tween<Offset>(begin: const Offset(0, 0.02), end: Offset.zero)
+            .animate(curved),
+        child: faded,
+      ),
+    MotionLevel.expressive => FadeTransition(
+        opacity: curved,
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.96, end: 1).animate(
+              CurvedAnimation(parent: animation, curve: MsgMotion.spring)),
+          child: child,
+        ),
+      ),
+  };
 }

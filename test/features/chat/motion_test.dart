@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:messages/core/channel/api.g.dart' hide ChatPage;
 import 'package:messages/core/motion/motion.dart';
 import 'package:messages/core/theme/app_theme.dart';
+import 'package:messages/features/chat/widgets/select_text_page.dart';
 
 import 'support.dart';
 
@@ -183,6 +184,20 @@ void main() {
     expect(find.text('New messages'), findsOneWidget);
     await t.pumpAndSettle();
     expect(find.text('New messages'), findsNothing);
+    await _end(t);
+  });
+
+  testWidgets('a pushed page uses the app transition', (t) async {
+    usePhone(t);
+    await pumpChat(t, engineWith([msg(1, 'first')]), level: _on);
+    await t.longPress(_say('first'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Copy a part'));
+    await _part(t, 80);
+    // It grows from 96%, which the platform's page does not.
+    final scale = find.ancestor(of: find.byType(SelectTextPage), matching: find.byType(ScaleTransition));
+    expect(t.widget<ScaleTransition>(scale.first).scale.value, inExclusiveRange(0.96, 1.0));
+    await t.pumpAndSettle();
     await _end(t);
   });
 }
