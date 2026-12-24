@@ -1,8 +1,11 @@
 import 'package:messages/core/channel/compose.g.dart';
 import 'package:messages/features/compose/compose_api.dart';
+import 'package:messages/features/home/home_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:messages/core/channel/api.g.dart';
+import 'package:messages/features/safety/about_page.dart' show AppIcon;
+import 'package:messages/shared/widgets/category_icon.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../home/support.dart';
@@ -97,5 +100,80 @@ void main() {
   testWidgets('whoever already had the role sees Home', (t) async {
     await pumpApp(t, sampleEngine());
     expect(find.text('Meera'), findsOneWidget);
+  });
+
+  group('motion', () {
+    Future<void> welcome(WidgetTester t, String motion, [FakeEngine? e]) async {
+      await pumpApp(t, e ?? _noRole(), prefs: {'ui.motion': motion}, settled: false);
+      await t.pump();
+      await t.pump();
+      expect(find.text('Get started'), findsOneWidget);
+    }
+
+    testWidgets('the welcome flies its tiles into the icon, once', (t) async {
+      await welcome(t, 'expressive');
+      await t.pump(const Duration(milliseconds: 400));
+      expect(find.byType(CategoryIcon), findsNWidgets(6));
+      final apart = (t.getCenter(find.byType(CategoryIcon).first) - t.getCenter(find.byType(AppIcon))).distance;
+      expect(apart, greaterThan(100));
+      await t.pump(const Duration(milliseconds: 500));
+      expect((t.getCenter(find.byType(CategoryIcon).first) - t.getCenter(find.byType(AppIcon))).distance, lessThan(apart / 2));
+      await settle(t, 16);
+      expect(find.byType(CategoryIcon), findsNothing);
+      expect(t.binding.hasScheduledFrame, isFalse);
+      await _tap(t, 'Get started');
+      await t.tap(find.byTooltip('Back'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 100));
+      expect(find.byType(CategoryIcon), findsNothing);
+    });
+
+    testWidgets('Get started works from the first frame, and the next step comes from the right', (t) async {
+      await welcome(t, 'expressive');
+      await t.tap(find.text('Get started'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 60));
+      final half = t.getTopLeft(find.text('Before you switch')).dx;
+      final button = t.getRect(find.byType(Scaffold).last);
+      await settle(t);
+      final end = t.getTopLeft(find.text('Before you switch')).dx;
+      expect(half, greaterThan(end + 20));
+      expect(t.getRect(find.byType(Scaffold).last), button);
+      await t.tap(find.byTooltip('Back'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 60));
+      expect(t.getTopLeft(find.text('Before you switch')).dx, greaterThan(end + 20));
+      expect(t.getTopLeft(find.text('Every text, in its place')).dx, lessThan(end));
+      await settle(t);
+      expect(find.text('Before you switch'), findsNothing);
+    });
+
+    testWidgets('setup fades through to Home', (t) async {
+      final e = sampleEngine();
+      await pumpApp(t, e, prefs: {'ui.motion': 'expressive', 'setup.step': 4});
+      for (var i = 0; i < 3; i++) {
+        await t.tap(find.byType(Checkbox).at(i));
+      }
+      await settle(t);
+      await t.tap(find.text('Agree and continue'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 60));
+      expect(find.text('One last thing'), findsOneWidget);
+      expect(find.byType(HomePage), findsOneWidget);
+      await settle(t);
+      expect(find.text('One last thing'), findsNothing);
+    });
+
+    testWidgets('Off: everything is at its end on the next frame', (t) async {
+      await welcome(t, 'off');
+      expect(find.byType(CategoryIcon), findsNothing);
+      await t.tap(find.text('Get started'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 1));
+      expect(find.text('Every text, in its place'), findsNothing);
+      final at = t.getTopLeft(find.text('Before you switch'));
+      await settle(t);
+      expect(t.getTopLeft(find.text('Before you switch')), at);
+    });
   });
 }
