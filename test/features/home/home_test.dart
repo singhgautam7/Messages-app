@@ -269,4 +269,98 @@ void main() {
     await expectLater(t, meetsGuideline(labeledTapTargetGuideline));
     semantics.dispose();
   });
+
+  group('motion', () {
+    const moving = {'ui.motion': 'expressive'};
+    double x(WidgetTester t, String text) => t.getTopLeft(find.text(text)).dx;
+    double y(WidgetTester t, String text) => t.getTopLeft(find.text(text)).dy;
+    Future<void> half(WidgetTester t, [int ms = 60]) async {
+      await t.pump();
+      await t.pump();
+      await t.pump(Duration(milliseconds: ms));
+    }
+
+    testWidgets('a chip change slides in from its side', (t) async {
+      await pumpApp(t, sampleEngine(), prefs: moving);
+      await t.tap(find.text('All'));
+      await half(t);
+      final from = x(t, 'VM-SHOPZY-P');
+      await settle(t);
+      expect(from, lessThan(x(t, 'VM-SHOPZY-P') - 4));
+      await t.tap(find.text('Personal'));
+      await half(t);
+      final back = x(t, 'Ravi Kumar');
+      await settle(t);
+      expect(back, greaterThan(x(t, 'Ravi Kumar') + 4));
+      expect(t.binding.hasScheduledFrame, isFalse);
+    });
+
+    Future<FakeEngine> reorder(WidgetTester t, String motion) async {
+      final e = sampleEngine();
+      await pumpApp(t, e, prefs: {'ui.motion': motion});
+      when(() => e.chats.page(any(), any(), any(), any())).thenAnswer((_) async => ChatPage(rows: [amma, meera, gate, trek]));
+      e.emit(ChatsEvent(chatIds: [], chips: []));
+      return e;
+    }
+
+    testWidgets('a row moved to the top grows there and one removed shrinks away', (t) async {
+      await reorder(t, 'expressive');
+      await half(t);
+      expect(find.text('Amma'), findsNWidgets(2));
+      expect(find.text('Ravi Kumar'), findsOneWidget);
+      final below = y(t, '+91 90000 00127');
+      await settle(t, 20);
+      expect(find.text('Amma'), findsOneWidget);
+      expect(find.text('Ravi Kumar'), findsNothing);
+      expect(y(t, 'Amma'), lessThan(y(t, 'Meera')));
+      expect(below, greaterThan(y(t, '+91 90000 00127')));
+      expect(t.binding.hasScheduledFrame, isFalse);
+    });
+
+    testWidgets('Off: rows are in their places on the next frame', (t) async {
+      await reorder(t, 'off');
+      await half(t, 1);
+      expect(find.text('Amma'), findsOneWidget);
+      expect(find.text('Ravi Kumar'), findsNothing);
+      expect(y(t, 'Amma'), lessThan(y(t, 'Meera')));
+    });
+
+    testWidgets('the first rows loaded after a wait stagger in', (t) async {
+      final e = sampleEngine();
+      final page = Completer<ChatPage>();
+      when(() => e.chats.page(any(), any(), any(), any())).thenAnswer((_) => page.future);
+      await pumpApp(t, e, prefs: moving);
+      page.complete(ChatPage(rows: [meera, ravi]));
+      await half(t, 30);
+      double shown() => t.widget<Opacity>(find.ancestor(of: find.text('Ravi Kumar'), matching: find.byType(Opacity)).first).opacity;
+      expect(shown(), lessThan(.9));
+      await settle(t);
+      expect(find.ancestor(of: find.text('Ravi Kumar'), matching: find.byType(HomeSkeleton)), findsNothing);
+      expect(t.binding.hasScheduledFrame, isFalse);
+    });
+
+    testWidgets('selecting draws the row in, and Copy turns into Copied', (t) async {
+      await pumpApp(t, sampleEngine(), prefs: moving);
+      final left = x(t, 'Meera');
+      double width() => t.getSize(find.ancestor(of: find.text('Meera'), matching: find.byType(Material)).first).width;
+      final full = width();
+      await t.longPress(find.text('Meera'));
+      await half(t);
+      expect(width(), inExclusiveRange(full - 16, full));
+      await settle(t);
+      expect(width(), full - 16);
+      expect(x(t, 'Meera'), left);
+      await t.tap(find.bySemanticsLabel('Close'));
+      await settle(t);
+      await t.tap(find.text('All'));
+      await settle(t);
+      await t.tap(find.text('Copy'));
+      await half(t);
+      expect(find.text('Copy'), findsOneWidget);
+      expect(find.text('Copied'), findsOneWidget);
+      await t.pump(const Duration(seconds: 2));
+      await settle(t);
+      expect(find.text('Copied'), findsNothing);
+    });
+  });
 }

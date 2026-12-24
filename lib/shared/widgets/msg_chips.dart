@@ -129,14 +129,23 @@ class MsgChip extends StatelessWidget {
                 ),
               if (lead != null) ...[lead, const SizedBox(width: 8)],
               Flexible(child: text),
-              if (badge != null && plainBadge) ...[
-                const SizedBox(width: 6),
-                Text(
-                  badge!,
-                  style: theme.textTheme.labelSmall!.copyWith(
-                      fontSize: 12, fontWeight: FontWeight.w600, color: selected ? onSel : cs.primary),
+              // Comes, goes and changes with a cross-fade.
+              if (plainBadge)
+                MsgReveal(
+                  axis: Axis.horizontal,
+                  alignment: Alignment.centerLeft,
+                  child: badge == null
+                      ? null
+                      : Padding(
+                          key: ValueKey(badge),
+                          padding: const EdgeInsets.only(left: 6),
+                          child: Text(
+                            badge!,
+                            style: theme.textTheme.labelSmall!.copyWith(
+                                fontSize: 12, fontWeight: FontWeight.w600, color: selected ? onSel : cs.primary),
+                          ),
+                        ),
                 ),
-              ],
               if (badge != null && !plainBadge) ...[
                 const SizedBox(width: 8),
                 Container(

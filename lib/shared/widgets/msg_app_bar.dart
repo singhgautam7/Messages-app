@@ -324,7 +324,8 @@ class _MsgAppBarState extends State<MsgAppBar> {
                           autofocus: w.search!.controller.text.isEmpty,
                         )
                       : Row(
-                          key: const ValueKey('bar'),
+                          // A selection's header cross-fades with the page's.
+                          key: ValueKey(('bar', w.closeIcon)),
                           children: [
                             if (showBack)
                               AppIconButton(

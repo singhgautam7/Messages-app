@@ -25,10 +25,13 @@ class SwipeSide {
 
 /// Swipe right and left (board HomeSwipe). Has no controller until a finger moves it.
 class SwipeRow extends StatefulWidget {
-  const SwipeRow({super.key, required this.child, this.right, this.left});
+  const SwipeRow({super.key, required this.child, this.right, this.left, this.gone = false});
   final Widget child;
   final SwipeSide? right;
   final SwipeSide? left;
+
+  /// The row is leaving the list: it stays where the finger left it.
+  final bool gone;
 
   @override
   State<SwipeRow> createState() => _SwipeRowState();
@@ -75,7 +78,10 @@ class _SwipeRowState extends State<SwipeRow> with TickerProviderStateMixin {
     if (side != null && side.removes && mounted) {
       side.onSwiped();
       // Still here if the engine refused.
-      setState(() => _dx = 0);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !widget.gone) setState(() => _dx = 0);
+      });
+      WidgetsBinding.instance.scheduleFrame();
     }
   }
 
@@ -94,12 +100,13 @@ class _SwipeRowState extends State<SwipeRow> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.right == null && widget.left == null) return widget.child;
+    // The same tree with no sides, so that the row keeps its state into selection and back.
+    final none = widget.right == null && widget.left == null;
     final side = _dx > 0 ? widget.right : (_dx < 0 ? widget.left : null);
     return GestureDetector(
-      onHorizontalDragStart: (_) => _stop(),
-      onHorizontalDragUpdate: _update,
-      onHorizontalDragEnd: _end,
+      onHorizontalDragStart: none ? null : (_) => _stop(),
+      onHorizontalDragUpdate: none ? null : _update,
+      onHorizontalDragEnd: none ? null : _end,
       child: Stack(
         children: [
           if (side != null)

@@ -10,6 +10,7 @@ import '../../core/channel/api.g.dart';
 import '../../core/data/apis.dart';
 import '../../core/data/events.dart';
 import '../../core/format/format.dart';
+import '../../core/motion/motion.dart';
 import '../../core/settings/settings_store.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/app_icon_button.dart';
@@ -21,6 +22,7 @@ import '../../shared/widgets/timed_snackbar.dart';
 import 'chat_tile.dart';
 import 'chip_bar.dart';
 import 'first_card.dart';
+import 'home_motion.dart';
 import 'home_providers.dart';
 import 'home_states.dart';
 import 'profile_sheet.dart';
@@ -35,8 +37,11 @@ class HomePage extends ConsumerStatefulWidget {
   ConsumerState<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageState extends ConsumerState<HomePage> {
+class _HomePageState extends ConsumerState<HomePage> with SingleTickerProviderStateMixin {
   final _scroll = ScrollController();
+
+  /// The chip's content, on its way in from the side the chip is on.
+  late final _slide = AnimationController.unbounded(vsync: this);
 
   /// One widget per chat, so a row rebuilds only when its own data does.
   final _rows = <int, Widget>{};
@@ -58,6 +63,7 @@ class _HomePageState extends ConsumerState<HomePage> {
   void dispose() {
     _events?.cancel();
     _scroll.dispose();
+    _slide.dispose();
     super.dispose();
   }
 
@@ -106,6 +112,20 @@ class _HomePageState extends ConsumerState<HomePage> {
     if (await blockChats(context, ref, [for (final r in rows) r.chatId], who)) _home.clearSelection();
   }
 
+  void _slideFrom(Chip before, Chip after) {
+    final level = MsgMotion.levelOf(context);
+    if (level == MotionLevel.off) {
+      _slide.value = 0;
+      return;
+    }
+    final order = (ref.read(settingProvider('home.chips')) as List).cast<String>();
+    final way = order.indexOf(after.name) > order.indexOf(before.name) ? 1.0 : -1.0;
+    final subtle = level == MotionLevel.subtle;
+    _slide
+      ..value = way * (subtle ? MsgSpace.xl : MediaQuery.sizeOf(context).width / 4)
+      ..animateTo(0, duration: subtle ? MsgMotion.fast : MsgMotion.tabSlide, curve: MsgMotion.curveEffects);
+  }
+
   /// The selection header is the short one, so the list keeps its place under it.
   void _keepPlace(bool selecting) {
     if (!_scroll.hasClients || ref.read(settingProvider('ui.header')) != 'tall') return;
@@ -121,6 +141,7 @@ class _HomePageState extends ConsumerState<HomePage> {
   @override
   Widget build(BuildContext context) {
     ref.listen(homeProvider.select((s) => s.selected.isNotEmpty), (_, selecting) => _keepPlace(selecting));
+    ref.listen(homeProvider.select((s) => s.chip), (before, after) => _slideFrom(before!, after));
     final chip = ref.watch(homeProvider.select((s) => s.chip));
     final list = ref.watch(homeProvider.select((s) => s.list));
     final counts = ref.watch(homeProvider.select((s) => s.counts));
@@ -159,7 +180,6 @@ class _HomePageState extends ConsumerState<HomePage> {
     }
 
     final rows = list.rows;
-    final index = {for (var i = 0; i < rows.length; i++) rows[i].chatId: i};
     final busy = importing(sorting);
     final count = counts[chip];
 
@@ -203,30 +223,31 @@ class _HomePageState extends ConsumerState<HomePage> {
             ],
           );
 
-    final Widget content;
-    if (rows.isNotEmpty) {
-      content = SliverList(
-        delegate: SliverChildBuilderDelegate(
-          (context, i) {
-            if (i >= rows.length - 10 && list.cursor != null) Future.microtask(_home.loadMore);
-            final id = rows[i].chatId;
-            return _rows[id] ??= _HomeRow(key: ValueKey(id), chatId: id, onAction: _act);
-          },
-          childCount: rows.length,
-          findChildIndexCallback: (key) => index[(key as ValueKey<int>).value],
-        ),
-      );
-    } else if (!list.loaded || busy) {
-      content = const SliverToBoxAdapter(child: HomeSkeleton());
-    } else {
-      content = SliverFillRemaining(
+    final content = DiffRows<ChatRow>(
+      // A list of its own for each chip: only changes within one are told row by row.
+      key: ValueKey(chip),
+      rows: rows,
+      id: (r) => r.chatId,
+      loaded: list.loaded && !(busy && rows.isEmpty),
+      row: (r, i, n) {
+        if (i >= n - 10 && list.cursor != null) Future.microtask(_home.loadMore);
+        return _rows[r.chatId] ??= _HomeRow(key: ValueKey(r.chatId), first: r, onAction: _act);
+      },
+      loading: const SliverToBoxAdapter(child: SlideIn(child: HomeSkeleton())),
+      empty: SliverFillRemaining(
         hasScrollBody: false,
-        child: HomeEmpty(chip: chip, unreadOnly: unreadOnly),
-      );
-    }
+        child: SlideIn(
+          key: ValueKey((chip, unreadOnly)),
+          child: HomeEmpty(chip: chip, unreadOnly: unreadOnly),
+        ),
+      ),
+    );
 
+    // The card takes the count line's place until it is closed (board HomeFirstCard).
+    final head = !busy && !selecting && rows.isNotEmpty && firstCard ? const FirstCard() : line;
     final extra = chipUi(chip);
     final instead = extra?.instead?.call(context, ref);
+    final off = MsgMotion.levelOf(context) == MotionLevel.off;
     return PopScope(
       canPop: !selecting,
       onPopInvokedWithResult: (popped, _) {
@@ -235,6 +256,7 @@ class _HomePageState extends ConsumerState<HomePage> {
       child: MsgFabScroll(
         child: Scaffold(
           floatingActionButtonLocation: selecting ? FloatingActionButtonLocation.centerFloat : msgFabLocation,
+          floatingActionButtonAnimator: off ? FloatingActionButtonAnimator.noAnimation : null,
           floatingActionButton: selecting
               ? SelectionBar(rows: _home.selectedRows, onAction: (a) => _act(a, _home.selectedRows))
               : MsgExtendedFab(
@@ -246,7 +268,9 @@ class _HomePageState extends ConsumerState<HomePage> {
                 ),
           body: MsgHeaderPage(
             header: header,
-            body: CustomScrollView(
+            body: HomeSlide(
+              dx: _slide,
+              child: CustomScrollView(
               controller: _scroll,
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
@@ -261,14 +285,11 @@ class _HomePageState extends ConsumerState<HomePage> {
                   ),
                 ),
                 ...?extra?.above?.call(context, ref),
-                // The card takes the count line's place until it is closed (board HomeFirstCard).
-                if (!busy && !selecting && rows.isNotEmpty && firstCard)
-                  const SliverToBoxAdapter(child: FirstCard())
-                else if (line != null && (busy || instead == null))
-                  SliverToBoxAdapter(child: line),
+                SliverToBoxAdapter(child: MsgReveal(child: head is CountLine && !busy && instead != null ? null : head)),
                 ...instead ?? [content],
                 const SliverToBoxAdapter(child: SizedBox(height: MsgExtendedFab.clearance)),
               ],
+              ),
             ),
           ),
         ),
@@ -278,19 +299,28 @@ class _HomePageState extends ConsumerState<HomePage> {
 }
 
 /// One row with its taps and swipes. Watches only its own chat.
-class _HomeRow extends ConsumerWidget {
-  const _HomeRow({super.key, required this.chatId, required this.onAction});
-  final int chatId;
+class _HomeRow extends ConsumerStatefulWidget {
+  const _HomeRow({super.key, required this.first, required this.onAction});
+  final ChatRow first;
   final Future<void> Function(RowAction, List<ChatRow>) onAction;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final (row, selected, selecting, chip) = ref.watch(
+  ConsumerState<_HomeRow> createState() => _HomeRowState();
+}
+
+class _HomeRowState extends ConsumerState<_HomeRow> {
+  /// What it last showed, drawn while the row shrinks away.
+  late ChatRow _last = widget.first;
+
+  @override
+  Widget build(BuildContext context) {
+    final chatId = widget.first.chatId;
+    final (current, selected, selecting, chip) = ref.watch(
       homeProvider.select(
         (s) => (s.list.byId[chatId], s.selected.contains(chatId), s.selected.isNotEmpty, s.chip),
       ),
     );
-    if (row == null) return const SizedBox.shrink();
+    final row = _last = current ?? _last;
     final home = ref.read(homeProvider.notifier);
     final format = ref.watch(settingProvider('ui.timeFormat'));
     final tile = ChatTile(
@@ -312,10 +342,10 @@ class _HomeRow extends ConsumerWidget {
       onLongPress: () => home.toggle(chatId),
       onCopy: (code) => ref.read(systemApiProvider).copy(code, true),
     );
-    if (selecting) return tile;
     return SwipeRow(
-      right: _side(context, ref.watch(settingProvider('home.swipeRight')), row),
-      left: _side(context, ref.watch(settingProvider('home.swipeLeft')), row),
+      right: selecting ? null : _side(context, ref.watch(settingProvider('home.swipeRight')), row),
+      left: selecting ? null : _side(context, ref.watch(settingProvider('home.swipeLeft')), row),
+      gone: current == null,
       child: tile,
     );
   }
@@ -364,7 +394,7 @@ class _HomeRow extends ConsumerWidget {
       color: color,
       onColor: onColor,
       removes: action == RowAction.archive,
-      onSwiped: () => onAction(action, [row]),
+      onSwiped: () => widget.onAction(action, [row]),
     );
   }
 }

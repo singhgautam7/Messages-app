@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/routes.dart';
 import '../../core/channel/api.g.dart';
+import '../../core/motion/motion.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/app_button.dart';
 import '../../shared/widgets/app_icon_button.dart';
@@ -81,7 +82,8 @@ class ChipBar extends StatefulWidget {
 
 class _ChipBarState extends State<ChipBar> {
   final _scroll = ScrollController();
-  final _keys = {for (final c in Chip.values) c: GlobalKey()};
+  var _keys = _newKeys();
+  static Map<Chip, GlobalKey> _newKeys() => {for (final c in Chip.values) c: GlobalKey()};
 
   @override
   void initState() {
@@ -94,6 +96,8 @@ class _ChipBarState extends State<ChipBar> {
     super.didUpdateWidget(old);
     // The first counts widen the chips. Later ones don't move a row the person may have scrolled.
     final firstCounts = old.counts.isEmpty && widget.counts.isNotEmpty;
+    // Fresh chips: the badges of the first read are just there, and the row is scrolled with their width.
+    if (firstCounts) _keys = _newKeys();
     if (old.selected != widget.selected || old.chips.length != widget.chips.length || firstCounts) _show(widget.selected);
   }
 
@@ -316,9 +320,14 @@ class CountLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final words = Text(
-      text,
-      style: theme.textTheme.bodyMedium!.copyWith(fontSize: 14, height: 20 / 14, color: cs.onSurfaceVariant),
+    // The words cross-fade when they change; the sorting line's number just counts up.
+    final words = MsgReveal(
+      alignment: AlignmentDirectional.centerStart.resolve(Directionality.of(context)),
+      child: Text(
+        text,
+        key: ValueKey(progress == null ? text : 'sorting'),
+        style: theme.textTheme.bodyMedium!.copyWith(fontSize: 14, height: 20 / 14, color: cs.onSurfaceVariant),
+      ),
     );
     final filter = unreadOnly == null
         ? null
@@ -362,7 +371,9 @@ class CountLine extends StatelessWidget {
             borderRadius: MsgShape.fullR,
             child: ColoredBox(
               color: cs.surfaceContainerHigh,
-              child: FractionallySizedBox(
+              child: AnimatedFractionallySizedBox(
+                duration: MsgMotion.levelOf(context) == MotionLevel.off ? Duration.zero : MsgMotion.fast,
+                curve: MsgMotion.curveEffects,
                 alignment: AlignmentDirectional.centerStart,
                 widthFactor: progress!.clamp(0.0, 1.0),
                 child: ColoredBox(color: cs.primary, child: const SizedBox(height: 4, width: double.infinity)),

@@ -111,7 +111,8 @@ class ChatTile extends StatelessWidget {
             ],
           );
 
-    final avatar = selected
+    final off = MsgMotion.levelOf(context) == MotionLevel.off;
+    final face = selected
         ? Semantics(
             label: 'Selected',
             child: Container(
@@ -122,20 +123,36 @@ class ChatTile extends StatelessWidget {
             ),
           )
         : _avatar(avatarSize);
+    // The check takes the avatar's place on the same spot.
+    final avatar = AnimatedSwitcher(
+      duration: off ? Duration.zero : MsgMotion.fast,
+      switchInCurve: MsgMotion.curveEffects,
+      switchOutCurve: MsgMotion.curveEffects,
+      transitionBuilder: (child, a) => FadeTransition(
+        opacity: a,
+        child: ScaleTransition(scale: Tween(begin: .8, end: 1.0).animate(a), child: child),
+      ),
+      child: KeyedSubtree(key: ValueKey(selected), child: face),
+    );
 
     Widget previewRow({bool withCopy = false}) => Row(
       children: [
         ...preview,
         if (withCopy && code != null) ...[const SizedBox(width: MsgSpace.sm), CopyCode(code: code, onCopy: onCopy!)],
         for (final s in sims) ...[const SizedBox(width: MsgSpace.sm), s],
-        if (badge != null) ...[const SizedBox(width: MsgSpace.sm), badge],
+        MsgReveal(
+          axis: Axis.horizontal,
+          alignment: Alignment.centerRight,
+          child: badge == null
+              ? null
+              : Padding(key: ValueKey(row.unread), padding: const EdgeInsets.only(left: MsgSpace.sm), child: badge),
+        ),
       ],
     );
 
-    final Widget body;
-    final inset = selected ? MsgSpace.md : _padH;
+    Widget content(double inset) {
     if (large) {
-      body = Padding(
+      return Padding(
         padding: EdgeInsets.symmetric(horizontal: inset, vertical: padV),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -190,13 +207,13 @@ class ChatTile extends StatelessWidget {
           children: [avatar, const SizedBox(width: _avatarGap), Expanded(child: column)],
         ),
       );
-      if (code == null) {
-        body = base;
-      } else {
-        final top = padV + scaler.scale(16) * 24 / 16 + 2 + lineH / 2 - MsgSpace.tapTarget / 2;
-        body = Stack(
-          children: [
-            ConstrainedBox(constraints: BoxConstraints(minHeight: top + MsgSpace.tapTarget), child: base),
+      final top = padV + scaler.scale(16) * 24 / 16 + 2 + lineH / 2 - MsgSpace.tapTarget / 2;
+      // Always a stack, so that the avatar is kept when the Copy button goes.
+      return Stack(
+        fit: StackFit.passthrough,
+        children: [
+          ConstrainedBox(constraints: BoxConstraints(minHeight: code == null ? 0 : top + MsgSpace.tapTarget), child: base),
+          if (code != null)
             Positioned(
               left: inset + avatarSize + _avatarGap,
               right: inset,
@@ -204,30 +221,41 @@ class ChatTile extends StatelessWidget {
               height: MsgSpace.tapTarget,
               child: previewRow(withCopy: true),
             ),
-          ],
-        );
-      }
+        ],
+      );
+    }
     }
 
-    final tile = Semantics(
-      button: true,
-      selected: selected,
-      child: InkWell(
-        onTap: onTap,
-        onLongPress: onLongPress == null
-            ? null
-            : () {
-                MsgHaptics.longPress();
-                onLongPress!();
-              },
-        borderRadius: selected ? MsgShape.largeR : null,
-        child: body,
+    // Selecting tints the row and draws it in from the edges.
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: selected ? 1 : 0),
+      duration: off ? Duration.zero : MsgMotion.fast,
+      curve: MsgMotion.curveEffects,
+      builder: (context, k, _) => Padding(
+        padding: EdgeInsets.symmetric(horizontal: MsgSpace.sm * k),
+        child: Material(
+          color: cs.secondaryContainer.withValues(alpha: k),
+          borderRadius: BorderRadius.circular(MsgShape.large * k),
+          animationDuration: Duration.zero,
+          child: Semantics(
+            button: true,
+            selected: selected,
+            child: InkWell(
+              onTap: onTap,
+              onLongPress: onLongPress == null
+                  ? null
+                  : () {
+                      MsgHaptics.longPress();
+                      onLongPress!();
+                    },
+              borderRadius: selected ? MsgShape.largeR : null,
+              // A splash would lie over the fill as it changes: the press shows as the state layer only.
+              splashFactory: NoSplash.splashFactory,
+              child: content(_padH + (MsgSpace.md - _padH) * k),
+            ),
+          ),
+        ),
       ),
-    );
-    if (!selected) return tile;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: MsgSpace.sm),
-      child: Material(color: cs.secondaryContainer, borderRadius: MsgShape.largeR, child: tile),
     );
   }
 
@@ -396,13 +424,18 @@ class _CopyCodeState extends State<CopyCode> {
                 children: [
                   icon,
                   const SizedBox(width: MsgSpace.xs),
-                  Text(
-                    _copied ? 'Copied' : 'Copy',
-                    style: theme.textTheme.labelLarge!.copyWith(
-                      fontSize: 14,
-                      height: 20 / 14,
-                      color: t.onOtpContainer,
-                      fontWeight: FontWeight.w600,
+                  MsgReveal(
+                    axis: Axis.horizontal,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      _copied ? 'Copied' : 'Copy',
+                      key: ValueKey(_copied),
+                      style: theme.textTheme.labelLarge!.copyWith(
+                        fontSize: 14,
+                        height: 20 / 14,
+                        color: t.onOtpContainer,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ],
