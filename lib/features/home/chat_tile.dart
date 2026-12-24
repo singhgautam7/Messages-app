@@ -10,8 +10,8 @@ import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/person_avatar.dart';
 import '../../shared/widgets/sim_badge.dart';
 
-/// Text this large stacks the row (board LargeHome).
-bool largeText(BuildContext context) => MediaQuery.textScalerOf(context).scale(100) >= 150;
+/// Text this large stacks the row (board LargeHome). Measured on body text: from Android 14 large text grows less.
+bool largeText(BuildContext context) => MediaQuery.textScalerOf(context).scale(14) >= 21;
 
 const _padH = MsgSpace.screenMargin;
 const _avatarGap = 14.0;
@@ -173,7 +173,7 @@ class ChatTile extends StatelessWidget {
         children: [Expanded(child: title), const SizedBox(width: MsgSpace.sm), time],
       );
       final scaler = MediaQuery.textScalerOf(context);
-      final lineH = scaler.scale(20);
+      final lineH = scaler.scale(14) * 20 / 14;
       final column = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -193,7 +193,7 @@ class ChatTile extends StatelessWidget {
       if (code == null) {
         body = base;
       } else {
-        final top = padV + scaler.scale(24) + 2 + lineH / 2 - MsgSpace.tapTarget / 2;
+        final top = padV + scaler.scale(16) * 24 / 16 + 2 + lineH / 2 - MsgSpace.tapTarget / 2;
         body = Stack(
           children: [
             ConstrainedBox(constraints: BoxConstraints(minHeight: top + MsgSpace.tapTarget), child: base),

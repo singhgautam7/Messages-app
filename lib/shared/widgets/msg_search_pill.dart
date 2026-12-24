@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -51,6 +53,7 @@ class MsgSearchPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final line = MediaQuery.textScalerOf(context).scale(16) * 24 / 16;
     final pill = Container(
       height: 48,
       decoration: BoxDecoration(
@@ -86,9 +89,9 @@ class MsgSearchPill extends StatelessWidget {
               style: theme.textTheme.bodyLarge!.copyWith(color: cs.onSurface),
               decoration: InputDecoration(
                 isCollapsed: true,
-                                // 12 + one line + 12 = the whole pill, so all of it takes
-                // the tap (Part N6).
-                contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                // Padding + one line + padding = the whole pill at any font size,
+                // so all of it takes the tap (Part N6).
+                contentPadding: EdgeInsets.symmetric(vertical: math.max(0, (48 - line) / 2)),
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,
                 focusedBorder: InputBorder.none,

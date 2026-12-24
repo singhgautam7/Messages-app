@@ -24,3 +24,12 @@ Debug build, plain notification, from the start of `onReceive`. Five texts each.
 | Cold start to the first frame, 5 runs, same emulator, other builds running | 904, 941, 914, 840, 848 ms (653 to 1,568 before the features) |
 | Money: 8,000 transactions, JVM on the Mac | 95 ms |
 | Parcels: 2,000 texts, JVM on the Mac | 167 ms |
+
+## Seen on emulators, build e40f087, 24 Dec 2026
+Release APK `msg-rc1.apk` (arm64, debug-signed, 11.7 MB). The Mac was busy (load about 2 to 12), so these only catch regressions.
+
+| Emulator | Cold start, `am start -W` TotalTime after force-stop, 5 runs | Total PSS after Home loaded |
+|---|---|---|
+| Android 16, 20,035 messages, first set just after boot and install | 1663, 948, 1326, 1078, 900 ms | 185 MB |
+| Android 16, same, 20 minutes later | 1452, 1049, 1063, 939, 970 ms | 280 MB |
+| Android 11 (2 GB), under 20 messages | 1178, 933, 743, 843, 754 ms | 93 MB |

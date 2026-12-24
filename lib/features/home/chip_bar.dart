@@ -12,6 +12,7 @@ import '../../shared/widgets/msg_bottom_sheet.dart';
 import '../../shared/widgets/msg_chips.dart';
 import '../../shared/widgets/msg_ink_well.dart';
 import '../settings/settings_model.dart' show chipsPage;
+import 'chat_tile.dart' show largeText;
 
 const chipLabels = {
   Chip.all: 'All',
@@ -329,7 +330,7 @@ class CountLine extends StatelessWidget {
             semanticLabel: 'Show unread only',
             onTap: () => onUnreadOnly!(!unreadOnly!),
           );
-    final large = MediaQuery.textScalerOf(context).scale(100) >= 150;
+    final large = largeText(context);
     final row = ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 48),
       child: Padding(
