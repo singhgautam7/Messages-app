@@ -47,4 +47,36 @@ Newest first. This file wins over every other spec. "User" means decided in chat
 | D1 | One on/off switch per notification kind. No levels, no quiet hours: anything finer is a rule | Plan | Handoff §2.18. Order: blocked sender, first matching rule, muted chat, the kind's switch |
 
 ## Screens built without a board
-None yet.
+- Timings page: hold the title on Home.
+- Blocked senders page: Spam and blocked, or Settings, Blocked and clean-up.
+- Add a sender sheet (block): Blocked senders.
+- Moved messages page: Settings, Sorting.
+- Hidden and excluded page: Transactions home, or Settings, Transactions.
+- What is new page: About.
+- Privacy policy page: About, and the last setup step.
+- Licences page: About.
+- Backup progress page, failed and nothing-running states: Backup progress.
+- Setting choice sheets other than Header, Motion, SIM for new chats and the swipes: their Settings rows.
+- Setting slider and text sheets: their Settings rows.
+- Link or number actions sheet: tap or hold a link, number or email in a chat.
+- Send again sheet: Retry or Send again on a message that may have gone.
+- Dictation consent sheet: the microphone in the composer, the first time.
+- Starred in this chat view: chat menu.
+- Edit text sheet: a scheduled message's menu.
+- Sender sheet: Search, Sender.
+- Date sheet: Search, Date.
+- Category sheet: Search, Category.
+- Bank sheet: Search, Bank.
+- Tracking ID sheet: Search, Tracking ID.
+- Month sheet: the month card on Transactions home.
+- Account menu: the account page.
+- Rename account sheet: account menu.
+- Change type and Merge into sheets: account menu.
+- Ticking several transactions (Fix wrong items): account menu.
+- Move to account sheet: Fix wrong items.
+- New account sheet: Move to account.
+- Account and Status pickers: Add or Edit transaction.
+- Edit upcoming item sheet: Edit on an upcoming item.
+- Money without an SMS sheet: the gap line on an account page.
+- Separate these texts sheet: Separate on a delivery card.
+- Condition value sheets (sender, chip, text, amount, SIM, time): Add a condition in the rule editor.
