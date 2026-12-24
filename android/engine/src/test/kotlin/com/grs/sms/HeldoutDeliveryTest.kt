@@ -20,12 +20,16 @@ class HeldoutDeliveryTest {
         score("Sealed parcels", TestJson.corpus("delivery_sealed.json"), System.getProperty("gate") == "true") {}
     }
 
-    @Test fun spentHalfA() = spent(0)
+    @Test fun spentHalfA() = spent("delivery_design3.json", 0, true)
 
-    @Test fun spentHalfB() = spent(1)
+    @Test fun spentHalfB() = spent("delivery_design3.json", 1, true)
 
-    private fun spent(half: Int) = score("Spent set, half ${"AB"[half]}", TestJson.corpus("delivery_design3.json").filterIndexed { i, _ -> i % 2 == half }, true) {
-        println("MISS ${"AB"[half]} $it")
+    @Test fun design4HalfA() = spent("delivery_design4.json", 0, false)
+
+    @Test fun design4HalfB() = spent("delivery_design4.json", 1, false)
+
+    private fun spent(file: String, half: Int, gate: Boolean) = "${file.removeSuffix(".json")} ${"AB"[half]}".let { name ->
+        score(name, TestJson.corpus(file).filterIndexed { i, _ -> i % 2 == half }, gate) { println("MISS $name $it") }
     }
 
     @Suppress("UNCHECKED_CAST")
