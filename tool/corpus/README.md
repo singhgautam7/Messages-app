@@ -15,7 +15,8 @@ Real bank and agency names appear only as sender context for invented text.
 | `delivery_design.json` | Building the parcel matcher | Yes |
 | `delivery_design2.json` | The first held-back set, spent on 23 Dec 2026: 64% of statuses and 77% of links right, 3 wrong merges | Yes |
 | `delivery_batch_c.json` | Building the matcher. Scored once before anybody reads it | After its first score |
-| `delivery_heldout.json` | Measuring the parcel matcher | **No** |
+| `delivery_design3.json` | The second held-back set, spent on 24 Dec 2026: 86.4% of statuses and 91.9% of links right, 1 wrong merge. Read in two halves (even and odd scenarios) | Yes |
+| `delivery_sealed.json` | Measuring the parcel matcher. Not written yet; the test skips without it | **No** |
 
 ## Schema (one object per message)
 `id, sender, contact_name, box (inbox|sent), body, time (ISO 8601 + offset), sim (1|2), country, category, kind, scam,

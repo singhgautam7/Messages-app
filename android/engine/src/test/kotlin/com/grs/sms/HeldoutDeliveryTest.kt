@@ -5,19 +5,34 @@ import com.grs.sms.delivery.ParcelMatcher
 import com.grs.sms.delivery.ParcelStatus
 import com.grs.sms.delivery.ParcelText
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.time.OffsetDateTime
 
-/** The held-back parcels. Prints totals and never a miss, as [HeldoutSortingTest]. */
+/** The sealed parcels print totals and never a miss. The spent set is scored the same way, in halves, with its misses. */
 class HeldoutDeliveryTest {
     private class Rate { var ok = 0; var all = 0; fun add(right: Boolean) { all++; if (right) ok++ }
         override fun toString() = "%d/%d %.1f%%".format(ok, all, 100.0 * ok / maxOf(1, all)) }
 
-    @Suppress("UNCHECKED_CAST")
     @Test
     fun meetsTheGates() {
+        assumeTrue("no sealed set", runCatching { TestJson.corpus("delivery_sealed.json") }.isSuccess)
+        score("Sealed parcels", TestJson.corpus("delivery_sealed.json"), System.getProperty("gate") == "true") {}
+    }
+
+    @Test fun spentHalfA() = spent(0)
+
+    @Test fun spentHalfB() = spent(1)
+
+    private fun spent(half: Int) = score("Spent set, half ${"AB"[half]}", TestJson.corpus("delivery_design3.json").filterIndexed { i, _ -> i % 2 == half }, false) {
+        println("MISS ${"AB"[half]} $it")
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun score(title: String, scenarios: List<Map<String, Any?>>, gate: Boolean, miss: (String) -> Unit) {
         val wrong = Rate(); val linked = Rate(); val status = Rate(); val last = Rate(); val state = Rate(); val asks = Rate(); val none = Rate()
-        for (s in TestJson.corpus("delivery_heldout.json")) {
+        fun Rate.check(right: Boolean, line: () -> String) { add(right); if (!right) miss(line()) }
+        for (s in scenarios) {
             val msgs = (s["messages"] as List<Map<String, Any?>>)
             val texts = msgs.mapIndexed { i, m ->
                 ParcelText(
@@ -28,32 +43,33 @@ class HeldoutDeliveryTest {
             val now = ms(s["now"])
             val cards = ParcelMatcher.match(texts, emptyList(), now)
             val card = LongArray(texts.size) { -1 }.also { c -> cards.forEachIndexed { n, p -> p.texts.forEach { c[it.toInt()] = n.toLong() } } }
+            fun id(i: Int) = "${s["id"]}/${msgs[i]["id"] ?: i}"
             for (i in msgs.indices) {
-                if (msgs[i]["parcel"] == null) none.add(card[i] < 0)
+                if (msgs[i]["parcel"] == null) none.check(card[i] < 0) { "junk ${id(i)}" }
                 for (j in 0 until i) {
                     val same = msgs[i]["parcel"] != null && msgs[i]["parcel"] == msgs[j]["parcel"]
                     val got = card[i] >= 0 && card[i] == card[j]
-                    if (same) linked.add(got) else wrong.add(!got)
+                    if (same) linked.check(got) { "link ${id(j)}+${id(i)}" } else wrong.check(!got) { "merge ${id(j)}+${id(i)}" }
                 }
                 val want = msgs[i]["status_after"] as? String ?: continue
                 // Expected answers follow arrival order, so a late text is judged by what had arrived.
                 val upTo = texts.take(i + 1)
                 val p = ParcelMatcher.match(upTo, emptyList(), upTo.maxOf { it.sentMs }).firstOrNull { i.toLong() in it.texts }
-                status.add(p?.status == status(want))
+                status.check(p?.status == status(want)) { "status ${id(i)} want $want got ${p?.status}" }
             }
             for (p in s["parcels"] as List<Map<String, Any?>>) {
                 val first = msgs.indexOfFirst { it["parcel"] == p["key"] }
                 val got = cards.firstOrNull { first.toLong() in it.texts }
-                last.add(got?.status == status(p["final_status"] as String))
-                state.add(got?.state == CardState.valueOf((p["state_at_now"] as String).uppercase()))
+                last.check(got?.status == status(p["final_status"] as String)) { "final ${s["id"]}/${p["key"]} want ${p["final_status"]} got ${got?.status}" }
+                state.check(got?.state == CardState.valueOf((p["state_at_now"] as String).uppercase())) { "state ${s["id"]}/${p["key"]} want ${p["state_at_now"]} got ${got?.state}" }
             }
             for ((a, b) in s["maybe_same"] as List<List<String>>) {
                 fun of(k: String) = card[msgs.indexOfFirst { it["parcel"] == k }].toInt()
                 val (x, y) = of(a) to of(b)
-                asks.add(x >= 0 && y >= 0 && x != y && (y in cards[x].maybeSame || x in cards[y].maybeSame))
+                asks.check(x >= 0 && y >= 0 && x != y && (y in cards[x].maybeSame || x in cards[y].maybeSame)) { "asks ${s["id"]}/$a+$b" }
             }
         }
-        println("Held-back parcels")
+        println(title)
         println("Kept apart        $wrong (gate: all)")
         println("Made no card      $none (gate: all)")
         println("Linked            $linked (gate: 90%)")
@@ -61,7 +77,7 @@ class HeldoutDeliveryTest {
         println("Final status      $last")
         println("Open, asking...   $state")
         println("Asks 'same?'      $asks")
-        if (System.getProperty("gate") == "true") {
+        if (gate) {
             assertTrue(wrong.ok == wrong.all && none.ok == none.all && linked.ok >= .9 * linked.all && status.ok >= .95 * status.all)
         }
     }
