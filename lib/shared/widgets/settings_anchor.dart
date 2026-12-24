@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 
+import '../../core/motion/motion.dart';
 import '../../core/theme/app_theme.dart';
 import 'msg_app_bar.dart';
 
@@ -101,7 +102,7 @@ class _SettingsAnchorState extends State<SettingsAnchor>
       await Scrollable.ensureVisible(
         context,
         alignment: alignment,
-        duration: const Duration(milliseconds: 250),
+        duration: MsgMotion.levelOf(context) == MotionLevel.off ? Duration.zero : const Duration(milliseconds: 250),
         curve: Curves.easeOutCubic,
       );
       if (!mounted) return;

@@ -1056,7 +1056,6 @@ class _ChatPageState extends ConsumerState<ChatPage> with WidgetsBindingObserver
     ref.watch(settingProvider('ui.timeFormat'));
     final status = ref.watch(statusProvider).valueOrNull;
     final info = _list.info;
-    final media = MediaQuery.of(context);
     final size = ref.watch(settingProvider('ui.textSize')) as int;
     final banner = status != null && !status.isDefault
         ? errorFor('E-02')
@@ -1119,8 +1118,9 @@ class _ChatPageState extends ConsumerState<ChatPage> with WidgetsBindingObserver
                       onPointerMove: _pointer,
                       onPointerUp: _pointer,
                       onPointerCancel: _pointer,
-                      child: MediaQuery(
-                        data: media.copyWith(textScaler: TextScaler.linear(media.textScaler.scale(16) / 16 * size / 100)),
+                      // Its own context: only the list follows the keyboard's frames.
+                      child: Builder(builder: (context) => MediaQuery(
+                        data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(MediaQuery.textScalerOf(context).scale(16) / 16 * size / 100)),
                         child: !_list.loaded
                             ? const SizedBox.expand()
                             : MessageList(
@@ -1147,7 +1147,7 @@ class _ChatPageState extends ConsumerState<ChatPage> with WidgetsBindingObserver
                                         onBlock: info?.blocked == true ? null : () => _scam(scam, choice: ScamChoice.block),
                                       ),
                               ),
-                      ),
+                      )),
                     ),
                     if (_jump)
                       Positioned(

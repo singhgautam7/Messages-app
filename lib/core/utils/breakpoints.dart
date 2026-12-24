@@ -5,17 +5,6 @@ class MsgBreakpoints {
   static const double smallTablet = 840;
 }
 
-/// Returns the bottom padding needed to clear the floating nav bar on phone,
-/// or 0 on wide screens that use a side rail.
-double navBarBottomPadding(BuildContext context) {
-  final width = MediaQuery.of(context).size.width;
-  if (width >= MsgBreakpoints.smallTablet) return 0;
-  final safeBottom = MediaQuery.of(context).padding.bottom;
-  // Floating pill row sits max(22, inset) above the screen edge, 56 tall, plus
-  // 30 clearance: MsgSpace.navClearance (108) on a gesture-nav device.
-  return (safeBottom > 22 ? safeBottom : 22) + 86;
-}
-
 /// The OS navigation-bar inset (gesture pill / 3-button bar), read straight from
 /// the root [FlutterView] in logical pixels.
 ///

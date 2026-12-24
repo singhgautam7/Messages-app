@@ -301,7 +301,7 @@ press: PressKind.card,
     );
     return AnimatedOpacity(
       opacity: leaving ? 0 : 1,
-      duration: MsgMotion.reflow,
+      duration: MsgMotion.of(context, MsgMotion.reflow),
       curve: MsgMotion.curveEffects,
       child: surface,
     );

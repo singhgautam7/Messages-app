@@ -68,7 +68,7 @@ class MsgEmptyState extends StatelessWidget {
               height: 88,
               decoration: BoxDecoration(
                 color: cs.surfaceContainer,
-                borderRadius: BorderRadius.circular(28),
+                borderRadius: BorderRadius.circular(MsgShape.extraLarge),
               ),
               child: Icon(
                 icon,

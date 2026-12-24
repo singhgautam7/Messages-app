@@ -103,7 +103,7 @@ class MsgSearchPill extends StatelessWidget {
           ValueListenableBuilder<TextEditingValue>(
             valueListenable: controller,
             builder: (_, v, _) => AnimatedSwitcher(
-              duration: const Duration(milliseconds: 150),
+              duration: MsgMotion.of(context, MsgMotion.fast),
               transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
               child: v.text.isEmpty
                   ? const SizedBox(width: 8, key: ValueKey('none'))

@@ -103,9 +103,8 @@ class _MenuRoute<T> extends PopupRoute<T> {
 
   @override
   Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondary) {
-    final media = MediaQuery.of(context);
     return CustomSingleChildLayout(
-      delegate: _MenuLayout(anchor, media.viewPadding + media.viewInsets),
+      delegate: _MenuLayout(anchor, MediaQuery.viewPaddingOf(context) + MediaQuery.viewInsetsOf(context)),
       child: themes.wrap(Builder(builder: (context) => _panel(context))),
     );
   }

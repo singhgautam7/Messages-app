@@ -311,7 +311,7 @@ class _MsgDropdownChipState<T> extends State<MsgDropdownChip<T>> {
 OutlinedBorder _chipShape(double t, Color outline, bool selected) {
   final pill = StadiumBorder(side: BorderSide(color: outline));
   final squircle = RoundedRectangleBorder(
-    borderRadius: BorderRadius.circular(12),
+    borderRadius: BorderRadius.circular(MsgShape.medium),
     side: BorderSide(color: selected ? outline.withValues(alpha: 0) : outline),
   );
   if (t <= 0) return pill;

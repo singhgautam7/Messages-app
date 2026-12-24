@@ -169,7 +169,7 @@ class _MsgBottomSheetState extends State<MsgBottomSheet> {
     final cs = theme.colorScheme;
 
     return Container(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       decoration: BoxDecoration(
         color: cs.surfaceContainerLow,
         borderRadius: MsgShape.sheetR,

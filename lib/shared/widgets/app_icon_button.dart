@@ -174,7 +174,7 @@ class AppIconButton extends StatelessWidget {
             right: 6,
             child: IgnorePointer(
               child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 200),
+                duration: MsgMotion.of(context, MsgMotion.fxDefault),
                 switchInCurve: Curves.easeOutBack,
                 switchOutCurve: Curves.easeIn,
                 transitionBuilder: (child, anim) =>

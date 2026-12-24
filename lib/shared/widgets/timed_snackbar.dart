@@ -276,7 +276,7 @@ class _MsgSnackBarWidgetState extends State<_MsgSnackBarWidget>
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final topPadding = MediaQuery.of(context).padding.top;
+    final topPadding = MediaQuery.paddingOf(context).top;
 
     return Positioned(
       top: topPadding + MsgSpace.sm,
