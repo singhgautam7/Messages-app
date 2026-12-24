@@ -65,8 +65,9 @@ class _ThemePageState extends ConsumerState<ThemePage> {
               borderRadius: MsgShape.largeR,
               border: Border.all(color: highlighted ? cs.primary : cs.outlineVariant, width: highlighted ? 2 : 1),
             ),
-            child: Opacity(
+            child: AnimatedOpacity(
               opacity: onChanged == null ? disabledOpacity : 1,
+              duration: MsgMotion.levelOf(context) == MotionLevel.off ? Duration.zero : MsgMotion.fast,
               child: Row(
                 spacing: MsgSpace.md,
                 children: [

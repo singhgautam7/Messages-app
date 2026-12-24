@@ -6,6 +6,7 @@ import '../../core/motion/motion.dart';
 import '../../core/settings/setting_def.dart';
 import '../../core/settings/settings_store.dart';
 import '../../core/theme/app_theme.dart';
+import '../../shared/widgets/animated_amount.dart';
 import '../../shared/widgets/app_button.dart';
 import '../../shared/widgets/msg_bottom_sheet.dart';
 import '../../shared/widgets/msg_ink_well.dart';
@@ -280,7 +281,7 @@ class _SliderSheetState extends State<_SliderSheet> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(d.display(_value.round()), style: Theme.of(context).textTheme.titleLarge),
+          AnimatedValueText(value: _value, text: d.display(_value.round()), style: Theme.of(context).textTheme.titleLarge),
           Slider(
             value: _value,
             min: d.min!.toDouble(),

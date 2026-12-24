@@ -181,18 +181,31 @@ class RowShell extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(label, style: tt.titleMedium!.copyWith(color: cs.onSurface)),
-                  if (line case final l?) Text(l, style: tt.bodyMedium!.copyWith(color: cs.onSurfaceVariant)),
-                  if (value case final v?)
-                    Text(
-                      v,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: tt.bodyMedium!.copyWith(
-                        color: cs.primary,
-                        fontWeight: FontWeight.w500,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
+                  // Both turn into their new words when the setting behind them changes.
+                  MsgReveal(
+                    axis: Axis.horizontal,
+                    alignment: Alignment.topLeft,
+                    child: line == null
+                        ? null
+                        : Text(key: ValueKey(line), line!, style: tt.bodyMedium!.copyWith(color: cs.onSurfaceVariant)),
+                  ),
+                  MsgReveal(
+                    axis: Axis.horizontal,
+                    alignment: Alignment.topLeft,
+                    child: value == null
+                        ? null
+                        : Text(
+                            key: ValueKey(value),
+                            value!,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: tt.bodyMedium!.copyWith(
+                              color: cs.primary,
+                              fontWeight: FontWeight.w500,
+                              fontFeatures: const [FontFeature.tabularFigures()],
+                            ),
+                          ),
+                  ),
                 ],
               ),
             ),
@@ -204,8 +217,9 @@ class RowShell extends StatelessWidget {
     return MergeSemantics(
       child: Semantics(
         enabled: enabled,
-        child: Opacity(
+        child: AnimatedOpacity(
           opacity: enabled ? 1 : disabledOpacity,
+          duration: MsgMotion.levelOf(context) == MotionLevel.off ? Duration.zero : MsgMotion.fast,
           child: onTap == null ? body : MsgInkWell.row(onTap: onTap, child: body),
         ),
       ),

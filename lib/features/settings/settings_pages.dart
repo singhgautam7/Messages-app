@@ -86,26 +86,33 @@ class _SettingsIndexPageState extends State<SettingsIndexPage> {
             MsgHeaderPage.sliverGap(),
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(MsgSpace.screenMargin, MsgSpace.xs, MsgSpace.screenMargin, 0),
-              sliver: query.isNotEmpty
-                  ? _SearchHits(query)
-                  : SliverList.list(
-                      children: [
-                        for (final MapEntry(key: group, value: pages) in settingsIndex.entries)
-                          _Block(
-                            title: group.startsWith('_') ? null : group,
-                            children: [
-                              for (final MapEntry(key: name, value: info) in pages.entries)
-                                RowShell(
-                                  icon: info.icon,
-                                  label: name,
-                                  line: info.line,
-                                  trailing: const Icon(Icons.chevron_right_rounded),
-                                  onTap: () => context.push(Routes.settingsPage(name)),
-                                ),
-                            ],
-                          ),
-                      ],
-                    ),
+              // The pages and what was found turn into each other. Both are short, so no lazy list.
+              sliver: SliverToBoxAdapter(
+                child: MsgReveal(
+                  child: query.isNotEmpty
+                      ? _SearchHits(key: const ValueKey('hits'), query)
+                      : Column(
+                          key: const ValueKey('index'),
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (final MapEntry(key: group, value: pages) in settingsIndex.entries)
+                              _Block(
+                                title: group.startsWith('_') ? null : group,
+                                children: [
+                                  for (final MapEntry(key: name, value: info) in pages.entries)
+                                    RowShell(
+                                      icon: info.icon,
+                                      label: name,
+                                      line: info.line,
+                                      trailing: const Icon(Icons.chevron_right_rounded),
+                                      onTap: () => context.push(Routes.settingsPage(name)),
+                                    ),
+                                ],
+                              ),
+                          ],
+                        ),
+                ),
+              ),
             ),
             SliverToBoxAdapter(child: SizedBox(height: MsgSpace.xxl + systemNavBarInset(context))),
           ],
@@ -117,7 +124,7 @@ class _SettingsIndexPageState extends State<SettingsIndexPage> {
 
 /// What the header search found: the row, its page, and a tap to go there.
 class _SearchHits extends ConsumerWidget {
-  const _SearchHits(this.query);
+  const _SearchHits(this.query, {super.key});
   final String query;
 
   @override
@@ -127,29 +134,29 @@ class _SearchHits extends ConsumerWidget {
       for (final d in ref.watch(catalogProvider).search(query))
         if (!hidden.contains(d.key)) d,
     ];
-    if (hits.isEmpty) {
-      return const SliverToBoxAdapter(
-        child: MsgEmptyState(
-          icon: Icons.search_off_rounded,
-          title: 'No matches',
-          description: 'Try another word, like sound, SIM or backup.',
-        ),
-      );
-    }
-    return SliverToBoxAdapter(
-      child: MsgGroup(
-        children: [
-          for (final d in hits)
-            RowShell(
-              key: ValueKey(d.key),
-              icon: rowIcons[d.key],
-              label: d.label,
-              line: d.pagePath.join(', '),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => context.push(Routes.settingsPage(d.page, highlight: d.key)),
+    // As the words are typed, one list of rows turns into the next.
+    return MsgReveal(
+      child: hits.isEmpty
+          ? const MsgEmptyState(
+              key: ValueKey('none'),
+              icon: Icons.search_off_rounded,
+              title: 'No matches',
+              description: 'Try another word, like sound, SIM or backup.',
+            )
+          : MsgGroup(
+              key: ValueKey([for (final d in hits) d.key].join()),
+              children: [
+                for (final d in hits)
+                  RowShell(
+                    key: ValueKey(d.key),
+                    icon: rowIcons[d.key],
+                    label: d.label,
+                    line: d.pagePath.join(', '),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => context.push(Routes.settingsPage(d.page, highlight: d.key)),
+                  ),
+              ],
             ),
-        ],
-      ),
     );
   }
 }
@@ -186,7 +193,7 @@ class _LastExport extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ms = ref.watch(backupProvider.select((s) => s.valueOrNull?.lastExportMs ?? 0));
-    return MsgInfoLine(text: 'Last export: ${ms == 0 ? 'never' : formatDate(ms)}');
+    return MsgReveal(child: MsgInfoLine(key: ValueKey(ms), text: 'Last export: ${ms == 0 ? 'never' : formatDate(ms)}'));
   }
 }
 
@@ -306,7 +313,7 @@ class SwipePage extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   spacing: MsgSpace.md,
                   children: [
-                    SwipePicture(action: value, right: d.key == 'home.swipeRight'),
+                    MsgReveal(child: SwipePicture(key: ValueKey(value), action: value, right: d.key == 'home.swipeRight')),
                     Row(
                       children: [
                         Expanded(
@@ -314,7 +321,11 @@ class SwipePage extends ConsumerWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(d.label, style: tt.titleMedium!.copyWith(color: cs.onSurface)),
-                              Text(d.display(value), style: tt.bodyMedium!.copyWith(color: cs.onSurfaceVariant)),
+                              MsgReveal(
+                                axis: Axis.horizontal,
+                                alignment: Alignment.centerLeft,
+                                child: Text(key: ValueKey(value), d.display(value), style: tt.bodyMedium!.copyWith(color: cs.onSurfaceVariant)),
+                              ),
                             ],
                           ),
                         ),
