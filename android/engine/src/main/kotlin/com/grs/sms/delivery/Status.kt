@@ -31,7 +31,7 @@ internal class Reader(private val plain: String, private val sentences: List<Sen
 
     fun read(): Reading {
         for (s in sentences) {
-            if (s.words[0].has(POLICY)) break
+            if (s.words[0].has(POLICY) && s.words.none { it.isId }) break
             if (!s.question) sentence(s)
         }
         if (collectable && facts.none { it.status == SHIPPED || it.status.step >= 5 || it.status == HELD }) facts += Fact(READY_FOR_PICKUP, 0, true)
@@ -106,7 +106,8 @@ internal class Reader(private val plain: String, private val sentences: List<Sen
         val next = (i + 1 until w.size).firstOrNull { w[it].event != null && !joined(w, i, it) } ?: w.size
         val last = (i - 1 downTo 0).firstOrNull { w[it].event != null && !joined(w, it, i) } ?: -1
         return if (isHindi(w, i)) w.subList(last + 1, i) + w.subList(i + 1, next).filter { it.part == w[i].part }
-        else w.subList(i + 1, next)
+        // "NAGPUR HUB pahucha": nothing follows, so the place was said first.
+        else w.subList(i + 1, next).ifEmpty { if (w[i].event == REACH) w.subList(last + 1, i) else emptyList() }
     }
 
     /** "ship kar", "delivery ke liye nikla": two events of one statement. */
@@ -294,7 +295,7 @@ internal class Reader(private val plain: String, private val sentences: List<Sen
                 home || w.getOrNull(i + 1)?.low.orEmpty() == "by" || w.take(i).any { it.has(YOU) } -> DELIVERED
                 near(HUB) -> IN_TRANSIT
                 paid(w, i) -> null
-                w.any { it.has(ORDER) || it.isId } -> ORDERED
+                w.any { it.has(ORDER) || it.isId } -> if (fromCarrier) IN_TRANSIT else ORDERED
                 w.any { it.has(THING) } -> if (isHindi(w, i)) DELIVERED else SHIPPED
                 else -> null
             }

@@ -42,7 +42,7 @@ internal val FROM = setOf("se", "से")
 private val YOURS = setOf("your", "ur", "aapka", "aapki", "aapke", "apka", "apki", "apke", "आपका", "आपकी", "आपके", "the")
 private val CARRIED_BY = setOf("via", "with", "through", "by", "to")
 private val HOLDS = setOf("paas", "haath", "hath", "ko", "को", "पास", "हाथ", "करेगा", "karega")
-private val NUMBERED = setOf("awb", "tracking", "track", "waybill", "docket", "consignment", "trk")
+private val NUMBERED = setOf("awb", "tracking", "track", "waybill", "docket", "trk")
 
 internal fun namesIn(sentences: List<Sentence>, hosts: List<String>, sender: String, headers: Set<String>): Names {
     val shops = LinkedHashMap<String, String>()

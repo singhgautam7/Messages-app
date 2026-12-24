@@ -6,7 +6,7 @@ import com.grs.sms.sorting.Senders
 import java.text.Normalizer
 
 /** A word of a text that may be an ID. [value] is upper case without spaces and hyphens. No [shape]: only another text can say. */
-internal class Id(val value: String, val label: Label, val shape: Label) {
+internal class Id(val value: String, val label: Label, val shape: Label, val weak: Boolean = false) {
     enum class Label { TRACKING, ORDER, NONE }
 }
 
@@ -70,14 +70,20 @@ internal fun extract(t: ParcelText, headers: Set<String>): Facts {
     val reading = Reader(plain, sentences, fromCarrier, food).read()
     // Somebody else's tracking number with the order's: it was handed over.
     val handed = ids.any { it.label == Id.Label.TRACKING || it.shape == Id.Label.TRACKING } && names.couriers.isNotEmpty()
-    val status = reading.status ?: if (handed && ids.distinctBy { it.value }.size > 1 && !fromCarrier) SHIPPED else null
+    val due = expectedDay(fold(reading.stated), reading.status, t)
+    // Somebody who carries it and only says when it is due has it on the way.
+    val status = reading.status ?: when {
+        handed && ids.distinctBy { it.value }.size > 1 && !fromCarrier -> SHIPPED
+        fromCarrier && due != null -> IN_TRANSIT
+        else -> null
+    }
     return Facts(
         text = t,
         sender = sender,
         ids = ids,
         status = status,
         returning = reading.returning,
-        expectedDay = expectedDay(fold(reading.stated), status, t),
+        expectedDay = due,
         cash = cashIn(low),
         code = if (t.category == Category.OTP) codeIn(low) else null,
         item = names.item,
@@ -120,6 +126,7 @@ private fun idsIn(plain: String): List<Id> = TOKEN.findAll(plain).mapNotNull { m
     if (digits < 2 || value.length > 30 || UNIT.matches(value) || ACCOUNT.matches(upper)) return@mapNotNull null
     if (NOT_ID_BEFORE.containsMatchIn(before) || before.endsWith("*") || before.endsWith("..")) return@mapNotNull null
     if (digits == value.length && digits < 5 && COUNTED.containsMatchIn(fold(plain.substring(m.range.last + 1, minOf(plain.length, m.range.last + 12))))) return@mapNotNull null
+    val weak = !TRACKING_LABEL.containsMatchIn(before) && !ORDER_LABEL.containsMatchIn(before)
     val label = when {
         TRACKING_LABEL.containsMatchIn(before) -> Id.Label.TRACKING
         ORDER_LABEL.containsMatchIn(before) -> Id.Label.ORDER
@@ -133,7 +140,7 @@ private fun idsIn(plain: String): List<Id> = TOKEN.findAll(plain).mapNotNull { m
         else -> Id.Label.ORDER
     }
     if (label == Id.Label.NONE && !(if (number) digits >= 6 && !PHONE_BEFORE.containsMatchIn(before) else digits >= 3 && SHAPED.matches(upper))) return@mapNotNull null
-    Id(value, label, shape)
+    Id(value, label, shape, weak && label == Id.Label.TRACKING)
 }.toList()
 
 private val LINK_ORDER = Regex("order[_-]?(?:id|no)?[=/]([A-Za-z0-9-]{4,30})", RegexOption.IGNORE_CASE)

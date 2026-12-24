@@ -48,7 +48,8 @@ private fun accept(card: Card, was: ParcelStatus?, wasMs: Long, f: Facts): Parce
 internal fun parcel(card: Card, s: Settings, index: Map<Card, Int>): Parcel {
     val steps = steps(card)
     val last = steps.lastOrNull()
-    val status = last?.status ?: if (card.returnCard) PICKUP_SCHEDULED else ORDERED
+    val status = last?.status ?: // A tracking number is given when somebody takes the parcel.
+        if (card.returnCard) PICKUP_SCHEDULED else if (card.tracking != null) SHIPPED else ORDERED
     val facts = card.facts
     val expected = facts.lastOrNull { it.expectedDay != null }?.expectedDay
     val food = facts.any { it.food }

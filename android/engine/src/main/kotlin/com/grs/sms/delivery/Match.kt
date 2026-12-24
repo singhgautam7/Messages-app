@@ -58,8 +58,9 @@ internal class Matcher(private val overrides: List<Override>) {
     /** What an ID is called anywhere, it is everywhere. Then what its sender or its neighbour makes it, then its shape. */
     private fun nameKinds(facts: List<Facts>) {
         val kinds = HashMap<String, Id.Label>()
-        for (f in facts) for (id in f.ids) {
-            if (id.label == Id.Label.TRACKING || id.label == Id.Label.ORDER && kinds[id.value] == null) kinds[id.value] = id.label
+        // "the packet (SM-1)" is weaker than any text that calls it an order or a tracking number.
+        for (f in facts.sortedBy { x -> x.ids.any { it.weak } }) for (id in f.ids) {
+            if (id.label == Id.Label.TRACKING && !id.weak || id.label != Id.Label.NONE && kinds[id.value] == null) kinds[id.value] = id.label
         }
         val named = facts.flatMapTo(HashSet()) { it.names.couriers.keys }
         val carriers = facts.map { it.sender }.filterTo(HashSet()) { s -> named.any { sameName(it, s) } }
@@ -182,7 +183,8 @@ internal class Matcher(private val overrides: List<Override>) {
             val open = mine.filter { it.returnCard == returns && shopsAgree(f, it) && couldFollow(f, it) }
             // One open parcel: nothing may speak against it. Several: something must speak for one of them.
             open.singleOrNull()?.let { return if (itemsAgree(f, it)) add(f, it, LinkedBy.SENDER) else create(f, emptyList()) }
-            open.filter { it.items.isNotEmpty() && f.item != null && itemsAgree(f, it) }.singleOrNull()?.let { return add(f, it, LinkedBy.SENDER) }
+            val words = f.item?.let(::itemWords).orEmpty()
+            open.filter { c -> words.any { a -> c.items.any { sameName(a, it) } } }.singleOrNull()?.let { return add(f, it, LinkedBy.SENDER) }
             return create(f, open)
         }
         create(f, emptyList())
