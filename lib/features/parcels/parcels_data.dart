@@ -99,7 +99,7 @@ String statusTime(int epochMs, {required DateTime now, required bool h24}) {
 
 /// `ParcelStatus.id` of the engine.
 abstract final class ParcelStatusId {
-  static const readyForPickup = 6, delivered = 7, delayed = 8, failed = 9, cancelled = 11, returning = 12, pickupBooked = 14;
+  static const readyForPickup = 6, delivered = 7, delayed = 8, failed = 9, cancelled = 11, returning = 12, returned = 13, pickupBooked = 14;
 }
 
 /// The line under the status, or null.

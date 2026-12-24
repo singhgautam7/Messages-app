@@ -109,6 +109,8 @@ class ParcelSurface extends StatelessWidget {
   }
 }
 
+const _stopped = {ParcelStatusId.cancelled, ParcelStatusId.returning, ParcelStatusId.returned};
+
 /// One parcel, in every state of board CardStates.
 class DeliveryCard extends ConsumerWidget {
   const DeliveryCard(this.card, {this.actions = true, super.key});
@@ -222,7 +224,8 @@ press: PressKind.card,
                     ),
                 ],
               ),
-              if (!card.food && !asking) StepLine(done: card.done, steps: card.steps, delivered: delivered, landing: closing),
+              // A parcel that will not arrive has no way left to show (board CardStates).
+              if (!card.food && !asking && (closing || !_stopped.contains(card.status))) StepLine(done: card.done, steps: card.steps, delivered: delivered, landing: closing),
               if (asking)
                 status('Did this arrive?', t.problem, 'Last text ${weekDate(card.lastMs)}')
               else

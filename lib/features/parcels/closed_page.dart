@@ -69,6 +69,7 @@ class ClosedDeliveriesPage extends ConsumerWidget {
                             leading: const MsgIconTile(icon: Icons.inventory_2_outlined, tone: MsgTone.primary),
                             title: c.title,
                             subtitle: _line(c),
+                            subtitleLines: 2,
                             trailing: Text(weekDate(c.closedMs), style: Theme.of(context).textTheme.bodyMedium!.copyWith(color: cs.onSurfaceVariant)),
                             onTap: () => context.push(parcelPath(c.id)),
                             onLongPress: () => reopenParcel(context, c),

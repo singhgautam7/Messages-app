@@ -198,6 +198,28 @@ void main() {
     await t.tap(find.text('Show all'));
     await settle(t);
   });
+  board('delivery_states_end', () => [
+    state(30, 'Blender', 10, 'Held', done: 4),
+    state(31, 'Pressure cooker', 11, 'Cancelled', done: 3),
+    state(32, 'Desk lamp', 13, 'Returned', done: 5),
+    kurta(),
+  ], height: 1400, open: (t) async {
+    await t.tap(find.text('Show all'));
+    await settle(t);
+  });
+  for (final mode in ['light', 'dark']) {
+    testWidgets('delivery_closed_states $mode', (t) async {
+      final a = api(all());
+      when(() => a.closed(any(), any(), any())).thenAnswer((_) async => [
+        closed(9, 'Bedsheet set', 'Delivered', 2),
+        closed(8, 'Blender', 'Shipped', -2, state: ParcelsState.history),
+        closed(7, 'Water bottle', 'Cancelled', -4),
+        closed(6, 'Desk lamp', 'Returned', -6),
+      ]);
+      await openApp(t, a, mode: mode, path: Routes.closedDeliveries);
+      await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/delivery_closed_states.$mode.png'));
+    });
+  }
   board('delivery_asking', () => [quiet()]);
   board('delivery_menu', all, open: (t) async {
     await t.tap(find.bySemanticsLabel('Card actions').first);
@@ -215,15 +237,21 @@ void main() {
 
   testWidgets('Show all spreads from the stack and Stack gathers again', (t) async {
     await openApp(t, api(all()), motion: 'expressive');
+    Finder card(int id) => find.byWidgetPredicate((w) => w is DeliveryCard && w.card.id == id);
+    double top(int id) => t.getTopLeft(card(id)).dy;
     final stacked = t.getTopLeft(find.byType(DeliveryCard).last).dy;
     await t.tap(find.text('Show all'));
     await t.pump();
+    // The first card has not jumped to its place under the header.
+    expect(top(1), moreOrLessEquals(stacked, epsilon: 1));
     await t.pump(const Duration(milliseconds: 16));
-    final leaving = t.getTopLeft(find.byType(DeliveryCard).at(1)).dy;
+    final leaving = top(2);
+    // The next one is solid, under the first: a travel, not a fade.
+    expect(t.widget<Opacity>(find.ancestor(of: card(2), matching: find.byType(Opacity)).first).opacity, 1);
     await settle(t);
-    final placed = t.getTopLeft(find.byType(DeliveryCard).at(1)).dy;
-    expect(placed, greaterThan(leaving));
+    expect(top(2), greaterThan(leaving));
     expect(leaving, lessThan(stacked + 100));
+    expect(top(1), greaterThan(stacked));
     await t.tap(find.text('Stack'));
     await settle(t);
     expect(find.text('Show all'), findsOneWidget);

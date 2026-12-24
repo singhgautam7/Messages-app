@@ -27,7 +27,7 @@ class _DeliveryStackState extends ConsumerState<DeliveryStack> with TickerProvid
   late final AnimationController _x = AnimationController.unbounded(vsync: this);
   /// 0 where the stack is, 1 with every card in its place in the list.
   late final AnimationController _spread = AnimationController(vsync: this);
-  final _first = GlobalKey();
+  final _column = GlobalKey();
   int _index = 0;
   bool _all = false;
   bool _leaving = false;
@@ -47,7 +47,11 @@ class _DeliveryStackState extends ConsumerState<DeliveryStack> with TickerProvid
       : curve.settle + MsgMotion.staggerStep * math.min(count - 1, 8);
 
   void _showAll(int count) {
-    setState(() => _all = true);
+    // The list starts at the first card, and gathering lands on it.
+    setState(() {
+      _all = true;
+      _index = 0;
+    });
     if (MsgMotion.levelOf(context) == MotionLevel.off) return;
     _spread
       ..duration = _travel(count, MsgMotion.defaultCurve)
@@ -66,7 +70,11 @@ class _DeliveryStackState extends ConsumerState<DeliveryStack> with TickerProvid
     });
   }
 
-  /// One card of the list, on its way from or to the stack.
+  /// How far the header pushes the first place in the list down, before anything is laid out.
+  static const _header = MsgSpace.tapTarget + MsgSpace.cardGap;
+
+  /// One card of the list, on its way from or to the stack. It never fades: every card starts where the stack's
+  /// is, under the first one, and travels to its place.
   Widget _travelling(int i, int count, Widget child) => AnimatedBuilder(
     animation: _spread,
     child: child,
@@ -82,14 +90,13 @@ class _DeliveryStackState extends ConsumerState<DeliveryStack> with TickerProvid
         ((gone - MsgMotion.staggerStep.inMicroseconds * math.min(i, 8)) / curve.settle.inMicroseconds).clamp(0.0, 1.0),
       );
       final shown = gathering ? 1 - p : p;
-      // Every card sits where the first one is while stacked. Before the first layout it is not drawn.
       final me = context.findRenderObject() as RenderBox?;
-      final top = _first.currentContext?.findRenderObject() as RenderBox?;
-      final back = me != null && top != null && me.hasSize && top.hasSize
-          ? top.localToGlobal(Offset.zero).dy - me.localToGlobal(Offset.zero).dy
-          : 0.0;
+      final column = _column.currentContext?.findRenderObject() as RenderBox?;
+      final laidOut = me != null && column != null && me.attached && me.hasSize && column.hasSize;
+      final back = laidOut ? column.localToGlobal(Offset.zero).dy - me.localToGlobal(Offset.zero).dy : -_header;
+      // Until the first layout only the first card's place is known. The others are under it anyway.
       return Opacity(
-        opacity: i == 0 ? 1 : (shown * 4).clamp(0.0, 1.0),
+        opacity: i == 0 || laidOut ? 1 : 0,
         child: Transform.translate(offset: Offset(0, back * (1 - shown)), child: child),
       );
     },
@@ -278,34 +285,38 @@ class _DeliveryStackState extends ConsumerState<DeliveryStack> with TickerProvid
     final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: MsgSpace.screenMargin),
+      // Built from the bottom up, so that the first card is painted over the ones travelling from under it.
       child: Column(
+        key: _column,
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
+        verticalDirection: VerticalDirection.up,
         spacing: MsgSpace.cardGap,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text('${cards.length} on the way', style: theme.textTheme.bodyMedium!.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-              ),
-              AppButton(
-                label: 'Stack',
-                type: AppButtonType.text,
-                height: MsgSpace.tapTarget,
-                onPressed: () => _gather(cards.length),
-              ),
-            ],
-          ),
-          for (final (i, c) in cards.indexed)
-            KeyedSubtree(
-              key: ValueKey(c.id),
-              child: _travelling(i, cards.length, i == 0 ? KeyedSubtree(key: _first, child: _card(c)) : _card(c)),
-            ),
           AppButton(
             label: 'Closed deliveries',
             type: AppButtonType.text,
             height: MsgSpace.tapTarget,
             onPressed: () => context.push(Routes.closedDeliveries),
+          ),
+          for (final (i, c) in cards.indexed.toList().reversed)
+            KeyedSubtree(key: ValueKey(c.id), child: _travelling(i, cards.length, _card(c))),
+          FadeTransition(
+            // Without motion the controller never runs.
+            opacity: MsgMotion.levelOf(context) == MotionLevel.off ? kAlwaysCompleteAnimation : _spread,
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text('${cards.length} on the way', style: theme.textTheme.bodyMedium!.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+                ),
+                AppButton(
+                  label: 'Stack',
+                  type: AppButtonType.text,
+                  height: MsgSpace.tapTarget,
+                  onPressed: () => _gather(cards.length),
+                ),
+              ],
+            ),
           ),
         ],
       ),
