@@ -246,7 +246,9 @@ class _RuleEditorState extends ConsumerState<RuleEditorPage> {
                           label: 'Vibration',
                           value: _rule.vibrate ? 'On' : 'Off',
                           onTap: () => setState(() => _rule.vibrate = !_rule.vibrate),
-                          trailing: Switch(value: _rule.vibrate, onChanged: (v) => setState(() => _rule.vibrate = v)),
+                          trailing: MergeSemantics(
+                            child: Semantics(label: 'Vibration', child: Switch(value: _rule.vibrate, onChanged: (v) => setState(() => _rule.vibrate = v))),
+                          ),
                         ),
                       ],
                     ],

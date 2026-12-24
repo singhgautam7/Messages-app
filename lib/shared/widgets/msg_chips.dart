@@ -224,7 +224,7 @@ class MsgChip extends StatelessWidget {
         excludeFromSemantics: true,
         onTap: tap,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: MsgSpace.tapTarget),
+          constraints: const BoxConstraints(minWidth: MsgSpace.tapTarget, minHeight: MsgSpace.tapTarget),
           child: Align(widthFactor: 1, heightFactor: 1, child: chip),
         ),
       ),

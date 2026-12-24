@@ -300,8 +300,12 @@ class _MsgButtonGroupState<T> extends State<MsgButtonGroup<T>>
                       clipBehavior: Clip.antiAlias,
                       child: MsgInkWell(
                         onTap: widget.enabled ? () => _select(o.value) : null,
-                        child: SizedBox(
-                          height: widget.height,
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minWidth: collapsed ? 0 : MsgSpace.tapTarget,
+                            minHeight: widget.height,
+                            maxHeight: widget.height,
+                          ),
                           child: Padding(
                             padding: EdgeInsets.symmetric(horizontal: _hPad),
                             child: collapsed

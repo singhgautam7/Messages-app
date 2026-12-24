@@ -165,6 +165,7 @@ class MsgFormScaffold extends StatelessWidget {
     if (dismissKeyboardOnTap) {
       // tap-exempt: dismiss
       content = GestureDetector(
+        excludeFromSemantics: true,
         onTap: () => FocusScope.of(context).unfocus(),
         behavior: HitTestBehavior.opaque,
         child: content,

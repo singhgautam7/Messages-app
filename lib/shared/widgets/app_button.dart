@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../core/motion/motion.dart';
@@ -181,15 +182,29 @@ class AppButton extends StatelessWidget {
       },
     );
 
-    return Semantics(
+    // A 40 dp button is drawn at 40 and takes a finger on 48.
+    final target = math.max(h, MsgSpace.tapTarget);
+    if (target > h) {
+      button = GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onTap: disabled ? null : onPressed,
+        child: Padding(padding: EdgeInsets.symmetric(vertical: (target - h) / 2), child: button),
+      );
+    }
+
+    final Widget out = Semantics(
+      container: target > h,
       button: true,
       enabled: !disabled,
+      onTap: target > h && !disabled ? onPressed : null,
       child: SizedBox(
         width: fullWidth ? double.infinity : width,
-        height: h,
+        height: target,
         child: button,
       ),
     );
+    return target > h ? MergeSemantics(child: out) : out;
   }
 }
 

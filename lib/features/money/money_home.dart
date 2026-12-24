@@ -89,7 +89,8 @@ class MoneyHomeSliver extends ConsumerWidget {
     final unknown = home.banks.where((b) => b.kind == 3).toList();
     Widget section(String title, Widget card, {Widget? action}) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [MsgSectionHeader(title: title, trailing: action), card],
+      // The action is 48 dp tall by itself, so the gap under the header goes.
+      children: [MsgSectionHeader(title: title, trailing: action, padding: action == null ? const EdgeInsets.only(bottom: MsgSpace.sectionHeaderGap) : EdgeInsets.zero), card],
     );
     Widget banksCard(List<MoneyBank> list) => MsgGroup(
       children: [for (final b in list) _BankRow(b, key: ValueKey('${home.month} ${b.name}'), soFar: soFar)],

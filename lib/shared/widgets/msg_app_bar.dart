@@ -238,7 +238,7 @@ class _MsgAppBarState extends State<MsgAppBar> {
     }
     if (w.onTitleLongPress != null && titleWidget != null) {
       // tap-exempt: a hidden shortcut with no visible press state
-      titleWidget = GestureDetector(onLongPress: w.onTitleLongPress, child: titleWidget);
+      titleWidget = GestureDetector(excludeFromSemantics: true, onLongPress: w.onTitleLongPress, child: titleWidget);
     }
     Widget titleSlot = Align(
       alignment: AlignmentDirectional.centerStart,

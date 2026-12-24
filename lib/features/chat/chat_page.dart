@@ -985,7 +985,8 @@ class _ChatPageState extends ConsumerState<ChatPage> with WidgetsBindingObserver
         for (final s in _scheduled)
           Padding(
             padding: const EdgeInsets.fromLTRB(MsgSpace.lg, MsgSpace.sm, MsgSpace.lg, 0),
-            child: Semantics(
+            child: MergeSemantics(
+              child: Semantics(
               button: true,
               onTapHint: 'Scheduled messages',
               child: GestureDetector(
@@ -1004,6 +1005,7 @@ class _ChatPageState extends ConsumerState<ChatPage> with WidgetsBindingObserver
                   ),
                 ),
               ),
+            ),
             ),
           ),
       ],
@@ -1302,10 +1304,14 @@ class _SelectionBar extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: MsgSpace.lg),
         child: Container(
-          height: 56,
+          constraints: const BoxConstraints(minHeight: 56),
+          width: double.infinity,
           decoration: BoxDecoration(color: cs.inverseSurface, borderRadius: MsgShape.cardR),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          // Wraps at a large font instead of running off the side.
+          child: Wrap(
+            alignment: WrapAlignment.spaceEvenly,
+            runAlignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               for (final (icon, label, c) in const [
                 (Icons.content_copy_rounded, 'Copy', MessageChoice.copy),

@@ -216,7 +216,8 @@ class _LinkTextState extends State<LinkText> {
     spans.add(TextSpan(text: widget.text.substring(at)));
     final text = Text.rich(key: _paragraph, TextSpan(children: spans), style: widget.style);
     // Only where there is a link: else the bubble's own long press does it.
-    return _links.isEmpty ? text : GestureDetector(onLongPressStart: _held, child: text);
+    // A screen reader holds the bubble; this is only for the finger on a link.
+    return _links.isEmpty ? text : GestureDetector(excludeFromSemantics: true, onLongPressStart: _held, child: text);
   }
 }
 

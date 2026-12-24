@@ -281,14 +281,19 @@ class _RuleRow extends ConsumerWidget {
               ),
             ),
             const SizedBox(width: MsgSpace.sm),
-            Switch(
-              value: rule.on,
-              onChanged: (on) {
-                final next = copyRule(rule)..on = on;
-                final rules = ref.read(rulesProvider).requireValue.rules;
-                ref.read(rulesProvider.notifier).show([for (final r in rules) r.id == next.id ? next : r]);
-                ref.read(rulesApiProvider).save(next, null);
-              },
+            MergeSemantics(
+              child: Semantics(
+                label: 'Rule on',
+                child: Switch(
+                  value: rule.on,
+                  onChanged: (on) {
+                    final next = copyRule(rule)..on = on;
+                    final rules = ref.read(rulesProvider).requireValue.rules;
+                    ref.read(rulesProvider.notifier).show([for (final r in rules) r.id == next.id ? next : r]);
+                    ref.read(rulesApiProvider).save(next, null);
+                  },
+                ),
+              ),
             ),
           ],
         ),

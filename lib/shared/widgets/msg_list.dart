@@ -88,15 +88,23 @@ class MsgSectionAction extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     // tap-exempt: text link
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 2),
-        child: Text(
-          label,
-          style: theme.textTheme.labelLarge!.copyWith(
-            color: theme.colorScheme.primary,
+    return Semantics(
+      button: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: MsgSpace.tapTarget, minHeight: MsgSpace.tapTarget),
+          child: Align(
+            alignment: AlignmentDirectional.centerEnd,
+            widthFactor: 1,
+            heightFactor: 1,
+            child: Text(
+              label,
+              style: theme.textTheme.labelLarge!.copyWith(
+                color: theme.colorScheme.primary,
+              ),
+            ),
           ),
         ),
       ),

@@ -373,7 +373,7 @@ class _TermsState extends State<_Terms> {
               ),
           ],
         ),
-        Row(
+        Wrap(
           spacing: MsgSpace.sm,
           children: [
             AppButton(label: 'Terms', type: AppButtonType.text, height: 48, onPressed: () => context.push(termsPath)),

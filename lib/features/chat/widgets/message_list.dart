@@ -212,12 +212,15 @@ class _Selectable extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    return Semantics(
+    // One node: the tick and what it ticks.
+    return MergeSemantics(
+      child: Semantics(
       checked: chosen,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: Container(
+          constraints: const BoxConstraints(minHeight: MsgSpace.tapTarget),
           decoration: BoxDecoration(color: chosen ? cs.secondaryContainer : cs.secondaryContainer.withValues(alpha: 0), borderRadius: MsgShape.largeR),
           child: Row(
             children: [
@@ -229,6 +232,7 @@ class _Selectable extends StatelessWidget {
             ],
           ),
         ),
+      ),
       ),
     );
   }
