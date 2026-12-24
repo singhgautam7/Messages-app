@@ -218,7 +218,23 @@ class _MsgAppBarState extends State<MsgAppBar> {
 
     Widget? titleWidget;
     if (title != null) {
-      titleWidget = _FitTitle(title, theme.textTheme.titleLarge!.copyWith(color: cs.onSurface));
+      final off = MsgMotion.levelOf(context) == MotionLevel.off;
+      // "Messages" turns into "2 selected".
+      titleWidget = AnimatedSwitcher(
+        duration: off ? Duration.zero : MsgMotion.fast,
+        reverseDuration: off ? Duration.zero : MsgMotion.instant,
+        switchInCurve: MsgMotion.curveEffects,
+        switchOutCurve: MsgMotion.curveEffects,
+        layoutBuilder: (current, previous) => Stack(
+          alignment: AlignmentDirectional.centerStart,
+          fit: StackFit.passthrough,
+          children: [
+            for (final p in previous) ExcludeSemantics(child: p),
+            ?current,
+          ],
+        ),
+        child: _FitTitle(title, theme.textTheme.titleLarge!.copyWith(color: cs.onSurface), key: ValueKey(title)),
+      );
     }
 
     final left =
@@ -470,7 +486,7 @@ class _MsgAppBarState extends State<MsgAppBar> {
 
 /// The screen title: shrinks to 17 to stay on one line, then takes two, and only then is cut.
 class _FitTitle extends StatelessWidget {
-  const _FitTitle(this.title, this.style);
+  const _FitTitle(this.title, this.style, {super.key});
   final String title;
   final TextStyle style;
 

@@ -573,10 +573,10 @@ class MsgInfoLine extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 16, color: cs.onSurfaceVariant),
+          Icon(icon, size: 20, color: cs.onSurfaceVariant),
           const SizedBox(width: MsgSpace.sm),
           Expanded(
-            child: Text(text, style: theme.textTheme.bodySmall!.copyWith(color: cs.onSurfaceVariant)),
+            child: Text(text, style: theme.textTheme.bodyMedium!.copyWith(color: cs.onSurfaceVariant)),
           ),
         ],
       ),

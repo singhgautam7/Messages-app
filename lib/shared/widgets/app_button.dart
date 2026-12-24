@@ -94,12 +94,14 @@ class AppButton extends StatelessWidget {
       }
     }
 
-    final textStyle =
-        (large ? theme.textTheme.titleMedium : theme.textTheme.labelLarge)!
-            .copyWith(color: fg);
-    final iconWidget = Icon(icon, size: 20, color: fg);
-
-    final content = Row(
+    // The words change colour with the fill, and a new label or the loader cross-fades in.
+    Widget content(Color fg) {
+      final textStyle =
+          (large ? theme.textTheme.titleMedium : theme.textTheme.labelLarge)!
+              .copyWith(color: fg);
+      final iconWidget = Icon(icon, size: 20, color: fg);
+      return Row(
+      key: ValueKey((label, icon, isLoading)),
       mainAxisAlignment: MainAxisAlignment.center,
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -127,7 +129,8 @@ class AppButton extends StatelessWidget {
           iconWidget,
         ],
       ],
-    );
+      );
+    }
 
     final level = MsgMotion.levelOf(context);
     final fade = level == MotionLevel.off ? MsgMotion.fxInstant : MsgMotion.fxFast;
@@ -168,7 +171,17 @@ class AppButton extends StatelessWidget {
                 ),
               ),
             ),
-            child: Center(widthFactor: 1, heightFactor: 1, child: content),
+            child: Center(
+              widthFactor: 1,
+              heightFactor: 1,
+              child: TweenAnimationBuilder<Color?>(
+                tween: ColorTween(end: fg),
+                duration: fade,
+                curve: MsgMotion.curveEffects,
+                builder: (_, c, _) =>
+                    MsgReveal(axis: Axis.horizontal, alignment: Alignment.center, child: content(c!)),
+              ),
+            ),
           ),
         );
         if (type == AppButtonType.dotted) {

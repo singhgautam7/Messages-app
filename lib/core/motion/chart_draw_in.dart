@@ -20,16 +20,16 @@ class ChartProgress {
   /// Number of bars (bars only).
   final int count;
 
-  static const _barMs = 300;
+  static const _barMs = 220;
 
-  /// Total draw-in time: donut 400, line 400, bars 300 + 30 ms stagger
+  /// Total draw-in time: donut 350, line 350, bars 220 + 30 ms stagger
   /// (at most 6 steps: bars past the 6th rise with the 6th).
   Duration get total => kind == ChartKind.bars
       ? Duration(
           milliseconds: _barMs +
               MsgMotion.staggerStep.inMilliseconds *
                   (math.min(math.max(count, 1), MsgMotion.staggerLimit) - 1))
-      : const Duration(milliseconds: 400);
+      : const Duration(milliseconds: 350);
 
   /// Whole-chart progress on curve.effects (donut sweep, line draw).
   double get t => MsgMotion.curveEffects.transform(linear);

@@ -73,3 +73,20 @@ class SheetButtonSection extends StatelessWidget {
     );
   }
 }
+
+/// Buttons side by side and equally wide (boards TxDetails, ScamWhy, AddTx).
+/// Once the text is too large for that, one above the other.
+class SheetButtonRow extends StatelessWidget {
+  const SheetButtonRow({super.key, required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => MediaQuery.textScalerOf(context).scale(14) >= 21
+      ? Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: MsgSpace.sm,
+          children: children,
+        )
+      : Row(spacing: MsgSpace.sm, children: [for (final c in children) Expanded(child: c)]);
+}
