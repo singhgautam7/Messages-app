@@ -209,6 +209,8 @@ class ThreadApiImpl(
     override suspend fun search(query: SearchQuery, cursor: String?, limit: Long) =
         withContext(io) { found(library().search(query, cursor, limit.toInt())) }
 
+    override suspend fun searchBanks() = withContext(io) { library().searchBanks() }
+
     private fun found(page: Library.Hits): FoundPage {
         val senders = page.messages.map { it.chatId }.distinct().associateWith { library().sender(it) }
         val rows = page.messages.groupBy { senders.getValue(it.chatId).kind == SenderKind.GROUP }

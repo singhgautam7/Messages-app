@@ -40,8 +40,12 @@ class Filters {
     this.starred = false,
     this.hasLink = false,
     this.hasAttachment = false,
+    this.bank,
+    this.tracking,
   });
   final SenderEntry? sender;
+  final String? bank;
+  final String? tracking;
 
   /// What the chip says, and the range in ms.
   final (String, int, int)? date;
@@ -66,6 +70,8 @@ class Filters {
     bool? starred,
     bool? hasLink,
     bool? hasAttachment,
+    String? Function()? bank,
+    String? Function()? tracking,
   }) => Filters(
     sender: sender == null ? this.sender : sender(),
     date: date == null ? this.date : date(),
@@ -78,11 +84,13 @@ class Filters {
     starred: starred ?? this.starred,
     hasLink: hasLink ?? this.hasLink,
     hasAttachment: hasAttachment ?? this.hasAttachment,
+    bank: bank == null ? this.bank : bank(),
+    tracking: tracking == null ? this.tracking : tracking(),
   );
 
   bool get any =>
       sender != null || date != null || from != null || to != null || chip != null || incoming != null || sim != null ||
-      unread || starred || hasLink || hasAttachment;
+      unread || starred || hasLink || hasAttachment || bank != null || tracking != null;
 
   SearchQuery query(String text) => SearchQuery(
     text: text,
@@ -98,6 +106,8 @@ class Filters {
     starred: starred,
     hasLink: hasLink,
     hasAttachment: hasAttachment,
+    bank: bank,
+    tracking: tracking,
   );
 }
 
@@ -417,6 +427,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
       (f.date != null, f.date?.$1 ?? 'Date', _pickDate),
       (f.from != null || f.to != null, amountLabel(f.from, f.to), _pickAmount),
       (f.chip != null, f.chip == null ? 'Category' : chipLabels[f.chip]!, _pickChip),
+      (f.bank != null, f.bank ?? 'Bank', _pickBank),
       (
         f.incoming != null,
         switch (f.incoming) { null => 'In or Out', true => 'In', false => 'Out' },
@@ -432,6 +443,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
       (f.starred, 'Starred', () => _set(f.copyWith(starred: !f.starred))),
       (f.hasLink, 'Has link', () => _set(f.copyWith(hasLink: !f.hasLink))),
       (f.hasAttachment, 'Has attachment', () => _set(f.copyWith(hasAttachment: !f.hasAttachment))),
+      (f.tracking != null, f.tracking ?? 'Tracking ID', _pickTracking),
     ];
     // The ones that are on come first.
     return [
@@ -445,6 +457,37 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     if (_filters.sender != null) return _set(_filters.copyWith(sender: () => null));
     final picked = await showMsgSheet<SenderEntry>(context, builder: (_) => const _SenderSheet());
     if (picked != null && mounted) _set(_filters.copyWith(sender: () => picked));
+  }
+
+  Future<void> _pickBank() async {
+    if (_filters.bank != null) return _set(_filters.copyWith(bank: () => null));
+    final banks = await ref.read(threadApiProvider).searchBanks();
+    if (!mounted) return;
+    final picked = await showMsgSheet<String>(
+      context,
+      builder: (sheet) => MsgBottomSheet(
+        title: 'Bank',
+        child: banks.isEmpty
+            ? const MsgInfoLine(text: 'No bank messages yet.')
+            : MsgGroup(children: [for (final b in banks) MsgListRow(title: b, onTap: () => Navigator.of(sheet).pop(b))]),
+      ),
+    );
+    if (picked != null && mounted) _set(_filters.copyWith(bank: () => picked));
+  }
+
+  Future<void> _pickTracking() async {
+    if (_filters.tracking != null) return _set(_filters.copyWith(tracking: () => null));
+    final picked = await showMsgSheet<String>(
+      context,
+      builder: (_) => _TrackingSheet(
+        count: (id) async => (await ref.read(threadApiProvider).search(
+          _filters.copyWith(tracking: () => id).query(_text.text.trim()),
+          null,
+          1,
+        )).total ?? 0,
+      ),
+    );
+    if (picked != null && mounted) _set(_filters.copyWith(tracking: () => picked));
   }
 
   Future<void> _pickChip() async {
@@ -617,6 +660,61 @@ class _PickSheet extends StatelessWidget {
         for (final c in Chip.values)
           if (c != Chip.all) MsgChip(label: chipLabels[c]!, showCheck: false, onTap: () => Navigator.of(context).pop(c)),
       ],
+    ),
+  );
+}
+
+/// A tracking ID or part of one, and how many messages there are (laid out like board SearchFilter).
+class _TrackingSheet extends StatefulWidget {
+  const _TrackingSheet({required this.count});
+  final Future<int> Function(String) count;
+
+  @override
+  State<_TrackingSheet> createState() => _TrackingSheetState();
+}
+
+class _TrackingSheetState extends State<_TrackingSheet> {
+  final _text = TextEditingController();
+  Timer? _wait;
+  int? _n;
+
+  String get _id => _text.text.toUpperCase().replaceAll(RegExp(r'[\s-]'), '');
+
+  void _changed(String _) {
+    _wait?.cancel();
+    setState(() => _n = null);
+    if (_id.isEmpty) return;
+    _wait = Timer(kSearchDebounce, () async {
+      final id = _id;
+      final n = await widget.count(id);
+      if (mounted && id == _id) setState(() => _n = n);
+    });
+  }
+
+  @override
+  void dispose() {
+    _wait?.cancel();
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => MsgBottomSheet(
+    title: 'Tracking ID',
+    showClose: false,
+    actions: AppButton(
+      label: _n == null ? 'Show messages' : 'Show ${formatCount(_n!)} ${_n == 1 ? 'message' : 'messages'}',
+      type: AppButtonType.primary,
+      fullWidth: true,
+      onPressed: _id.isEmpty ? null : () => Navigator.of(context).pop(_id),
+    ),
+    child: TextField(
+      controller: _text,
+      autofocus: true,
+      autocorrect: false,
+      textCapitalization: TextCapitalization.characters,
+      onChanged: _changed,
+      decoration: const InputDecoration(labelText: 'Tracking ID'),
     ),
   );
 }

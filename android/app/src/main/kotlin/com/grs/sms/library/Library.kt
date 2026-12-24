@@ -457,6 +457,8 @@ class Library(
         return hits(rows, size, if (cursor == null) search.count(q) else null)
     }
 
+    fun searchBanks(): List<String> = search.banks()
+
     fun senders(query: String): List<SenderEntry> {
         val text = query.trim()
         if (text.isEmpty()) return emptyList()

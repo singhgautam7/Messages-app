@@ -124,4 +124,27 @@ void main() {
     await tap(t, find.bySemanticsLabel('Profile and settings'));
     expect(t.takeException(), isNull);
   });
+
+  testWidgets('the Bank and Tracking ID filters ask for what was picked', (t) async {
+    final e = libraryEngine();
+    when(() => e.thread.searchBanks()).thenAnswer((_) async => ['Northway Bank']);
+    await pumpApp(t, e);
+    await go(t, Routes.search);
+    SearchQuery last() => verify(() => e.thread.search(captureAny(), null, 30)).captured.last as SearchQuery;
+    await t.tap(find.text('Bank'));
+    await settle(t);
+    await t.tap(find.text('Northway Bank'));
+    await settle(t);
+    expect(last().bank, 'Northway Bank');
+    await t.scrollUntilVisible(find.text('Tracking ID'), 200, scrollable: find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)));
+    await settle(t);
+    await t.tap(find.text('Tracking ID'));
+    await settle(t);
+    await t.enterText(find.byType(TextField).last, 'sw 00-9');
+    await t.pump(kSearchDebounce);
+    await settle(t);
+    await t.tap(find.textContaining('Show '));
+    await settle(t);
+    expect(last().tracking, 'SW009');
+  });
 }

@@ -1076,6 +1076,8 @@ class SearchQuery {
     required this.starred,
     required this.hasLink,
     required this.hasAttachment,
+    this.bank,
+    this.tracking,
   });
 
   String text;
@@ -1105,6 +1107,12 @@ class SearchQuery {
 
   bool hasAttachment;
 
+  /// As the money screens name it.
+  String? bank;
+
+  /// Part of a parcel's tracking ID, in any case, with or without spaces and hyphens.
+  String? tracking;
+
   List<Object?> _toList() {
     return <Object?>[
       text,
@@ -1120,6 +1128,8 @@ class SearchQuery {
       starred,
       hasLink,
       hasAttachment,
+      bank,
+      tracking,
     ];
   }
 
@@ -1142,6 +1152,8 @@ class SearchQuery {
       starred: result[10]! as bool,
       hasLink: result[11]! as bool,
       hasAttachment: result[12]! as bool,
+      bank: result[13] as String?,
+      tracking: result[14] as String?,
     );
   }
 
@@ -1154,7 +1166,7 @@ class SearchQuery {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(text, other.text) && _deepEquals(chatId, other.chatId) && _deepEquals(fromMs, other.fromMs) && _deepEquals(toMs, other.toMs) && _deepEquals(amountFrom, other.amountFrom) && _deepEquals(amountTo, other.amountTo) && _deepEquals(simSlot, other.simSlot) && _deepEquals(chip, other.chip) && _deepEquals(incoming, other.incoming) && _deepEquals(unread, other.unread) && _deepEquals(starred, other.starred) && _deepEquals(hasLink, other.hasLink) && _deepEquals(hasAttachment, other.hasAttachment);
+    return _deepEquals(text, other.text) && _deepEquals(chatId, other.chatId) && _deepEquals(fromMs, other.fromMs) && _deepEquals(toMs, other.toMs) && _deepEquals(amountFrom, other.amountFrom) && _deepEquals(amountTo, other.amountTo) && _deepEquals(simSlot, other.simSlot) && _deepEquals(chip, other.chip) && _deepEquals(incoming, other.incoming) && _deepEquals(unread, other.unread) && _deepEquals(starred, other.starred) && _deepEquals(hasLink, other.hasLink) && _deepEquals(hasAttachment, other.hasAttachment) && _deepEquals(bank, other.bank) && _deepEquals(tracking, other.tracking);
   }
 
   @override
@@ -3600,6 +3612,25 @@ class ThreadApi {
     )
     ;
     return pigeonVar_replyValue! as FoundPage;
+  }
+
+  /// The banks and senders that have a transaction, for the Bank filter.
+  Future<List<String>> searchBanks() async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.messages.ThreadApi.searchBanks$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return (pigeonVar_replyValue! as List<Object?>).cast<String>();
   }
 }
 

@@ -1105,7 +1105,11 @@ data class SearchQuery (
   val unread: Boolean,
   val starred: Boolean,
   val hasLink: Boolean,
-  val hasAttachment: Boolean
+  val hasAttachment: Boolean,
+  /** As the money screens name it. */
+  val bank: String? = null,
+  /** Part of a parcel's tracking ID, in any case, with or without spaces and hyphens. */
+  val tracking: String? = null
 )
  {
   override fun toString() = "SearchQuery"
@@ -1124,7 +1128,9 @@ data class SearchQuery (
       val starred = pigeonVar_list[10] as Boolean
       val hasLink = pigeonVar_list[11] as Boolean
       val hasAttachment = pigeonVar_list[12] as Boolean
-      return SearchQuery(text, chatId, fromMs, toMs, amountFrom, amountTo, simSlot, chip, incoming, unread, starred, hasLink, hasAttachment)
+      val bank = pigeonVar_list[13] as String?
+      val tracking = pigeonVar_list[14] as String?
+      return SearchQuery(text, chatId, fromMs, toMs, amountFrom, amountTo, simSlot, chip, incoming, unread, starred, hasLink, hasAttachment, bank, tracking)
     }
   }
   fun toList(): List<Any?> {
@@ -1142,6 +1148,8 @@ data class SearchQuery (
       starred,
       hasLink,
       hasAttachment,
+      bank,
+      tracking,
     )
   }
   override fun equals(other: Any?): Boolean {
@@ -1152,7 +1160,7 @@ data class SearchQuery (
       return true
     }
     val other = other as SearchQuery
-    return ApiPigeonUtils.deepEquals(this.text, other.text) && ApiPigeonUtils.deepEquals(this.chatId, other.chatId) && ApiPigeonUtils.deepEquals(this.fromMs, other.fromMs) && ApiPigeonUtils.deepEquals(this.toMs, other.toMs) && ApiPigeonUtils.deepEquals(this.amountFrom, other.amountFrom) && ApiPigeonUtils.deepEquals(this.amountTo, other.amountTo) && ApiPigeonUtils.deepEquals(this.simSlot, other.simSlot) && ApiPigeonUtils.deepEquals(this.chip, other.chip) && ApiPigeonUtils.deepEquals(this.incoming, other.incoming) && ApiPigeonUtils.deepEquals(this.unread, other.unread) && ApiPigeonUtils.deepEquals(this.starred, other.starred) && ApiPigeonUtils.deepEquals(this.hasLink, other.hasLink) && ApiPigeonUtils.deepEquals(this.hasAttachment, other.hasAttachment)
+    return ApiPigeonUtils.deepEquals(this.text, other.text) && ApiPigeonUtils.deepEquals(this.chatId, other.chatId) && ApiPigeonUtils.deepEquals(this.fromMs, other.fromMs) && ApiPigeonUtils.deepEquals(this.toMs, other.toMs) && ApiPigeonUtils.deepEquals(this.amountFrom, other.amountFrom) && ApiPigeonUtils.deepEquals(this.amountTo, other.amountTo) && ApiPigeonUtils.deepEquals(this.simSlot, other.simSlot) && ApiPigeonUtils.deepEquals(this.chip, other.chip) && ApiPigeonUtils.deepEquals(this.incoming, other.incoming) && ApiPigeonUtils.deepEquals(this.unread, other.unread) && ApiPigeonUtils.deepEquals(this.starred, other.starred) && ApiPigeonUtils.deepEquals(this.hasLink, other.hasLink) && ApiPigeonUtils.deepEquals(this.hasAttachment, other.hasAttachment) && ApiPigeonUtils.deepEquals(this.bank, other.bank) && ApiPigeonUtils.deepEquals(this.tracking, other.tracking)
   }
 
   override fun hashCode(): Int {
@@ -1170,6 +1178,8 @@ data class SearchQuery (
     result = 31 * result + ApiPigeonUtils.deepHash(this.starred)
     result = 31 * result + ApiPigeonUtils.deepHash(this.hasLink)
     result = 31 * result + ApiPigeonUtils.deepHash(this.hasAttachment)
+    result = 31 * result + ApiPigeonUtils.deepHash(this.bank)
+    result = 31 * result + ApiPigeonUtils.deepHash(this.tracking)
     return result
   }
 }
@@ -3293,6 +3303,8 @@ interface ThreadApi {
   suspend fun moved(cursor: String?, limit: Long): FoundPage
   suspend fun undoMoved(messageIds: List<Long>): Result
   suspend fun search(query: SearchQuery, cursor: String?, limit: Long): FoundPage
+  /** The banks and senders that have a transaction, for the Bank filter. */
+  suspend fun searchBanks(): List<String>
 
   companion object {
     /** The codec used by ThreadApi. */
@@ -3611,6 +3623,23 @@ interface ThreadApi {
             CoroutineScope(Dispatchers.Main).launch {
               val wrapped: List<Any?> = try {
                 listOf(api.search(queryArg, cursorArg, limitArg))
+              } catch (exception: Throwable) {
+                ApiPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.messages.ThreadApi.searchBanks$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                listOf(api.searchBanks())
               } catch (exception: Throwable) {
                 ApiPigeonUtils.wrapError(exception)
               }

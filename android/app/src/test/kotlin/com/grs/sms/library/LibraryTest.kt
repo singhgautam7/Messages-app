@@ -380,6 +380,43 @@ class LibraryTest {
         assertEquals(listOf("gate"), library.searchHistory())
     }
 
+    @Test fun searchByBankTheWayTheMoneyScreensNameIt() = runBlocking {
+        val (hdfc, other) = add(
+            "VM-HDFCBK-S" to "Rs.300.00 debited from A/c XX4821 at BlueKart", "VM-ABCDEF-S" to "Rs.200.00 debited from A/c XX1111 at BlueKart",
+        )
+        add("+919800000001" to "My HDFC Bank card")
+        readMoney()
+        fun ids(bank: String) = library.search(query().copy(bank = bank), null, 10).messages.map { it.id }
+        assertEquals(listOf("ABCDEF", "HDFC Bank"), library.searchBanks())
+        assertEquals(listOf(hdfc), ids("HDFC Bank"))
+        assertEquals(listOf(other), ids("ABCDEF"))
+        // "Set bank" for an unknown header.
+        fx.db.money().put(com.grs.sms.money.MoneySetEntity(com.grs.sms.money.MoneySetEntity.BANK, "ABCDEF", "HDFC Bank"))
+        assertEquals(setOf(hdfc, other), ids("HDFC Bank").toSet())
+        assertEquals(listOf("HDFC Bank"), library.searchBanks())
+    }
+
+    @Test fun searchByTrackingIdIgnoresCaseSpacesAndHyphens() = runBlocking {
+        val (mine, _, loose) = add(
+            "VM-SWFTEX-S" to "Your parcel has shipped", "VM-SWFTEX-S" to "Another parcel has shipped", "+919800000001" to "SW0009-8811",
+        )
+        parcel(1, "SW00098811", mine)
+        fun ids(id: String) = library.search(query().copy(tracking = id), null, 10).messages.map { it.id }
+        assertEquals(listOf(mine), ids("sw00 098-811"))
+        assertEquals(listOf(mine), ids("98811"))
+        assertTrue(ids("SW000988119").isEmpty())
+        assertTrue(loose > 0)
+    }
+
+    private fun parcel(id: Long, tracking: String, vararg messages: Long) {
+        val sql = fx.db.openHelper.writableDatabase
+        sql.execSQL(
+            "INSERT INTO parcel(id, state, status, status_ms, last_ms, closed_ms, food, return_pickup, linked_by, tracking, steps, maybe, asked) " +
+                "VALUES($id, 0, 0, 0, 0, 0, 0, 0, 0, '$tracking', '', '', 0)",
+        )
+        messages.forEach { sql.execSQL("INSERT INTO parcel_text(message_id, address, country, is_contact, parcel_id, seen) VALUES($it, '', 'IN', 0, $id, 1)") }
+    }
+
     @Test fun searchAnswersInTimeOnTwentyThousandMessages() = runBlocking {
         val rows = (1..20_000).map {
             fx.row(it.toLong(), "VM-BNK${'A' + it % 20}-S", "Rs.${it % 9000}.00 debited from A/c XX4821 at BlueKart message $it", 1_700_000_000_000 + it * 1000L)
@@ -389,13 +426,15 @@ class LibraryTest {
         // The slowest mix: as many texts again that name an amount and are no transaction.
         val chatter = (1..20_000).map { fx.row(100_000L + it, "+9198000${10_000 + it % 50}", "Send me Rs ${it % 9000} please", 1_600_000_000_000 + it * 1000L) }
         chatter.chunked(2000).forEach { fx.index.add(it) }
+        (1..2_000).forEach { parcel(it.toLong(), "SW${100_000 + it}", *LongArray(10) { n -> (it - 1) * 10L + n + 1 }) }
         library.search(query("blue"), null, 30)
-        for (q in listOf(query("blue"), query("mess 19999"), query(from = 100.0, to = 200.0))) {
+        val filters = listOf(query().copy(bank = "BNKA"), query().copy(tracking = "sw10-0"))
+        for (q in listOf(query("blue"), query("mess 19999"), query(from = 100.0, to = 200.0)) + filters) {
             val start = System.nanoTime()
             val found = library.search(q, null, 30)
             val ms = (System.nanoTime() - start) / 1_000_000
             println("search '${q.text}' ${q.amountFrom}: $ms ms, ${found.total}")
-            assertTrue("$ms ms", ms < if (q.amountFrom != null) 150 else 1000)
+            assertTrue("$ms ms", ms < if (q.amountFrom != null || q.bank != null || q.tracking != null) 150 else 1000)
             assertTrue(found.total!! > 0)
         }
     }

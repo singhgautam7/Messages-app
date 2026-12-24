@@ -205,7 +205,7 @@ class SearchQuery {
     required this.unread,
     required this.starred,
     required this.hasLink,
-    required this.hasAttachment,
+    required this.hasAttachment, this.bank, this.tracking,
   });
   String text;
   int? chatId;
@@ -222,6 +222,12 @@ class SearchQuery {
   bool starred;
   bool hasLink;
   bool hasAttachment;
+
+  /// As the money screens name it.
+  String? bank;
+
+  /// Part of a parcel's tracking ID, in any case, with or without spaces and hyphens.
+  String? tracking;
 }
 
 /// `number`, `link`, `pressure` or `secret`, with the words that did it.
@@ -537,6 +543,10 @@ abstract class ThreadApi {
 
   @async
   FoundPage search(SearchQuery query, String? cursor, int limit);
+
+  /// The banks and senders that have a transaction, for the Bank filter.
+  @async
+  List<String> searchBanks();
 }
 
 // ── Sending ──────────────────────────────────────────────────────────────

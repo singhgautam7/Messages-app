@@ -5,10 +5,11 @@ import com.grs.sms.channel.SearchQuery
 import com.grs.sms.data.Db
 import com.grs.sms.data.MessageEntity
 import com.grs.sms.data.MmsState
+import com.grs.sms.money.MoneySetEntity
 
 /**
  * FTS prefix match with the filters as SQL, newest first, by keyset. Amounts come from
- * `money_txn` and `message_amount`.
+ * `money_txn` and `message_amount`, banks from `money_txn`, tracking IDs from the parcel tables.
  */
 class Search(private val db: Db) {
     private val messages = db.messages()
@@ -20,6 +21,10 @@ class Search(private val db: Db) {
         return db.query(SimpleSQLiteQuery("SELECT COUNT(*) FROM message m WHERE $where", args.toTypedArray()))
             .use { if (it.moveToFirst()) it.getLong(0) else 0 }
     }
+
+    fun banks(): List<String> = db.query(
+        SimpleSQLiteQuery("SELECT DISTINCT $BANK_NAME FROM money_txn t $BANK_SET ORDER BY 1 COLLATE NOCASE"),
+    ).use { c -> buildList { while (c.moveToNext()) add(c.getString(0)) } }
 
     private fun ids(q: SearchQuery, date: Long, id: Long, limit: Int): List<Long> {
         val (where, args) = where(q)
@@ -62,6 +67,17 @@ class Search(private val db: Db) {
                 from, to, from, to, from, to,
             )
         }
+        q.bank?.let {
+            // The name the money screens give it: the user's for the header, else the reader's, else the header.
+            add("m.id IN (SELECT t.message_id FROM money_txn t $BANK_SET WHERE $BANK_NAME = ?)", it)
+        }
+        q.tracking?.let {
+            add(
+                "m.id IN (SELECT message_id FROM parcel_text WHERE parcel_id IN " +
+                    "(SELECT id FROM parcel WHERE instr(REPLACE(REPLACE(UPPER(tracking), ' ', ''), '-', ''), ?) > 0))",
+                it.uppercase().replace(" ", "").replace("-", ""),
+            )
+        }
         if (q.hasLink) {
             add("m.id IN (SELECT rowid FROM message_fts WHERE body LIKE '%http://%' OR body LIKE '%https://%' OR body LIKE '%www.%')")
         }
@@ -69,6 +85,9 @@ class Search(private val db: Db) {
     }
 
     companion object {
+        private const val BANK_SET = "LEFT JOIN money_set s ON s.type = ${MoneySetEntity.BANK} AND s.k = t.header"
+        private const val BANK_NAME = "COALESCE(s.v, t.bank, t.header)"
+
         /** Amounts are kept in each currency's smallest unit: yen has no decimals, the dinar three. */
         private val PLACES = java.util.Currency.getAvailableCurrencies().groupBy({ it.defaultFractionDigits }, { "'${it.currencyCode}'" })
 
