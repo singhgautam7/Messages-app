@@ -33,8 +33,10 @@ internal object Bills {
      * ponytail: recharges and plans only; their bills and dues came in English so far.
      */
     private const val R_PLAN = "ರೀಚಾರ್ಜ್|ಯೋಜನೆ|ಪ್ಲಾನ್|ಪ್ಯಾಕ್|ரீசார்ஜ்|திட்ட|பிளான்|ப்ளான்|பேக்|రీఛార్జ్|రీచార్జ్|ప్లాన్|ప్యాక్|റീചാർജ്|പ്ലാൻ|പായ്ക്ക്|রিচার্জ|প্ল্যান|প্যাক|રિચાર્જ|પ્લાન|પેક|रिचार्ज|प्लॅन|प्लान|पॅक|ਰੀਚਾਰਜ|ਪਲਾਨ|ਪੈਕ"
+    /** Devanagari to Malayalam. Most texts have none, and the two patterns are slow. */
+    private val INDIAN_SCRIPTS = '\u0900'..'\u0D7F'
     private val R_RECHARGED = words("(?:$R_PLAN).{0,30}?(?:ಯಶಸ್ವಿ|ಸಕ್ರಿಯಗೊ|வெற்றி|విజయవంత|വിജയ|സജീവമാ|সফল|সক্রিয় হয়েছে|સફળ|यशस्वी|ਸਫਲ)")
-    private val R_ENDING = words("(?:$R_PLAN).{0,40}?(?:ಮುಕ್ತಾಯ|ಮುಗಿದ|ಮುಗಿಯ|முடிவ|முடிந்த|முடிய|காலாவதி|ముగుస్త|ముగిసి|ముగియ|അവസാനി|കാലഹരണ|শেষ|સમાપ્ત|પૂર્ણ થ|संपत|संपल|समाप्त|ਖਤਮ|ਸਮਾਪਤ)")
+    private val R_ENDING = words("(?:$R_PLAN).{0,40}?(?:ಮುಕ್ತಾಯ|ಮುಗಿದ|ಮುಗಿಯ|ಅವಧಿ ಮೀರ|முடிவ|முடிந்த|முடிய|காலாவதி|ముగుస్త|ముగిసి|ముగియ|അവസാനി|കാലഹരണ|শেষ|સમાપ્ત|પૂર્ણ થ|संपत|संपल|समाप्त|ਖਤਮ|ਸਮਾਪਤ)")
     private val DID_NOT_PAY = words("\\b(?:payment|renewal|recharge)\\b.{0,30}?\\b(?:declined|failed|unsuccessful|didn'?t go through|could not be (?:processed|taken)|couldn'?t be (?:processed|taken))\\b")
     private val ORDERS = words("\\b(?:order|booking|ticket|seat|cart)\\b")
     private val SERVICE_WORD = words("\\b(?:recharge|bill|payment|dues|balance)\\b|बिल|रिचार्ज")
@@ -63,7 +65,7 @@ internal object Bills {
         if (charge && consumer && (DUES.containsMatchIn(text) || PAID.containsMatchIn(text)) || YOURS_ENDS.containsMatchIn(text) || SWITCHED_ON.containsMatchIn(text)) return true
         val stated = (amount && (charge || consumer) && (DUES.containsMatchIn(text) || PAID.containsMatchIn(text))) ||
             (BILL.containsMatchIn(text) && (DUES.containsMatchIn(text) || amount && MADE.containsMatchIn(text))) ||
-            RECHARGED.containsMatchIn(text) || R_RECHARGED.containsMatchIn(text) || R_ENDING.containsMatchIn(text) ||
+            RECHARGED.containsMatchIn(text) || text.any { it in INDIAN_SCRIPTS } && (R_RECHARGED.containsMatchIn(text) || R_ENDING.containsMatchIn(text)) ||
             (DID_NOT_PAY.containsMatchIn(text) && !ORDERS.containsMatchIn(text)) ||
             (supplier && amount && (PAID.containsMatchIn(text) || DUES.containsMatchIn(text)))
         if (stated) return !facts.sells
