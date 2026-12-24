@@ -96,6 +96,7 @@ FakeEngine libraryEngine() {
     ],
     codes: 7,
     parcels: 6,
+    late: 1,
     top: [entry(shop, count: 11), entry(meera, count: 9), entry(bank, count: 8)],
   ));
   return e;

@@ -258,13 +258,16 @@ class ChipTotal {
 }
 
 class Analytics {
-  Analytics({required this.days, required this.chips, required this.codes, required this.parcels, required this.top});
+  Analytics({required this.days, required this.chips, required this.codes, required this.parcels, required this.late, required this.top});
   List<DayCount> days;
   List<ChipTotal> chips;
   int codes;
 
-  /// Delivery messages.
+  /// Parcels received in the period.
   int parcels;
+
+  /// Parcels that arrived after their expected date, or are still on the way past it.
+  int late;
   List<SenderEntry> top;
 }
 

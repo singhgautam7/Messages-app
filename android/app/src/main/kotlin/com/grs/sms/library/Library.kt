@@ -32,6 +32,8 @@ import com.grs.sms.data.SenderRuleEntity
 import com.grs.sms.data.SenderType
 import com.grs.sms.data.SyncStateEntity
 import com.grs.sms.data.UserStateEntity
+import com.grs.sms.delivery.CardState
+import com.grs.sms.delivery.ParcelStatus
 import com.grs.sms.sorting.Senders
 import com.grs.sms.store.SmsStore
 import com.grs.sms.store.StoreError
@@ -530,13 +532,40 @@ class Library(
         val chipCounts = categories.sortedByDescending { it.total }
             .mapNotNull { row -> Chip.ofRaw(row.category)?.let { ChipTotal(it, row.total.toLong()) } }
         val top = messages.topChats(fromMs, 5).mapNotNull { t -> chats.byId(t.chatId)?.let { entry(it.senderKey, it, count = t.count) } }
+        val (received, late) = parcelsSince(fromMs)
         return Analytics(
             days, chipCounts,
             // Query column names: `unread` carries the codes here.
             codes = categories.sumOf { it.unread }.toLong(),
-            parcels = categories.firstOrNull { it.category == Category.DELIVERY.id }?.total?.toLong() ?: 0,
+            parcels = received,
+            late = late,
             top = top,
         )
+    }
+
+    /**
+     * Parcels that arrived since [fromMs], and late ones: those of them that came after their expected date, and every
+     * one still on its way past it.
+     */
+    private fun parcelsSince(fromMs: Long): Pair<Long, Long> {
+        val zone = java.time.ZoneId.systemDefault()
+        fun day(ms: Long) = java.time.Instant.ofEpochMilli(ms).atZone(zone).toLocalDate().toEpochDay()
+        val today = day(now())
+        var received = 0L
+        var late = 0L
+        for (p in db.parcels().all()) {
+            // Steps are `status:atMs:ids`, joined by `|`.
+            val arrived = p.steps.split('|').firstOrNull { it.startsWith("${ParcelStatus.DELIVERED.id}:") }?.split(':')?.get(1)?.toLong()
+            val expected = p.expectedDay
+            if (arrived != null) {
+                if (arrived < fromMs) continue
+                received++
+                if (expected != null && day(arrived) > expected) late++
+            } else if (expected != null && expected < today && !p.returnPickup && p.state in ON_THE_WAY) {
+                late++
+            }
+        }
+        return received to late
     }
 
     companion object {
@@ -546,6 +575,7 @@ class Library(
         const val OLD_PROMO = "cleanup.oldPromo"
         const val OLD_BLOCKED = "cleanup.oldBlocked"
         const val OTP_DELETE = "otp.autoDelete"
+        private val ON_THE_WAY = setOf(CardState.OPEN.ordinal, CardState.ASKING.ordinal)
         private const val SORTED = "library.sorted"
         private const val SORT_AFTER = "library.sort_after"
 

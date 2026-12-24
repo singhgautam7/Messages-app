@@ -380,6 +380,26 @@ class LibraryTest {
         assertEquals(listOf("gate"), library.searchHistory())
     }
 
+    @Test fun analyticsCountsParcelsReceivedAndLate() = runBlocking {
+        val day = 24 * 60 * 60 * 1000L
+        val today = java.time.Instant.ofEpochMilli(fx.clock).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay()
+        val sql = fx.db.openHelper.writableDatabase
+        fun add(id: Long, state: Int, expected: Long?, arrived: Long?) {
+            parcel(id, "SW$id")
+            val steps = arrived?.let { "7:$it:1" }.orEmpty()
+            sql.execSQL("UPDATE parcel SET state = $state, expected_day = ${expected ?: "NULL"}, steps = '$steps' WHERE id = $id")
+        }
+        add(1, 2, today - 2, fx.clock - day) // came a day late
+        add(2, 2, today, fx.clock) // on time
+        add(3, 0, today - 1, null) // still on the way
+        add(4, 0, today, null) // due today
+        add(5, 3, today - 30, null) // went quiet long ago
+        add(6, 2, today - 41, fx.clock - 40 * day) // before the period
+        val data = library.analytics(fx.clock - 7 * day, "day")
+        assertEquals(2L, data.parcels)
+        assertEquals(2L, data.late)
+    }
+
     @Test fun searchByBankTheWayTheMoneyScreensNameIt() = runBlocking {
         val (hdfc, other) = add(
             "VM-HDFCBK-S" to "Rs.300.00 debited from A/c XX4821 at BlueKart", "VM-ABCDEF-S" to "Rs.200.00 debited from A/c XX1111 at BlueKart",

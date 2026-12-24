@@ -190,7 +190,8 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage> {
                       children: [
                         for (final (n, label) in [
                           (data.codes, data.codes == 1 ? 'code received' : 'codes received'),
-                          (data.parcels, data.parcels == 1 ? 'delivery message' : 'delivery messages'),
+                          (data.parcels, data.parcels == 1 ? 'parcel received' : 'parcels received'),
+                          (data.late, data.late == 1 ? 'parcel late' : 'parcels late'),
                         ])
                           Expanded(
                             child: MsgCard(

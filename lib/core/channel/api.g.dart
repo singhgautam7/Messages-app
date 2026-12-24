@@ -1382,6 +1382,7 @@ class Analytics {
     required this.chips,
     required this.codes,
     required this.parcels,
+    required this.late,
     required this.top,
   });
 
@@ -1391,8 +1392,11 @@ class Analytics {
 
   int codes;
 
-  /// Delivery messages.
+  /// Parcels received in the period.
   int parcels;
+
+  /// Parcels that arrived after their expected date, or are still on the way past it.
+  int late;
 
   List<SenderEntry> top;
 
@@ -1402,6 +1406,7 @@ class Analytics {
       chips,
       codes,
       parcels,
+      late,
       top,
     ];
   }
@@ -1416,7 +1421,8 @@ class Analytics {
       chips: (result[1]! as List<Object?>).cast<ChipTotal>(),
       codes: result[2]! as int,
       parcels: result[3]! as int,
-      top: (result[4]! as List<Object?>).cast<SenderEntry>(),
+      late: result[4]! as int,
+      top: (result[5]! as List<Object?>).cast<SenderEntry>(),
     );
   }
 
@@ -1429,7 +1435,7 @@ class Analytics {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(days, other.days) && _deepEquals(chips, other.chips) && _deepEquals(codes, other.codes) && _deepEquals(parcels, other.parcels) && _deepEquals(top, other.top);
+    return _deepEquals(days, other.days) && _deepEquals(chips, other.chips) && _deepEquals(codes, other.codes) && _deepEquals(parcels, other.parcels) && _deepEquals(late, other.late) && _deepEquals(top, other.top);
   }
 
   @override

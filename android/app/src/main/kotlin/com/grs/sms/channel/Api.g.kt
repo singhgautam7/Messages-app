@@ -1357,8 +1357,10 @@ data class Analytics (
   val days: List<DayCount>,
   val chips: List<ChipTotal>,
   val codes: Long,
-  /** Delivery messages. */
+  /** Parcels received in the period. */
   val parcels: Long,
+  /** Parcels that arrived after their expected date, or are still on the way past it. */
+  val late: Long,
   val top: List<SenderEntry>
 )
  {
@@ -1369,8 +1371,9 @@ data class Analytics (
       val chips = pigeonVar_list[1] as List<ChipTotal>
       val codes = pigeonVar_list[2] as Long
       val parcels = pigeonVar_list[3] as Long
-      val top = pigeonVar_list[4] as List<SenderEntry>
-      return Analytics(days, chips, codes, parcels, top)
+      val late = pigeonVar_list[4] as Long
+      val top = pigeonVar_list[5] as List<SenderEntry>
+      return Analytics(days, chips, codes, parcels, late, top)
     }
   }
   fun toList(): List<Any?> {
@@ -1379,6 +1382,7 @@ data class Analytics (
       chips,
       codes,
       parcels,
+      late,
       top,
     )
   }
@@ -1390,7 +1394,7 @@ data class Analytics (
       return true
     }
     val other = other as Analytics
-    return ApiPigeonUtils.deepEquals(this.days, other.days) && ApiPigeonUtils.deepEquals(this.chips, other.chips) && ApiPigeonUtils.deepEquals(this.codes, other.codes) && ApiPigeonUtils.deepEquals(this.parcels, other.parcels) && ApiPigeonUtils.deepEquals(this.top, other.top)
+    return ApiPigeonUtils.deepEquals(this.days, other.days) && ApiPigeonUtils.deepEquals(this.chips, other.chips) && ApiPigeonUtils.deepEquals(this.codes, other.codes) && ApiPigeonUtils.deepEquals(this.parcels, other.parcels) && ApiPigeonUtils.deepEquals(this.late, other.late) && ApiPigeonUtils.deepEquals(this.top, other.top)
   }
 
   override fun hashCode(): Int {
@@ -1399,6 +1403,7 @@ data class Analytics (
     result = 31 * result + ApiPigeonUtils.deepHash(this.chips)
     result = 31 * result + ApiPigeonUtils.deepHash(this.codes)
     result = 31 * result + ApiPigeonUtils.deepHash(this.parcels)
+    result = 31 * result + ApiPigeonUtils.deepHash(this.late)
     result = 31 * result + ApiPigeonUtils.deepHash(this.top)
     return result
   }
