@@ -24,14 +24,6 @@ const _motionLines = {
 /// Rows that delete on their own: with the bin off that is for good.
 const _autoDeletes = {'otp.autoDelete', 'cleanup.oldPromo', 'cleanup.oldBlocked'};
 
-Future<T?> showSheet<T>(BuildContext context, Widget Function(BuildContext) builder) => showModalBottomSheet<T>(
-  context: context,
-  isScrollControlled: true,
-  useSafeArea: true,
-  backgroundColor: Colors.transparent,
-  builder: builder,
-);
-
 /// The radio list for a choice row, in the form its board gives it.
 Future<void> chooseSetting(BuildContext context, WidgetRef ref, SettingDef d, void Function(Object) write) async {
   final container = ProviderScope.containerOf(context);
@@ -40,9 +32,9 @@ Future<void> chooseSetting(BuildContext context, WidgetRef ref, SettingDef d, vo
     final chips = (ref.read(settingProvider('home.chips')) as List).cast<String>();
     options = [for (final o in options) if (!chips.contains('-${o.value}')) o];
   }
-  final picked = await showSheet<Object>(
+  final picked = await showMsgSheet<Object>(
     context,
-    (context) => Consumer(
+    builder: (context) => Consumer(
       builder: (context, ref, _) {
         final now = ref.watch(settingProvider(d.key));
         final sims = ref.watch(simsProvider) ?? const [];
@@ -113,9 +105,9 @@ Future<bool> confirmForGood(BuildContext context, ProviderContainer container) a
 
 /// Words from board BinOffAsk. The main button is the lowest.
 Future<bool> _ask(BuildContext context, String title, String no, String yes) async =>
-    await showSheet<bool>(
+    await showMsgSheet<bool>(
       context,
-      (context) => MsgBottomSheet(
+      builder: (context) => MsgBottomSheet(
         title: title,
         showClose: false,
         actions: Column(
@@ -263,7 +255,7 @@ class _HeaderPicker extends StatelessWidget {
 }
 
 Future<void> editSlider(BuildContext context, SettingDef d, int now, void Function(Object) write) =>
-    showSheet<void>(context, (_) => _SliderSheet(def: d, now: now, write: write));
+    showMsgSheet<void>(context, builder: (_) => _SliderSheet(def: d, now: now, write: write));
 
 class _SliderSheet extends StatefulWidget {
   const _SliderSheet({required this.def, required this.now, required this.write});
@@ -306,7 +298,7 @@ class _SliderSheetState extends State<_SliderSheet> {
 }
 
 Future<void> editText(BuildContext context, SettingDef d, String now, void Function(Object) write) =>
-    showSheet<void>(context, (_) => _TextSheet(def: d, now: now, write: write));
+    showMsgSheet<void>(context, builder: (_) => _TextSheet(def: d, now: now, write: write));
 
 class _TextSheet extends StatefulWidget {
   const _TextSheet({required this.def, required this.now, required this.write});
