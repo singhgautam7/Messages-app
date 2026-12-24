@@ -9,7 +9,9 @@ import '../../core/channel/api.g.dart';
 import '../../core/channel/safety.g.dart';
 import '../../core/data/apis.dart';
 import '../../core/format/format.dart';
+import '../../core/motion/motion.dart';
 import '../../core/theme/app_theme.dart';
+import '../../shared/widgets/animated_amount.dart';
 import '../../shared/widgets/app_button.dart';
 import '../../shared/widgets/msg_bottom_sheet.dart';
 import '../../shared/widgets/msg_empty_state.dart';
@@ -77,7 +79,10 @@ class _PasswordFieldState extends State<_PasswordField> {
             decoration: InputDecoration(
               suffixIcon: IconButton(
                 tooltip: _hidden ? 'Show password' : 'Hide password',
-                icon: Icon(_hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                icon: MsgReveal(
+                  axis: Axis.horizontal,
+                  child: Icon(key: ValueKey(_hidden), _hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                ),
                 color: theme.colorScheme.onSurfaceVariant,
                 onPressed: () => setState(() => _hidden = !_hidden),
               ),
@@ -139,9 +144,13 @@ class _PasswordSheetState extends State<PasswordSheet> {
         children: [
           const MsgInfoLine(text: 'There is no way to recover this password. Without it the file cannot be opened.'),
           _PasswordField(label: 'Password', next: true, controller: _first, onChanged: () => setState(() {})),
-          _PasswordField(label: 'Repeat password', controller: _again, onChanged: () => setState(() {})),
-          if (b.isNotEmpty && b.length >= a.length && a != b)
-            Text("Passwords don't match.", style: TextStyle(color: Theme.of(context).colorScheme.error)),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _PasswordField(label: 'Repeat password', controller: _again, onChanged: () => setState(() {})),
+              _Warning(b.isNotEmpty && b.length >= a.length && a != b ? "Passwords don't match." : null),
+            ],
+          ),
         ],
       ),
     );
@@ -168,8 +177,20 @@ class _BackupPageState extends ConsumerState<BackupPage> {
     super.dispose();
   }
 
+  /// Each phase turns into the next.
   @override
   Widget build(BuildContext context) {
+    final phase = ref.watch(backupProvider.select((s) => s.valueOrNull?.phase));
+    final off = MsgMotion.levelOf(context) == MotionLevel.off;
+    return AnimatedSwitcher(
+      duration: off ? Duration.zero : MsgMotion.fxDefault,
+      switchInCurve: MsgMotion.curveEffects,
+      switchOutCurve: MsgMotion.curveEffects,
+      child: KeyedSubtree(key: ValueKey(phase), child: _phase(context)),
+    );
+  }
+
+  Widget _phase(BuildContext context) {
     final status = ref.watch(backupProvider);
     final api = ref.read(safetyApiProvider);
     Future<void> then(Future<void> Function() act) async {
@@ -229,9 +250,13 @@ class _BackupPageState extends ConsumerState<BackupPage> {
           ),
         ],
         children: [
-          _PasswordField(label: 'Password', controller: _password, onChanged: () => setState(() {})),
-          if (s.error == SafetyError.wrongPassword)
-            Text('Wrong password.', style: TextStyle(color: Theme.of(context).colorScheme.error)),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _PasswordField(label: 'Password', controller: _password, onChanged: () => setState(() {})),
+              _Warning(s.error == SafetyError.wrongPassword ? 'Wrong password.' : null),
+            ],
+          ),
         ],
       ),
       SafetyPhase.preview => _preview(context, s, restoring, () => then(api.confirmRestore)),
@@ -270,23 +295,44 @@ class _BackupPageState extends ConsumerState<BackupPage> {
     return SafetyFrame(
       title: title,
       bottom: [
-        if (s.error == SafetyError.noRole) const MsgInfoLine(text: 'Set Messages as your SMS app to use it.'),
-        if (s.error == SafetyError.storageFull) ...[
-          const MsgInfoLine(text: 'Phone storage is full.'),
-          AppButton(
-            label: 'Free up space',
-            type: AppButtonType.text,
-            height: 48,
-            fullWidth: true,
-            onPressed: () => ref.read(systemApiProvider).openPage(SystemPage.storage, null),
-          ),
-        ],
-        AppButton(
-          label: fresh == 0 ? 'Nothing new to restore' : '$title ${_count(fresh)} messages',
-          type: AppButtonType.primary,
-          fullWidth: true,
-          // Running it again also brings back stars and rules.
-          onPressed: p.messages == 0 ? null : confirm,
+        // One place for both, so that a notice brings no gap of its own when there is none.
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            MsgReveal(
+              child: switch (s.error) {
+                SafetyError.noRole => const Padding(
+                  key: ValueKey('role'),
+                  padding: EdgeInsets.only(bottom: MsgSpace.sm),
+                  child: MsgInfoLine(text: 'Set Messages as your SMS app to use it.'),
+                ),
+                SafetyError.storageFull => Column(
+                  key: const ValueKey('full'),
+                  spacing: MsgSpace.sm,
+                  children: [
+                    const MsgInfoLine(text: 'Phone storage is full.'),
+                    AppButton(
+                      label: 'Free up space',
+                      type: AppButtonType.text,
+                      height: 48,
+                      fullWidth: true,
+                      onPressed: () => ref.read(systemApiProvider).openPage(SystemPage.storage, null),
+                    ),
+                    const SizedBox.shrink(),
+                  ],
+                ),
+                _ => null,
+              },
+            ),
+            AppButton(
+              label: fresh == 0 ? 'Nothing new to restore' : '$title ${_count(fresh)} messages',
+              type: AppButtonType.primary,
+              fullWidth: true,
+              // Running it again also brings back stars and rules.
+              onPressed: p.messages == 0 ? null : confirm,
+            ),
+          
+          ],
         ),
       ],
       children: [
@@ -358,14 +404,31 @@ class _Progress extends StatelessWidget {
       spacing: MsgSpace.md,
       children: [
         Text(title, style: tt.titleLarge),
-        Text(
-          total == 0 ? _count(done) : '${_count(done)} of ${_count(total)}',
+        AnimatedValueText(
+          value: done.toDouble(),
+          text: total == 0 ? _count(done) : '${_count(done)} of ${_count(total)}',
           style: tt.bodyLarge!.copyWith(color: cs.onSurfaceVariant, fontFeatures: const [FontFeature.tabularFigures()]),
         ),
         if (total > 0) MsgLinearProgress(value: (done / total).clamp(0, 1), height: 8, flat: true),
       ],
     );
   }
+}
+
+/// An error line under a field, which opens as it appears.
+class _Warning extends StatelessWidget {
+  const _Warning(this.text);
+  final String? text;
+
+  @override
+  Widget build(BuildContext context) => MsgReveal(
+    child: text == null
+        ? null
+        : Padding(
+            padding: const EdgeInsets.only(top: MsgSpace.lg),
+            child: SizedBox(width: double.infinity, child: Text(text!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
+          ),
+  );
 }
 
 class _Done extends ConsumerWidget {

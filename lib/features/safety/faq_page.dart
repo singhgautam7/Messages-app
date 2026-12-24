@@ -71,7 +71,7 @@ class _QuestionState extends State<_Question> {
                 spacing: MsgSpace.md,
                 children: [
                   Expanded(child: Text(widget.question, style: tt.titleMedium)),
-                  Icon(_open ? Icons.expand_less_rounded : Icons.expand_more_rounded, color: cs.onSurfaceVariant),
+                  ChevronTurn(expanded: _open, openDegrees: 180, color: cs.onSurfaceVariant),
                 ],
               ),
               ExpandCollapse(

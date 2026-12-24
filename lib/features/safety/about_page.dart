@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/routes.dart';
 import '../../core/data/apis.dart';
+import '../../core/motion/motion.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/locale_font.dart';
 import '../../shared/widgets/msg_list.dart';
@@ -116,7 +117,7 @@ class TextPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => SafetyFrame(
     title: title,
     children: [
-      if (ref.watch(_textProvider(asset)).valueOrNull case final text?) MarkdownText(text),
+      if (ref.watch(_textProvider(asset)).valueOrNull case final text?) StaggeredEntrance(index: 0, child: MarkdownText(text)),
     ],
   );
 }

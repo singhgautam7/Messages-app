@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/motion/motion.dart';
 import '../../core/theme/app_theme.dart';
 import 'about_page.dart';
 
@@ -17,7 +18,8 @@ class LockScreen extends StatelessWidget {
       child: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(MsgSpace.xl),
-          child: Column(
+          // Over a cover that is already whole.
+          child: StaggeredEntrance(index: 0, child: Column(
             spacing: MsgSpace.md,
             children: [
               const AppIcon(size: 80),
@@ -41,7 +43,7 @@ class LockScreen extends StatelessWidget {
                 icon: const Icon(Icons.fingerprint_rounded, semanticLabel: 'Unlock'),
               ),
             ],
-          ),
+          )),
         ),
       ),
     );

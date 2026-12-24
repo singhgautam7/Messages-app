@@ -6,6 +6,7 @@ import '../../core/channel/api.g.dart';
 import '../../core/channel/safety.g.dart';
 import '../../core/data/apis.dart';
 import '../../core/data/events.dart';
+import '../../core/motion/motion.dart';
 import '../../shared/widgets/app_button.dart';
 import '../../shared/widgets/msg_list.dart';
 import '../rules/rules_ui.dart' show fullScreenPath;
@@ -64,9 +65,14 @@ class _PermissionsPageState extends ConsumerState<PermissionsPage> with WidgetsB
           label: label,
           line: line,
           onTap: onTap,
-          trailing: ok || onFix == null
-              ? Text(ok ? done : 'Not set', style: Theme.of(context).textTheme.bodyMedium)
-              : AppButton(label: fix, height: 40, onPressed: onFix),
+          // Back from Android, the button turns into the word.
+          trailing: MsgReveal(
+            axis: Axis.horizontal,
+            alignment: Alignment.centerRight,
+            child: ok || onFix == null
+                ? Text(key: ValueKey(ok), ok ? done : 'Not set', style: Theme.of(context).textTheme.bodyMedium)
+                : AppButton(key: const ValueKey('fix'), label: fix, height: 40, onPressed: onFix),
+          ),
         );
 
     return SafetyFrame(
@@ -77,7 +83,7 @@ class _PermissionsPageState extends ConsumerState<PermissionsPage> with WidgetsB
           text: "The app has no internet permission. It can't send your messages anywhere.",
         ),
         if (s != null)
-          MsgGroup(
+          StaggeredEntrance(index: 0, child: MsgGroup(
             children: [
               row(Icons.sms_outlined, 'Default SMS app', 'Needed to send and receive', s.isDefault, fix: 'Set', onFix: () async {
                 await api.requestRole();
@@ -97,12 +103,20 @@ class _PermissionsPageState extends ConsumerState<PermissionsPage> with WidgetsB
                 icon: Icons.fullscreen_rounded,
                 label: 'Full screen alerts',
                 line: 'Only for rules you set to full screen',
-                trailing: Text(s.fullScreen ? 'Allowed' : 'Not allowed', style: Theme.of(context).textTheme.bodyMedium),
+                trailing: MsgReveal(
+                  axis: Axis.horizontal,
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    key: ValueKey(s.fullScreen),
+                    s.fullScreen ? 'Allowed' : 'Not allowed',
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                ),
                 onTap: () => context.push(fullScreenPath),
               ),
               if (_lock case final lock?) row(Icons.lock_outline_rounded, 'Screen lock', 'Needed for app lock', lock.deviceSecure),
             ],
-          ),
+          )),
       ],
     );
   }

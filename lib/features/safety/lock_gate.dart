@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/motion/motion.dart';
 import '../../core/settings/settings_store.dart';
+import '../../core/theme/app_theme.dart';
 import 'lock_screen.dart';
 import 'safety_providers.dart';
 
@@ -101,7 +103,20 @@ class _LockGateState extends ConsumerState<LockGate> with WidgetsBindingObserver
           excluding: _locked,
           child: ExcludeSemantics(excluding: _locked, child: widget.child),
         ),
-        if (_locked) LockScreen(onUnlock: _unlock),
+        // Locking covers at once, so that not one frame shows through. Only the way out fades.
+        AnimatedSwitcher(
+          duration: Duration.zero,
+          reverseDuration: MsgMotion.levelOf(context) == MotionLevel.off ? Duration.zero : MsgMotion.fxDefault,
+          switchOutCurve: MsgMotion.curveEffects,
+          layoutBuilder: (current, previous) => Stack(
+            fit: StackFit.expand,
+            children: [
+              for (final p in previous) IgnorePointer(key: p.key, child: ExcludeSemantics(child: p)),
+              ?current,
+            ],
+          ),
+          child: _locked ? LockScreen(onUnlock: _unlock) : null,
+        ),
       ],
     );
   }
