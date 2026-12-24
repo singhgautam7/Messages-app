@@ -120,7 +120,7 @@ internal class Reader(private val plain: String, private val sentences: List<Sen
     private fun joined(w: List<Word>, a: Int, b: Int) = w[a].has(NOUN) && b - a <= 4
 
     private fun after(w: List<Word>, i: Int): List<Word> =
-        w.subList(i + 1, minOf(w.size, i + 6)).takeWhile { it.part == w[i].part && it.event == null }
+        w.subList(i + 1, minOf(w.size, i + 6)).takeWhile { it.part == w[i].part && it.event == null && it.low !in BECAUSE }
 
     private fun isHindi(w: List<Word>, i: Int): Boolean {
         val self = w[i].low
@@ -257,7 +257,8 @@ internal class Reader(private val plain: String, private val sentences: List<Sen
                 tense == Tense.MISSED -> tell(HELD)
             }
             OUT -> if (stated) tell(OUT_FOR_DELIVERY)
-            PACK -> if (stated) tell(PACKED)
+            // "Confirmed and being packed": not packed yet.
+            PACK -> if (tense == Tense.DONE || stated && facts.none { it.status == ORDERED }) tell(PACKED)
             CONFIRM -> if (stated && !paid(w, i) && !sendsBack) tell(if (says(COURIER) || fromCarrier && (says(THING) || self.low.startsWith("book"))) SHIPPED else ORDERED)
             PICK -> pick(w, i, tense, around)
             TRY -> when {
@@ -378,6 +379,8 @@ internal class Reader(private val plain: String, private val sentences: List<Sen
         val ASIDE = listOf(HELD, FAILED, DELAYED)
         val SPANS = setOf("day", "days", "din", "hours", "hrs", "ghante", "दिन", "घंटे", "घंटों")
         val OURSELVES = setOf("we", "hum", "हम")
+        // What follows gives the reason, and its "not" is about something else.
+        val BECAUSE = setOf("as", "because", "since", "kyunki", "क्योंकि")
         val AND = setOf("and", "aur", "और")
         val ARRIVING = setOf(BRING, REACH, GET)
         val CARRIED = setOf(BRING, REACH, GIVE, GET, SEND, GO, MOVE)

@@ -69,7 +69,7 @@ internal object Words {
         add(MOVE, PAST, words = "raste me, raste mein, raaste me, raaste mein, raste may, रास्ते में, loaded, लोड, cross, crossed, crossing, in transit, intransit, transit, moving, moved, moves, scan, scanned, sorted, connected, forwarded, rerouted, processed at, passed through, passed, aage badh*, aage, ट्रांजिट, आगे, स्कैन")
         add(MOVE, words = "move, proceed")
         add(MOVE, RELEASE, words = "cleared, released, clearance, chhoot, chhut, छूट गया, मंजूरी, क्लियर, clear")
-        add(OUT, PAST, words = "out for, out 4, out with, out today, out again, out now, out on, is out, are out, also out, ofd, on the road, stops away, stop away, min away, mins away, minutes away, nearby, near you, around the corner, approaching")
+        add(OUT, PAST, words = "onboard for delivery, on board for delivery, out for, out 4, out with, out today, out again, out now, out on, is out, are out, also out, ofd, on the road, stops away, stop away, min away, mins away, minutes away, nearby, near you, around the corner, approaching")
         add(OUT, PAST, words = "with our rider, with the rider, with rider, with our agent, with our delivery agent, with delivery agent")
         add(PACK, words = "pack, packed, packing, pckd, boxed, wrapped, पैक")
         add(PACK, NOUN, words = "पैकिंग")
