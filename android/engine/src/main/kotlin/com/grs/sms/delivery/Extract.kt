@@ -107,10 +107,10 @@ private val GLUED = Regex("^(?:awbno|awb|orderid|orderno|order)(?=[A-Za-z]{0,5}\
 private const val FILLER = "(?:[\\s.:#(\\-]|\\b(?:id|no|number|num|is|hai)\\b|नंबर|संख्या|आईडी){0,6}$"
 private val TRACKING_LABEL = rx("(?:\\bawb|\\btracking|\\btrack|\\btrk|\\bshipment|\\bconsignment|\\bwaybill|\\bdocket|\\blr|\\bcn|ट्रैकिंग|डॉकेट|डाकेट|वेबिल|कंसाइनमेंट|कन्साइनमेंट)$FILLER")
 private val PARCEL_LABEL = rx("(?:\\bparcel|\\bpackage|\\bpacket|\\bpkg|\\bbox|पार्सल|पैकेट)$FILLER")
-private val ORDER_LABEL = rx("(?:\\border|\\bord|ऑर्डर|आर्डर)$FILLER|#\\s?$")
+private val ORDER_LABEL = rx("(?:\\border|\\bord|\\bbooking|बुकिंग|ऑर्डर|आर्डर)$FILLER|#\\s?$")
 private val NOT_ID_BEFORE = rx("(?:rs\\.?|inr|₹|£|\\$|a/c|acct?\\.?|account|card ending|ending|pnr|flight|otp|pin|code|कोड)[\\s:]{0,3}$")
-private val SHAPED = Regex("[A-Z]{1,5}-?\\d{3,}(?:-?\\d+)?[A-Z]{0,3}")
-internal val TRACKING_SHAPE = Regex("[A-Z]{1,5}\\d{6,}[A-Z]{0,3}")
+private val SHAPED = Regex("\\d{0,3}[A-Z]{1,5}-?\\d{3,}(?:-?\\d+)?[A-Z]{0,3}")
+internal val TRACKING_SHAPE = Regex("\\d{0,3}[A-Z]{1,5}\\d{6,}[A-Z]{0,3}")
 private val ORDER_SHAPE = Regex("[A-Z]{1,5}-\\d{3,}(?:-\\d+)?")
 private val UNIT = Regex("\\d+(?:W|MM|CM|ML|KG|GM|G|L|X|PM|AM|HRS|TH|ST|ND|RD|GB|MB|MAH|V|INCH|MIN|MINS)")
 private val ACCOUNT = Regex("X{2,}\\d+|(?:RS|INR|AED|USD|GBP|SGD|EUR)\\d+|\\d{1,2}-\\d{1,2}-\\d{2,4}")
@@ -191,7 +191,7 @@ private fun codeIn(low: String): String? {
 }
 
 private val FOOD = rx(
-    "\\bmeal|lunch|dinner|breakfast|tiffin|टिफिन|नाश्ता|restaurant|\\bcake\\b|केक|\\brider\\b.{0,30}min|\\bfood\\b|grocer|pizza|biryani|burger|paneer|dosa|\\bmilk\\b|sabzi|" +
+    "\\bzepto|\\bblinkit|\\binstamart|\\bmeal|lunch|dinner|breakfast|tiffin|टिफिन|नाश्ता|restaurant|\\bcake\\b|केक|\\brider\\b.{0,30}min|\\bfood\\b|grocer|pizza|biryani|burger|paneer|dosa|\\bmilk\\b|sabzi|" +
         "सब्ज|किराना|भोजन|खाना|\\b\\d{1,2} ?(?:min|mins|minute|minutes|मिनट)\\b",
 )
 private val ORDER_WORD = rx("\\border\\b|ऑर्डर")

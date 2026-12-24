@@ -32,8 +32,9 @@ private fun steps(card: Card): List<Step> {
 /** What this text makes the status, or null when it changes nothing. */
 private fun accept(card: Card, was: ParcelStatus?, wasMs: Long, f: Facts): ParcelStatus? {
     var next = f.status ?: return null
-    // A code says nothing about where the parcel is; a bank's refund does.
-    if (f.text.category != com.grs.sms.Category.DELIVERY && next != REFUNDED) return null
+    // A code alone says nothing about where the parcel is; one that says it is coming does, and a bank's refund.
+    val atDoor = f.text.category == com.grs.sms.Category.OTP && next == OUT_FOR_DELIVERY
+    if (f.text.category != com.grs.sms.Category.DELIVERY && next != REFUNDED && !atDoor) return null
     if (f.givenToName && next == SHIPPED && was == OUT_FOR_DELIVERY) next = DELIVERED
     if (card.returnCard) {
         if (next == IN_TRANSIT || next == RETURNING || next == SHIPPED || next == DELIVERED) next = PICKED_UP

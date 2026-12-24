@@ -39,7 +39,7 @@ internal class Reader(private val plain: String, private val sentences: List<Sen
             if (s.words[0].has(POLICY) && s.words.none { it.isId }) break
             if (!s.question) sentence(s)
         }
-        if (collectable && facts.none { it.status == SHIPPED || it.status.step >= 5 || it.status == HELD }) facts += Fact(READY_FOR_PICKUP, 0, true)
+        if (collectable && !(says(WILL) && facts.any { it.status == FAILED }) && facts.none { it.status == SHIPPED || it.status.step >= 5 || it.status == HELD }) facts += Fact(READY_FOR_PICKUP, 0, true)
         val status = decide()
         return Reading(status, status == PICKUP_SCHEDULED || status == PICKED_UP || status == REFUNDED, live.toString(), givenToName)
     }
@@ -120,7 +120,7 @@ internal class Reader(private val plain: String, private val sentences: List<Sen
     private fun joined(w: List<Word>, a: Int, b: Int) = w[a].has(NOUN) && b - a <= 4
 
     private fun after(w: List<Word>, i: Int): List<Word> =
-        w.subList(i + 1, minOf(w.size, i + 6)).takeWhile { it.part == w[i].part && it.event == null }
+        w.subList(i + 1, minOf(w.size, i + 6)).takeWhile { it.part == w[i].part && it.event == null && it.low !in BECAUSE }
 
     private fun isHindi(w: List<Word>, i: Int): Boolean {
         val self = w[i].low
@@ -247,6 +247,8 @@ internal class Reader(private val plain: String, private val sentences: List<Sen
                     quick && !fromCarrier || w.any { it.has(MINUTES) } || w.any { it.has(AGAIN) } && fromCarrier && !w.any { it.has(HUB) } -> OUT_FOR_DELIVERY
                     sentence.any { it.has(BRING) && it.has(NOUN) } || sentence.any { it.has(RIDER) } -> OUT_FOR_DELIVERY
                     near(SELLER) || near(POINT) -> SHIPPED
+                    // "Picked up and is on its way": the pick-up is the news.
+                    sentence.any { it.event == PICK } && !near(HUB) -> SHIPPED
                     near(HUB) || fromCarrier || self.raw.equals("left", true) && near(around.firstOrNull()) -> IN_TRANSIT
                     else -> SHIPPED
                 },
@@ -257,7 +259,8 @@ internal class Reader(private val plain: String, private val sentences: List<Sen
                 tense == Tense.MISSED -> tell(HELD)
             }
             OUT -> if (stated) tell(OUT_FOR_DELIVERY)
-            PACK -> if (stated) tell(PACKED)
+            // "Confirmed and being packed": not packed yet.
+            PACK -> if (tense == Tense.DONE || stated && facts.none { it.status == ORDERED }) tell(PACKED)
             CONFIRM -> if (stated && !paid(w, i) && !sendsBack) tell(if (says(COURIER) || fromCarrier && (says(THING) || self.low.startsWith("book"))) SHIPPED else ORDERED)
             PICK -> pick(w, i, tense, around)
             TRY -> when {
@@ -290,7 +293,7 @@ internal class Reader(private val plain: String, private val sentences: List<Sen
     private fun arrived(w: List<Word>, i: Int, around: List<Word>): ParcelStatus? {
         fun near(say: Say) = around.any { it.has(say) }
         val event = w[i].event
-        val home = near(DOOR) || near(YOU)
+        val home = near(DOOR) || near(YOU) && !(event == REACH && near(HUB))
         // "X se aaya" says where it came from.
         if (event == REACH && w.getOrNull(i - 1)?.low.orEmpty() in FROM) return null
         // The person who carries it got there, not yet the thing.
@@ -378,6 +381,8 @@ internal class Reader(private val plain: String, private val sentences: List<Sen
         val ASIDE = listOf(HELD, FAILED, DELAYED)
         val SPANS = setOf("day", "days", "din", "hours", "hrs", "ghante", "दिन", "घंटे", "घंटों")
         val OURSELVES = setOf("we", "hum", "हम")
+        // What follows gives the reason, and its "not" is about something else.
+        val BECAUSE = setOf("as", "because", "since", "kyunki", "क्योंकि")
         val AND = setOf("and", "aur", "और")
         val ARRIVING = setOf(BRING, REACH, GET)
         val CARRIED = setOf(BRING, REACH, GIVE, GET, SEND, GO, MOVE)
