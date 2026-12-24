@@ -13,11 +13,11 @@ internal object MoneyWords {
     init {
         add(words = "direct debit, fixed deposit, recurring deposit, statement period, credit score, mini statement, check your statement, minimum required, balance kam, kam balance, बैलेंस कम, कम बैलेंस, शेष कम")
 
-        add(OUT, words = """debited, debit, debits, dr, deducted, withdrawn, withdrawal, withdrew, wdl, wdrl, spent, spend, purchase, purchased, purchases, charged, swiped, swipe, recovered,
+        add(OUT, words = """debited, debit, debits, debiting, dr, deducted, withdrawn, withdrawal, withdrew, wdl, wdrl, spent, spend, purchase, purchased, purchases, charged, swiped, swipe, recovered,
             used at, used for, thanks for paying by, thanks for paying with, thanks for paying using, thank you for paying by, thank you for paying with, thank you for paying using, you paid by, you paid with, was used, using, left your, left ur, left account, taken from, cut from, gone from, cleared from, credited to beneficiary, credited to the beneficiary, credited to payee, credited to the payee, remitted, billed, collected, taken out, took out, drawn, kat liy*, काट लि*,
             kat gay*, kat gai, kata, kate, kati, kaat*, nikal*, kharch*, chale ga*, chala gaya, pay kiya, pay kiye, bhugtan, डेबिट, काटे, काटा, काटी, कटे, कटा, कट ग*, निकाले, निकाला, निकाली, निकासी, खर्च, भुगतान, चुकाए, चुकाया,
             abgebucht, kartenzahlung, lastschrift, belastet, abgehoben, afschrijving, خصم, سحب, شراء, 消费, 消費, 支出, 扣款, 取款""")
-        add(IN, words = """credited, credit, cr, received, recd, rcvd, receive, deposit, deposited, dep, added, arrived, posted, loaded, topped up, cashback, int pd, gutschrift, gutgeschrieben, eingegangen,
+        add(IN, words = """credited, credit, crediting, cr, received, recd, rcvd, receive, deposit, deposited, dep, added, arrived, posted, loaded, topped up, cashback, int pd, gutschrift, gutgeschrieben, eingegangen,
             jama, aaya, aaye, aayi, aa gay*, aa chuk*, mila, mile, mil gay*, daale, daal di*, prapt, डाले, आई, जुड़े, landed, came in, has come in, add ho*, जमा, क्रेडिट, प्राप्त, मिले, मिला, आए, आया, إيداع, إضافة, 存入, 收到, 到账, 入账""")
         add(IN, SEND, words = "thank you for paying, thanks for paying, thank you for your payment, thanks for your payment, thank you for the payment")
         add(SEND, words = "sent, paid, transferred, transfered, trf, tfr, moved, you made, chuka diya, chuka diye, chukaya, chukaye, bheja, bheje, bheji, bhej diy*, bhej di, bhar diy*, de diy*, भेजी, चुकाई, wired, भेजे, भेजा, भेज दिए")
@@ -32,7 +32,7 @@ internal object MoneyWords {
         add(FAILED, EDGE, words = "not debited, not been debited, not deducted, not been deducted, no money, no amount")
         // Turns the verb it stands beside around, whatever that verb is; elsewhere it says nothing.
         add(NOT, words = "not, didn t, wasn t, isn t, can t, nahi, nahin, नहीं")
-        add(WILL, words = """will, may debit, may charge, may deduct, may be, can debit, can charge, would be, katne wal*, कटने वाल*, to be, shall, going to, goes out, is going out, gets, falls on, upcoming, pending, scheduled, keep sufficient, maintain sufficient, ensure sufficient, sufficient balance, hoga, hogi, honge, jayega, jayegi, jayenge, jaayega, jaayenge, kateg*, katenge*, lagega, lagenge, debit hog*, jayeng*, jaeg*, rakhein, rakhe,
+        add(WILL, words = """will, we ll, it ll, ll be, may debit, may charge, may deduct, may be, can debit, can charge, would be, katne wal*, कटने वाल*, to be, shall, going to, goes out, is going out, gets, falls on, upcoming, pending, scheduled, keep sufficient, maintain sufficient, ensure sufficient, sufficient balance, hoga, hogi, honge, jayega, jayegi, jayenge, jaayega, jaayenge, kateg*, katenge*, lagega, lagenge, debit hog*, jayeng*, jaeg*, rakhein, rakhe,
             होगा, होगी, होंगे, जाएगा, जाएगी, जाएंगे, जाएँगे, जायेगा, जायेंगे, कटेगा, कटेंगे, रखें""")
         add(DUE, words = """due, dues, overdue, payable, pay by, pay before, falls due, last date, clear it by, please pay, pls pay, kindly pay, pay now, bharna, bharein, bhare, bhar dein, bhar de, jama karein, jama kare, jama karna, deya, antim tithi, देय, अंतिम तिथि, अंतिम तारीख, आखिरी तारीख, नियत तिथि, देय तिथि, भुगतान तिथि, aakhri tareekh, aakhri tarikh, akhri tarikh, antim tarikh, antim tareekh, bhugtan tithi, last date to pay, भुगतान करें, जमा करें, भरें, बकाया, fällig""")
         add(STATEMENT, words = "statement, stmt, e statement, स्टेटमेंट, kreditkartenabrechnung")
@@ -56,7 +56,7 @@ internal object MoneyWords {
         add(EDGE, words = "below, less than, minimum balance, minimum balance of, min bal, required, required amb, up to, upto, worth")
 
         // From here to the end of the sentence the text talks to the reader: what to do, whom to call, what if.
-        add(ASIDE, words = """not you, not u, not by you, not done by, not done, if, incase, in case, call, dial, sms, fwd, report, dispute, never ask*, pay at, pay online, pay via, to block, helpline, toll free, queries, query, visit, click, tap, never share, not share, don t share, dont share, beware, for details, know more, t c, download, manage, raise, reply, contact, fraud, ignore, to avoid, avoid, to stop, to cancel, win, offer,
+        add(ASIDE, words = """not you, not u, not by you, not done by, not done, if, incase, in case, call, dial, sms, fwd, report, dispute, never ask*, pay at, pay online, pay via, to block, convert to emi, convert into emi, helpline, toll free, queries, query, visit, click, tap, never share, not share, don t share, dont share, beware, for details, know more, t c, download, manage, raise, reply, contact, fraud, ignore, to avoid, avoid, to stop, to cancel, win, offer,
             nahi kiya, aapne nahi, aap nahi, agar, toh, yadi, card lock, late fee se, kripya call, नहीं किया, अगर, यदि, कॉल करें, शिकायत""")
     }
 }

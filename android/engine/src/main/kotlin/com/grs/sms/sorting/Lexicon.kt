@@ -71,7 +71,7 @@ internal object Lexicon {
 
         add(DONE, words = """debited, credited, spent, withdrawn, paid, sent, received, recd, rcvd, deducted, deposited, transferred, transfered,
             charged, added, posted, collected from, swiped, settled, reversed, disbursed, cleared, dr, cr, loaded, auto debited, cut from, withdrew, remitted,
-            topped up, purchased, you made, is done, used for, used at, was used, has arrived in, gone from,
+            topped up, purchased, you made, is done, done on, done at, done using, used for, used at, was used, has arrived in, gone from,
             kat gaya, kat gaye, kat gayi, kata, kate, kati, kaat*, nikale, nikala, nikali, jama, bhej diye, bheje, bheja gaya, mil gaye, mile, prapt, add ho*, credit ho*,
             credit hu*, debit ho gay*, debit hu*, pay ho*, pay kiya, pay kiye, kharch*, bhugtan hua, aa gaye, aa gayi,
             जमा, निकाले, निकाला, निकासी, डेबिट, क्रेडिट, काटे, काटा, कट गए, कट गये, कटे, भेजे, प्राप्त, खर्च, भुगतान किया,

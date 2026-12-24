@@ -49,7 +49,7 @@ internal class Facts(val text: String, address: String, country: String) {
 
     /** Money that has not moved, worded as if it had, or a loan for sale. */
     private val pitch by lazy {
-        PITCH.containsMatchIn(text) || (text.contains("emi", true) && CONVERT.containsMatchIn(text) && !(ending && any(STATE, ORDERED))) || (has(LOAN) && any(CALL_TO_ACTION, PRICE, PERK, OFFER) && !has(DUE) && !(ending && has(DONE)))
+        PITCH.containsMatchIn(text) || (text.contains("emi", true) && CONVERT.containsMatchIn(text) && !(ending && (any(STATE, ORDERED) || LEFT_ON_CARD.containsMatchIn(text)))) || (has(LOAN) && any(CALL_TO_ACTION, PRICE, PERK, OFFER) && !has(DUE) && !(ending && has(DONE)))
     }
 
     /** Amount, and whose money it is. An account ending needs no verb; anything weaker does. */
@@ -117,6 +117,9 @@ internal class Facts(val text: String, address: String, country: String) {
             "pre-?approved|limit unlocked|ready to be (?:credited|disbursed)|(?:credited|debited)(?:\\*|\\?| limit)|\\*on |" +
                 "\\b(?:apply|get|instant|avail)\\b.{0,40}?\\bloan\\b|\\bloan\\b.{0,40}?\\b(?:offer|apply|eligible|approved)\\b|\\b(?:increase|raise|enhance)\\b.{0,20}?\\blimit\\b|approved for you|\\bwill be disbursed",
         )
+
+        /** What is left after a spend: an account being reported on, with an offer to convert behind it. */
+        private val LEFT_ON_CARD = words("\\b(?:available|avail\\.?|avl\\.?|avbl\\.?) (?:credit )?(?:limit|lmt)\\b")
 
         /** An offer, unless it reports the reader's own request as done. */
         private val CONVERT = words("\\b(?:convert|turn|split|change)\\b.{0,60}?\\bemis?\\b")

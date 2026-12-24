@@ -98,16 +98,22 @@ private class Reading(private val input: MoneyText) {
 
         val dueDay = if (status == UPCOMING || status == Status.STATEMENT || status == BILL_DUE) dueDay() else null
         if (input.category != Category.TRANSACTIONS) {
-            // Only bills, a card statement and a biller's receipt are money here (05 section 5.5).
-            if (main == null) return null
+            // Only bills, a card statement, a biller's receipt and a stated balance are money here (05 section 5.5).
+            // A provident fund or toll tag says what it holds; money it mentions beside that is no entry of the reader's.
+            val holds = dueDay == null && balance != null && !has(OUT)
+            if (main == null && !holds) return null
             status = when {
+                holds -> Status.BALANCE
+                main == null -> return null
                 dueDay != null -> if (status == Status.STATEMENT) Status.STATEMENT else if (coming(main.from) && AUTO.containsMatchIn(text)) UPCOMING else BILL_DUE
                 input.category == Category.GOVERNMENT -> return null
-                has(MOVE, SEND, BILL) && has(IN) && !coming(main.from) -> RECEIPT
+                has(MOVE, SEND, BILL) && (has(IN) || PAID_BY.containsMatchIn(text)) && !coming(main.from) -> RECEIPT
                 bank != null && direction != null -> NOT_UNDERSTOOD
                 else -> return null
             }
         } else {
+            // A biller, not a bank, writes that the payment came in: it left the reader.
+            if (status == POSTED && direction == Direction.IN && bank == null && endings.isEmpty() && GOT_PAYMENT.containsMatchIn(text) && BILLER_NUMBER.containsMatchIn(text)) status = RECEIPT
             val moved = status == POSTED || status == REVERSED || status == Status.REFUND
             if (moved && (main == null || status == POSTED && (direction == null || strangeVerb(main)))) {
                 if (main == null && direction == null) return null
@@ -116,7 +122,9 @@ private class Reading(private val input: MoneyText) {
             if (main == null && balance == null && limit == null && status != NOT_UNDERSTOOD) return null
         }
 
+        val amount = main?.amount.takeIf { status != Status.BALANCE }
         val way = when (status) {
+            RECEIPT -> Direction.OUT
             REVERSED, Status.REFUND, CARD_BILL_RECEIVED -> Direction.IN
             Status.BALANCE, NOTICE -> null
             Status.STATEMENT, BILL_DUE, UPCOMING, CARD_BILL_DEBIT, Status.FAILED -> Direction.OUT
@@ -125,7 +133,7 @@ private class Reading(private val input: MoneyText) {
         val done = dates.mapNotNull { d -> d.day(false)?.toEpochDay()?.takeIf { d.spelled || dueDay == null } }.firstOrNull { it != dueDay && abs(it - received.toEpochDay()) <= 7 }
         val ending = ending(way)
         return MoneyFacts(
-            amount = main?.amount,
+            amount = amount,
             currency = main?.currency ?: figures.firstNotNullOfOrNull { it.currency },
             direction = way,
             status = status,
@@ -203,7 +211,9 @@ private class Reading(private val input: MoneyText) {
 
     private fun ownTransfer(at: Int, direction: Direction?): Boolean = around(at, OWN).isNotEmpty() ||
         (if (direction == Direction.IN) FROM_MINE else TO_MINE).containsMatchIn(String(left)) ||
-        has(WALLET) && has(IN) && (endings.isNotEmpty() || FROM_BANK.containsMatchIn(text))
+        has(WALLET) && has(IN) && (endings.isNotEmpty() || FROM_BANK.containsMatchIn(text)) ||
+        // Between the reader's own kinds of account, or into a deposit of theirs.
+        BETWEEN_OWN.containsMatchIn(text) || direction == Direction.OUT && INTO_DEPOSIT.containsMatchIn(text)
 
     private fun direction(main: Figure?): Direction? {
         // Which side of the move the reader's own account stands on. It holds for verbs nobody listed, and settles two that disagree.
@@ -490,7 +500,7 @@ private class Reading(private val input: MoneyText) {
 
         val RAIL = words("(?<![\\p{L}])(?:upi|imps|neft|rtgs|ach|nach|ecs|bbps|pos|info)(?: (?:cr|dr|d|c))? ?(?=[-/:*])|\\b(?:info|ecs|pos|p2[am]) ")
         fun slot(word: String) = words("(?<![\\p{L}\\p{M}])(?:$word) ")
-        val OUT_SLOTS = listOf("payee|beneficiary", "at|bei|لدى", "to", "towards", "for", "->|→", "with|merchant", "on|of", "by").map(::slot)
+        val OUT_SLOTS = listOf("payee|beneficiary", "at|bei|لدى", "$BLANK in", "to", "towards", "for", "->|→", "with|merchant", "on|of", "by").map(::slot)
         val IN_SLOTS = listOf("from|von", "by", "merchant", "at", "towards", "for").map(::slot)
         val OUT_AFTER = words("(?<= )(?:ko|pe|par|ke liye|mein|me|को|पर|में|के लिए|हेतु)(?![\\p{L}\\p{M}])")
         val IN_AFTER = words("(?<= )(?:ne|ki taraf se|ki or se|se|ने|की ओर से|से|has refunded)(?![\\p{L}\\p{M}])")
@@ -504,7 +514,13 @@ private class Reading(private val input: MoneyText) {
         val GIVER = words("(?<= )(?:ne|ने)(?![\\p{L}\\p{M}])")
         /** "MGNREGA ke Rs 1,764": whose money it is. */
         val WHOSE = words("(?<= )(?:ke|ka|ki|के|का|की) ?(?=$BLANK)")
-        val AUTO = words("\\bauto")
+        val AUTO = words("\\bauto|\\bdirect debit")
+        val PAID_BY = words("(?<!\\bbe )\\bpaid (?:by|via|using|through)\\b")
+        val GOT_PAYMENT = words("\\bpayment\\b.{0,40}?\\breceived\\b|\\breceived (?:your |the |a )?payment\\b")
+        val BILLER_NUMBER = words("\\b(?:receipt|consumer|account id|customer id|policy)\\b")
+        private const val KIND = "(?:checking|savings|current|salary)\\b"
+        val BETWEEN_OWN = words("\\bfrom (?:your |my )?$KIND.{0,30}?\\bto (?:your |my )?$KIND")
+        val INTO_DEPOSIT = words("\\b(?:fd|rd|(?:fixed|recurring) deposit)\\b.{0,60}?\\b(?:created|opened|booked)\\b")
         val PASSIVE = words("\\b(?:was|were|is|are|been|got) (?:now |just |also )?([a-z]{2,12}(?:ed|en|wn|nt|ne|ld)|put|set|cut|kept)\\b")
         val PARTICIPLE = words("(?:ed|en|wn|nt|id|dr|cr)$")
         val LABEL = words("(?<![\\p{L}])(?:payee|merchant|beneficiary|biller|store|payer|sender|remitter|paid to|sent to|received from|to|from|at|by|name) ?[:=] ?(?=\\p{L})")
@@ -518,7 +534,7 @@ private class Reading(private val input: MoneyText) {
         val BANK_HINT = Regex("(?<!\\w)(?:HDFC|ICICI|SBI|Axis|Kotak|PNB|Canara|IDFC|IndusInd|RBL|HSBC|[A-Z][a-z]{2,15} Bank)(?!\\w)")
 
         private fun set(words: String) = words.split(' ').toSet()
-        val STOP = set("on ref refno upi imps neft rtgs via from with has have is was using by successful gets not ka ko ki ke se ne pe par me mein thru through of for will goes to in at into as against dated over did does ho hua hue hai hain gaya gaye wala be are been and because due utr rrn txn id को के का की में से पर ने है हैं हुआ हुए गया गए द्वारा mit am van op")
+        val STOP = set("on ref refno upi imps neft rtgs via from with has have is was using by successful gets not ka ko ki ke se ne pe par me mein thru through of for will do or goes to in at into as against dated over did does ho hua hue hai hain gaya gaye wala be are been and because due utr rrn txn id को के का की में से पर ने है हैं हुआ हुए गया गए द्वारा mit am van op")
         val PREFIX = set("vpa beneficiary payee mr mrs ms m/s shri smt merchant p2a p2m upi imps neft rtgs ach nach ecs bbps pos info")
         val GENERIC = set("salary sal sip emi emis loan bill bills payment instalment installment order orders subscription mandate autopay auto recharge rent dividend interest charges fees fee sms services service number no amount amt usage monthly annual cash withdrawal redemption purchase payee beneficiary customer reminder alert update dear reason next previous cheque postpaid piped credit mode loc user more details security safety any all date time order. qtr ist hrs dec december jan january feb february mar march apr april may jun june jul july aug august sep september oct october nov november branch clg txn ref inr rs a/c")
         val BANK_WORDS = set("bank bk sfb card cards credit debit ltd a/c ac net banking upi alert alerts india")
