@@ -39,7 +39,7 @@ internal class Reader(private val plain: String, private val sentences: List<Sen
             if (s.words[0].has(POLICY) && s.words.none { it.isId }) break
             if (!s.question) sentence(s)
         }
-        if (collectable && facts.none { it.status == SHIPPED || it.status.step >= 5 || it.status == HELD }) facts += Fact(READY_FOR_PICKUP, 0, true)
+        if (collectable && !(says(WILL) && facts.any { it.status == FAILED }) && facts.none { it.status == SHIPPED || it.status.step >= 5 || it.status == HELD }) facts += Fact(READY_FOR_PICKUP, 0, true)
         val status = decide()
         return Reading(status, status == PICKUP_SCHEDULED || status == PICKED_UP || status == REFUNDED, live.toString(), givenToName)
     }
@@ -247,6 +247,8 @@ internal class Reader(private val plain: String, private val sentences: List<Sen
                     quick && !fromCarrier || w.any { it.has(MINUTES) } || w.any { it.has(AGAIN) } && fromCarrier && !w.any { it.has(HUB) } -> OUT_FOR_DELIVERY
                     sentence.any { it.has(BRING) && it.has(NOUN) } || sentence.any { it.has(RIDER) } -> OUT_FOR_DELIVERY
                     near(SELLER) || near(POINT) -> SHIPPED
+                    // "Picked up and is on its way": the pick-up is the news.
+                    sentence.any { it.event == PICK } && !near(HUB) -> SHIPPED
                     near(HUB) || fromCarrier || self.raw.equals("left", true) && near(around.firstOrNull()) -> IN_TRANSIT
                     else -> SHIPPED
                 },
@@ -291,7 +293,7 @@ internal class Reader(private val plain: String, private val sentences: List<Sen
     private fun arrived(w: List<Word>, i: Int, around: List<Word>): ParcelStatus? {
         fun near(say: Say) = around.any { it.has(say) }
         val event = w[i].event
-        val home = near(DOOR) || near(YOU)
+        val home = near(DOOR) || near(YOU) && !(event == REACH && near(HUB))
         // "X se aaya" says where it came from.
         if (event == REACH && w.getOrNull(i - 1)?.low.orEmpty() in FROM) return null
         // The person who carries it got there, not yet the thing.
