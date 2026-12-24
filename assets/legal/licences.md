@@ -15,6 +15,7 @@ Messages is built with the parts below. Each keeps its own licence.
 | Kotlin standard library and kotlinx.coroutines | The engine | Apache 2.0 |
 | AndroidX Core and Room | Android parts and the database | Apache 2.0 |
 | PDU classes from the Android Open Source Project | Picture messages | Apache 2.0 |
+| Material Symbols and Material Icons | Icons | Apache 2.0 |
 | Inter | Text | SIL Open Font License 1.1 |
 | Instrument Serif | One line in About | SIL Open Font License 1.1 |
 | JetBrains Mono | IDs and references | SIL Open Font License 1.1 |
@@ -201,7 +202,7 @@ Copyright (C) 2007-2008 The Android Open Source Project
 Changed for Messages: moved to the package com.grs.sms.mms.pdu.
 ```
 
-## Apache License 2.0: dynamic_color, material_color_utilities, Kotlin, kotlinx.coroutines, AndroidX, PDU classes
+## Apache License 2.0: dynamic_color, material_color_utilities, Kotlin, kotlinx.coroutines, AndroidX, PDU classes, Material Symbols
 
 ```
 Apache License

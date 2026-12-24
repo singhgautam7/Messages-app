@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../core/motion/motion.dart';
@@ -128,6 +130,8 @@ class Composer extends StatelessWidget {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final text = theme.textTheme.bodyLarge!.copyWith(height: 24 / 16);
+    // One line of the field at this font size: the plus sits in the middle of the last one.
+    final line = math.max(ChatSize.composer, MediaQuery.textScalerOf(context).scale(16) * 24 / 16 + 2 * MsgSpace.lg);
     return SafeArea(
       top: false,
       minimum: const EdgeInsets.only(bottom: MsgSpace.lg),
@@ -159,7 +163,7 @@ class Composer extends StatelessWidget {
                   child: Container(
                     key: fieldKey,
                     constraints: BoxConstraints(minHeight: ChatSize.composer, maxHeight: maxFieldHeight.clamp(ChatSize.composer, double.infinity)),
-                    padding: EdgeInsets.only(left: onAttach == null ? 20 : MsgSpace.xs, right: onMic == null ? 20 : MsgSpace.xs),
+                    padding: EdgeInsets.only(left: onAttach == null ? 20 : MsgSpace.xs, right: 20),
                     decoration: BoxDecoration(color: cs.surfaceContainerHigh, borderRadius: BorderRadius.circular(ChatSize.composer / 2)),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.end,
@@ -175,7 +179,7 @@ class Composer extends StatelessWidget {
                                     label: 'Attach',
                                     excludeSemantics: true,
                                     onTap: onAttach,
-                                    child: Pressable(kind: PressKind.fab, morphCorners: false, onTap: onAttach, child: _tool(context, Icons.add_rounded)),
+                                    child: Pressable(kind: PressKind.fab, morphCorners: false, onTap: onAttach, child: _tool(context, line, Icons.add_rounded)),
                                   ),
                           ),
                         Expanded(
@@ -195,7 +199,7 @@ class Composer extends StatelessWidget {
                       // Not onSubmitted: that drops the keyboard.
                       onEditingComplete: enterSends ? onSend : null,
                       decoration: InputDecoration(
-                        hintText: 'Text message',
+                        hintText: 'Message',
                         hintStyle: text.copyWith(color: cs.onSurfaceVariant),
                         filled: false,
                         isDense: true,
@@ -206,7 +210,6 @@ class Composer extends StatelessWidget {
                       ),
                     ),
                         ),
-                        if (onMic != null) _mic(context),
                       ],
                     ),
                   ),
@@ -214,28 +217,12 @@ class Composer extends StatelessWidget {
                 ValueListenableBuilder(
                   valueListenable: controller,
                   builder: (context, value, _) {
-                    final on = canSend && (value.text.trim().isNotEmpty || hasFiles);
-                    return Semantics(
-                      button: true,
-                      enabled: on,
-                      label: 'Send',
-                      excludeSemantics: true,
-                      onTap: on ? onSend : null,
-                      onLongPressHint: onSchedule == null ? null : 'Send later',
-                      onLongPress: on ? onSchedule : null,
-                      child: TweenAnimationBuilder(
-                        tween: ColorTween(end: on ? cs.primary : cs.surfaceContainerHigh),
-                        duration: MsgMotion.levelOf(context) == MotionLevel.off ? Duration.zero : MsgMotion.fast,
-                        builder: (context, color, child) => Material(color: color, shape: const CircleBorder(), clipBehavior: Clip.antiAlias, child: child),
-                        child: InkWell(
-                          onTap: on ? onSend : null,
-                          onLongPress: on ? onSchedule : null,
-                          child: SizedBox.square(
-                            dimension: ChatSize.composer,
-                            child: Icon(Icons.send_rounded, color: on ? cs.onPrimary : cs.onSurfaceVariant),
-                          ),
-                        ),
-                      ),
+                    final filled = value.text.trim().isNotEmpty || hasFiles;
+                    // While recording the held finger is on it, so it stays a microphone.
+                    final mic = onMic != null && (replace != null || !filled);
+                    return Padding(
+                      padding: EdgeInsets.only(bottom: (line - ChatSize.composer) / 2),
+                      child: _RoundButton(composer: this, mic: mic, on: mic || canSend && filled),
                     );
                   },
                 ),
@@ -247,30 +234,85 @@ class Composer extends StatelessWidget {
     );
   }
 
-  /// Tap to dictate, hold to record, slide left to throw it away.
-  Widget _mic(BuildContext context) => Semantics(
-    button: true,
-    label: 'Microphone. Tap to dictate, hold to record',
-    excludeSemantics: true,
-    onTap: onMic,
-    child: GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onMic,
-      onLongPressStart: onHoldMic == null ? null : (_) => onHoldMic!(),
-      onLongPressMoveUpdate: (d) => onSlideMic?.call(d.offsetFromOrigin.dx < -_cancelAt),
-      onLongPressEnd: (_) => onReleaseMic?.call(),
-      onLongPressCancel: onReleaseMic,
-      child: Pressable(kind: PressKind.fab, morphCorners: false, child: _tool(context, Icons.mic_none_rounded)),
-    ),
-  );
-
-  /// Both tools inside the field: a plain 24 dp glyph in the middle of one line's height.
-  Widget _tool(BuildContext context, IconData icon) => ColoredBox(
+  /// A plain 24 dp glyph in the middle of one line's height.
+  Widget _tool(BuildContext context, double height, IconData icon) => ColoredBox(
     color: Theme.of(context).colorScheme.surfaceContainerHigh.withValues(alpha: 0),
     child: SizedBox(
       width: MsgSpace.tapTarget,
-      height: ChatSize.composer,
+      height: height,
       child: Icon(icon, color: Theme.of(context).colorScheme.onSurfaceVariant),
     ),
   );
+}
+
+/// The round button beside the field. Nothing typed: the microphone, tap to dictate, hold to record, slide left to
+/// throw it away. As soon as there is something to send it turns into Send, and holding that sends later.
+class _RoundButton extends StatelessWidget {
+  const _RoundButton({required this.composer, required this.mic, required this.on});
+  final Composer composer;
+  final bool mic;
+  final bool on;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final level = MsgMotion.levelOf(context);
+    final c = composer;
+    final (color, glyph) = mic
+        ? (cs.secondaryContainer, cs.onSecondaryContainer)
+        : on
+        ? (cs.primary, cs.onPrimary)
+        : (cs.surfaceContainerHigh, cs.onSurfaceVariant);
+    final tap = mic ? c.onMic : (on ? c.onSend : null);
+    final schedule = !mic && on ? c.onSchedule : null;
+    return Semantics(
+      button: true,
+      enabled: on,
+      label: mic ? 'Microphone. Tap to dictate, hold to record' : 'Send',
+      excludeSemantics: true,
+      onTap: tap,
+      onLongPressHint: mic || c.onSchedule == null ? null : 'Send later',
+      onLongPress: schedule,
+      child: GestureDetector(
+        // One recogniser for both jobs, so a recording survives the change of glyph.
+        onLongPressStart: mic ? (c.onHoldMic == null ? null : (_) => c.onHoldMic!()) : (schedule == null ? null : (_) => schedule()),
+        onLongPressMoveUpdate: mic ? (d) => c.onSlideMic?.call(d.offsetFromOrigin.dx < -Composer._cancelAt) : null,
+        onLongPressEnd: mic ? (_) => c.onReleaseMic?.call() : null,
+        onLongPressCancel: mic ? c.onReleaseMic : null,
+        child: Pressable(
+          kind: PressKind.fab,
+          morphCorners: false,
+          child: TweenAnimationBuilder(
+            tween: ColorTween(end: color),
+            duration: level == MotionLevel.off ? Duration.zero : MsgMotion.fxDefault,
+            builder: (context, color, child) => Material(color: color, shape: const CircleBorder(), clipBehavior: Clip.antiAlias, child: child),
+            child: InkWell(
+              onTap: tap,
+              child: SizedBox.square(
+                dimension: ChatSize.composer,
+                child: AnimatedSwitcher(
+                  duration: level == MotionLevel.off ? Duration.zero : MsgMotion.reflow,
+                  reverseDuration: level == MotionLevel.off ? Duration.zero : MsgMotion.instant,
+                  switchInCurve: MsgMotion.spatialCurve(level, MsgMotion.fastCurve),
+                  // Subtle only fades.
+                  transitionBuilder: (child, a) => FadeTransition(
+                    opacity: a.drive(Tween<double>(begin: 0, end: 1).chain(CurveTween(curve: const _Clamped()))),
+                    child: level == MotionLevel.subtle ? child : ScaleTransition(scale: Tween(begin: 0.5, end: 1.0).animate(a), child: child),
+                  ),
+                  child: Icon(mic ? Icons.mic_none_rounded : Icons.send_rounded, key: ValueKey(mic), color: glyph),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A spring may pass 1, opacity may not.
+class _Clamped extends Curve {
+  const _Clamped();
+  @override
+  double transform(double t) => t.clamp(0.0, 1.0);
 }

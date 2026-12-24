@@ -201,7 +201,7 @@ void main() {
         expect(t.takeException(), isNull);
         final field = find.byType(TextField);
         if (field.evaluate().isNotEmpty) {
-          expect(t.getRect(find.bySemanticsLabel('Send')).bottom, lessThanOrEqualTo(640 - 280));
+          expect(t.getRect(find.bySemanticsLabel(RegExp(r'^(Send$|Microphone)'))).bottom, lessThanOrEqualTo(640 - 280));
         }
       });
     }

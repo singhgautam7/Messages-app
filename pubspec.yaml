@@ -50,6 +50,10 @@ flutter:
       fonts:
         - asset: assets/fonts/InstrumentSerif-Italic.ttf
           style: italic
+    # Icons of the boards that Flutter lacks. Material Symbols, Apache 2.0, made by tool/icons/build.py.
+    - family: MsgIcons
+      fonts:
+        - asset: assets/fonts/MsgIcons.ttf
     # Tracking IDs, references and addresses. OFL, see assets/fonts/JetBrainsMono-OFL.txt.
     - family: JetBrainsMono
       fonts:

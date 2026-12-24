@@ -16,6 +16,7 @@ import '../../shared/widgets/app_icon_button.dart';
 import '../library/actions.dart';
 import '../../shared/widgets/msg_app_bar.dart';
 import '../../shared/widgets/msg_extended_fab.dart';
+import '../../core/theme/msg_icons.dart';
 import '../../shared/widgets/timed_snackbar.dart';
 import 'chat_tile.dart';
 import 'chip_bar.dart';
@@ -237,7 +238,7 @@ class _HomePageState extends ConsumerState<HomePage> {
           floatingActionButton: selecting
               ? SelectionBar(rows: _home.selectedRows, onAction: (a) => _act(a, _home.selectedRows))
               : MsgExtendedFab(
-                  icon: Icons.edit_square,
+                  icon: MsgIcons.editSquare,
                   label: 'New message',
                   position: side,
                   collapsed: largeText(context) ? true : null,

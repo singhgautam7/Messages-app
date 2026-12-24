@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/theme/msg_icons.dart';
 import '../../core/settings/setting_def.dart';
 
 /// Page metadata the table has no room for: order, icons and the line under a
@@ -56,7 +57,7 @@ const rowIcons = <String, IconData>{
   'ui.family': Icons.color_lens_outlined,
   'ui.header': Icons.vertical_align_bottom_rounded,
   'ui.floatingHeader': Icons.call_to_action_outlined,
-  'ui.fabSide': Icons.edit_square,
+  'ui.fabSide': MsgIcons.editSquare,
   'ui.density': Icons.density_medium_rounded,
   'ui.previewLines': Icons.notes_rounded,
   'ui.contactPhotos': Icons.account_circle_outlined,

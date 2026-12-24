@@ -21,6 +21,7 @@ Future<void> loadGoldenFonts() async {
   final inter = FontLoader('Inter')
     ..addFont(Future.value(ByteData.sublistView(File('assets/fonts/InterVariable.ttf').readAsBytesSync())));
   await inter.load();
+  await (FontLoader('MsgIcons')..addFont(Future.value(ByteData.sublistView(File('assets/fonts/MsgIcons.ttf').readAsBytesSync())))).load();
   _loaded = true;
 }
 

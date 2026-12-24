@@ -663,8 +663,8 @@ void main() {
     ]));
     await expectLater(t, meetsGuideline(androidTapTargetGuideline));
     await expectLater(t, meetsGuideline(labeledTapTargetGuideline));
-    for (final label in ['Back', 'Call', 'More', 'Send', 'Copy code']) {
-      expect(find.bySemanticsLabel(label), findsOneWidget, reason: label);
+    for (final label in ['Back', 'Call', 'More', RegExp('^Microphone'), 'Copy code']) {
+      expect(find.bySemanticsLabel(label), findsOneWidget, reason: '$label');
     }
     expect(find.bySemanticsLabel(RegExp(r'sending from SIM 2\. Change SIM')), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('SIM 1')), findsWidgets);
