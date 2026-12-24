@@ -3,6 +3,7 @@ import '../../app/routes.dart';
 import 'about_page.dart';
 import 'backup_page.dart';
 import 'faq_page.dart';
+import 'feedback_page.dart';
 import 'permissions_page.dart';
 import 'report_page.dart';
 
@@ -16,8 +17,9 @@ final safetyUi = FeatureUi(
     featurePage(privacyPath, (_) => const TextPage(title: 'Privacy policy', asset: 'assets/legal/privacy.md')),
     featurePage(termsPath, (_) => const TextPage(title: 'Terms of use', asset: 'assets/legal/terms.md')),
     featurePage(Routes.licences, (_) => const TextPage(title: 'Licences', asset: 'assets/legal/licences.md')),
-    featurePage(Routes.report, (_) => const ReportPage()),
+    featurePage(Routes.feedback, (_) => const FeedbackPage()),
+    featurePage(Routes.report, (s) => ReportPage(chatId: int.tryParse(s.uri.queryParameters['chat'] ?? ''))),
     featurePage(Routes.backup, (_) => const BackupPage()),
   ],
-  settingActions: {'backup.export': exportBackup, 'backup.restore': pickBackup, 'backup.import': pickBackup},
+  settingActions: {'backup.restore': pickBackup},
 );

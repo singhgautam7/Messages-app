@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:messages/app/routes.dart';
 import 'package:messages/core/channel/api.g.dart';
-import 'package:messages/features/library/lists.dart';
 
 import 'support.dart';
 
@@ -11,12 +10,13 @@ void board(
   String name, {
   String? route,
   Map<String, Object> prefs = const {},
+  double height = 780,
   Future<void> Function(WidgetTester)? open,
   FakeEngine Function() engine = libraryEngine,
 }) {
   for (final mode in const ['light', 'dark']) {
     testWidgets('$name $mode', (t) async {
-      await pumpApp(t, engine(), prefs: {'ui.theme': mode, ...prefs});
+      await pumpApp(t, engine(), height: height, prefs: {'ui.theme': mode, ...prefs});
       if (route != null) {
         GoRouter.of(t.element(find.byType(Scaffold).first)).push(route);
         await settle(t);
@@ -40,7 +40,20 @@ Future<void> type(WidgetTester t, String text) async {
 
 void main() {
   board('first_card', prefs: {'home.firstCardSeen': false, 'ui.header': 'normal'});
-  board('profile', open: (t) => tap(t, find.bySemanticsLabel('Profile and settings')));
+  board('profile', prefs: {'ui.motion': 'expressive'}, open: (t) => tap(t, find.bySemanticsLabel('Profile and settings')));
+  board('profile_full', height: 891, open: (t) => tap(t, find.bySemanticsLabel('Profile and settings')));
+  board('drafts', route: Routes.drafts);
+  board('drafts_empty', route: Routes.drafts, engine: sampleEngine);
+  board('home_draft', engine: () => sampleEngine(rows: {
+    Chip.personal: [
+      row(5, 'Weekend trek', 'I will drive', at(18, 36), kind: SenderKind.group, color: 4, sims: [], draft: 'I can bring the tent'),
+      meera, ravi, amma, gate,
+    ],
+  }));
+  board('mark_read', prefs: {'home.openChip': 'promotional'}, open: (t) async {
+    await tap(t, find.bySemanticsLabel('Profile and settings'));
+    await tap(t, find.text('Mark all as read'));
+  });
   board('profile_icon', prefs: {'home.profileIcon': 'initial:G'}, open: (t) async {
     await tap(t, find.bySemanticsLabel('Profile and settings'));
     await tap(t, find.bySemanticsLabel('Change icon'));
@@ -79,7 +92,7 @@ void main() {
   board('starred', route: Routes.starred);
   board('archived', route: Routes.archived);
   board('spam', route: Routes.spam);
-  board('blocked_senders', route: blockedSendersPath);
+  board('blocked_contacts', route: Routes.blocked);
   board('bin', route: Routes.bin);
   board('bin_selected', route: Routes.bin, open: (t) async {
     await t.longPress(find.text('VM-SHOPZY-P'));

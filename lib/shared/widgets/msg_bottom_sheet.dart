@@ -24,14 +24,20 @@ Widget sheetReflow(BuildContext context, Widget child) {
 
 /// Opens [builder] (normally a [MsgBottomSheet]) from the bottom, on the root
 /// navigator. Every sheet goes through here.
-Future<T?> showMsgSheet<T>(BuildContext context, {required WidgetBuilder builder}) {
+///
+/// [bare] gives the builder all the room and draws nothing itself: for a sheet that sizes and drags itself
+/// (the profile sheet).
+Future<T?> showMsgSheet<T>(BuildContext context, {required WidgetBuilder builder, bool bare = false}) {
   final nav = Navigator.of(context, rootNavigator: true);
   return nav.push(_SheetRoute<T>(
     capturedThemes: InheritedTheme.capture(from: context, to: nav.context),
     barrierLabel: MaterialLocalizations.of(context).scrimLabel,
     modalBarrierColor: Theme.of(context).bottomSheetTheme.modalBarrierColor,
     isScrollControlled: true,
-    useSafeArea: true,
+    useSafeArea: !bare,
+    enableDrag: !bare,
+    // No colour: what is left empty lets taps through to close it.
+    backgroundColor: bare ? Theme.of(context).colorScheme.surface.withValues(alpha: 0) : null,
     sheetAnimationStyle: msgSheetStyle(context),
     // The sheet slides as one layer.
     builder: (c) => RepaintBoundary(child: Builder(builder: builder)),
@@ -46,6 +52,8 @@ class _SheetRoute<T> extends ModalBottomSheetRoute<T> {
     required super.builder,
     required super.isScrollControlled,
     super.useSafeArea,
+    super.enableDrag,
+    super.backgroundColor,
     super.capturedThemes,
     super.barrierLabel,
     super.modalBarrierColor,

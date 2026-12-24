@@ -37,10 +37,14 @@ class ChatsApiImpl(
         val chats = db.chats()
         val pinned = if (after == null) chats.pinned(chip.raw, unreadOnly) else emptyList()
         val rest = chats.page(chip.raw, unreadOnly, after?.first ?: Long.MAX_VALUE, after?.second ?: Long.MAX_VALUE, size)
+        // Each draft goes to the one page its time falls in.
+        val oldest = rest.lastOrNull()?.takeIf { rest.size == size }?.lastDate ?: Long.MIN_VALUE
+        val drafted = chats.drafted(chip.raw, unreadOnly).filter { it.shownAt >= oldest && it.shownAt < (after?.first ?: Long.MAX_VALUE) }
+        val listed = pinned + (rest + drafted).sortedByDescending { it.shownAt }
         val sims = slots()
-        val later = scheduled(pinned + rest)
+        val later = scheduled(listed)
         ChatPage(
-            (pinned + rest).map { row(it, sims, later) },
+            listed.map { row(it, sims, later) },
             rest.lastOrNull()?.takeIf { rest.size == size }?.let { "${it.lastDate}:${it.chatId}" },
         ).also { mark("start 2, list read") }
     }
@@ -63,7 +67,7 @@ class ChatsApiImpl(
         preview = r.preview,
         previewSender = r.author,
         draft = r.draft,
-        timeMs = r.lastDate,
+        timeMs = r.shownAt,
         unread = r.unread.toLong(),
         simSlots = if (sims.size < 2) emptyList() else listOfNotNull(sims[r.subId]?.toLong()),
         pinned = r.pinned,
@@ -138,6 +142,15 @@ class ChatsApiImpl(
     override suspend fun undoMove(token: Long) = withContext(io) { library().undoMove(token) }
 
     override suspend fun senderRules() = withContext(io) { library().senderRules() }
+
+    override suspend fun unblock(senderKey: String) = withContext(io) { library().unblock(senderKey) }
+
+    override suspend fun drafts(): List<ChatRow> = withContext(io) {
+        val rows = db.chats().drafts()
+        val sims = slots()
+        val later = scheduled(rows)
+        rows.map { row(it, sims, later).copy(timeMs = it.draftAt) }
+    }
 
     override suspend fun removeSenderRule(senderKey: String) = withContext(io) { library().removeSenderRule(senderKey) }
 

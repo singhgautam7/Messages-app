@@ -17,6 +17,7 @@ import '../../shared/widgets/msg_empty_state.dart';
 import '../../shared/widgets/msg_list.dart';
 import '../safety/about_page.dart';
 import 'setup_motion.dart';
+import 'welcome_tour.dart';
 
 /// [child] (Home) unless Messages is not the SMS app, a first run is still going, or the phone is full.
 /// Home is shown while the status is still being read, so start-up never waits for it.
@@ -43,39 +44,16 @@ abstract final class SetupStep {
   static const done = 5;
 }
 
-class _SetupGateState extends ConsumerState<SetupGate> with SingleTickerProviderStateMixin {
+class _SetupGateState extends ConsumerState<SetupGate> {
   bool _refused = false;
   bool _fullDismissed = false;
   late int? _step = ref.read(prefsProvider).getInt(setupStepKey);
   final _terms = <int>{};
 
-  /// The welcome's entrance. Made when Welcome is first built, and played that once.
-  AnimationController? _intro;
-  bool _welcomePlayed = false;
-
   /// The status was known on an earlier build, so a change of page is one the person can see.
   bool _known = false;
 
-  @override
-  void dispose() {
-    _intro?.dispose();
-    super.dispose();
-  }
-
-  void _playWelcome() {
-    if (_welcomePlayed) return;
-    _welcomePlayed = true;
-    final level = MsgMotion.levelOf(context);
-    if (level == MotionLevel.off) return;
-    _intro = AnimationController(
-      vsync: this,
-      duration: level == MotionLevel.subtle ? MsgMotion.fxDefault : MsgMotion.welcome,
-    )..forward();
-  }
-
   void _go(int step) {
-    // Nothing of the welcome is left half way behind the next step.
-    _intro?.value = 1;
     setState(() {
       _step = step;
       _refused = false;
@@ -93,7 +71,9 @@ class _SetupGateState extends ConsumerState<SetupGate> with SingleTickerProvider
   @override
   Widget build(BuildContext context) {
     final status = ref.watch(statusProvider).valueOrNull;
-    final page = status == null ? null : _page(status);
+    // The welcome is a page of its own, outside the frame of the other steps.
+    final tour = status != null && !status.isDefault && !status.wasDefault && (_step ?? SetupStep.welcome) == SetupStep.welcome;
+    final page = status == null || tour ? null : _page(status);
     final known = _known;
     _known = status != null;
     final off = MsgMotion.levelOf(context) == MotionLevel.off;
@@ -106,9 +86,11 @@ class _SetupGateState extends ConsumerState<SetupGate> with SingleTickerProvider
         fit: StackFit.expand,
         children: [for (final p in previous) IgnorePointer(key: p.key, child: p), ?current],
       ),
-      child: page == null
+      child: tour
+          ? WelcomeTour(key: const ValueKey('tour'), onSkip: () => _go(SetupStep.beforeSwitch))
+          : page == null
           ? KeyedSubtree(key: const ValueKey('home'), child: widget.child)
-          : KeyedSubtree(key: const ValueKey('setup'), child: _SetupFrame(page: page, intro: page.order == 0 ? _intro : null)),
+          : KeyedSubtree(key: const ValueKey('setup'), child: _SetupFrame(page: page)),
     );
   }
 
@@ -118,9 +100,6 @@ class _SetupGateState extends ConsumerState<SetupGate> with SingleTickerProvider
     if (!status.isDefault) {
       if (status.wasDefault) return _roleLost(onAsk: _ask, onSettings: () => context.push(Routes.settings));
       switch (step ?? SetupStep.welcome) {
-        case SetupStep.welcome:
-          _playWelcome();
-          return _welcome(onStart: () => _go(SetupStep.beforeSwitch), intro: _intro);
         case SetupStep.beforeSwitch:
           return _beforeSwitch(
             onBack: () => _go(SetupStep.welcome),
@@ -173,11 +152,8 @@ class _Page {
 /// Content that scrolls, with its buttons pinned at the bottom; the main one is lowest. The frame stays from
 /// step to step: the content moves sideways, forward or back, and the button's words cross-fade.
 class _SetupFrame extends StatefulWidget {
-  const _SetupFrame({required this.page, required this.intro});
+  const _SetupFrame({required this.page});
   final _Page page;
-
-  /// The welcome's controller, while Welcome is shown.
-  final Animation<double>? intro;
 
   @override
   State<_SetupFrame> createState() => _SetupFrameState();
@@ -275,18 +251,13 @@ class _SetupFrameState extends State<_SetupFrame> {
                               ),
                             ),
                     ),
-                    // Usable from the first frame, though the welcome brings it in last.
-                    Rise(
-                      animation: widget.intro,
-                      at: 3,
-                      child: MsgReveal(
-                        child: AppButton(
-                          key: ValueKey((page.order, page.label)),
-                          label: page.label,
-                          type: AppButtonType.primary,
-                          fullWidth: true,
-                          onPressed: page.onMain,
-                        ),
+                    MsgReveal(
+                      child: AppButton(
+                        key: ValueKey((page.order, page.label)),
+                        label: page.label,
+                        type: AppButtonType.primary,
+                        fullWidth: true,
+                        onPressed: page.onMain,
                       ),
                     ),
                   ],
@@ -302,8 +273,7 @@ class _SetupFrameState extends State<_SetupFrame> {
 
 /// The big title of a setup step, with its line under it, then [children].
 class _Step extends StatelessWidget {
-  const _Step({required this.title, required this.line, this.children = const [], this.intro});
-  final Animation<double>? intro;
+  const _Step({required this.title, required this.line, this.children = const []});
   final String title;
   final String line;
   final List<Widget> children;
@@ -311,7 +281,7 @@ class _Step extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    Widget enter(int i, Widget child) => Enter(at: i, intro: intro, child: child);
+    Widget enter(int i, Widget child) => Enter(at: i, child: child);
     return Padding(
       padding: const EdgeInsets.fromLTRB(MsgSpace.xl, 0, MsgSpace.xl, MsgSpace.sm),
       child: Column(
@@ -341,26 +311,6 @@ class _Step extends StatelessWidget {
     );
   }
 }
-
-/// Board `Welcome`.
-_Page _welcome({required VoidCallback onStart, required Animation<double>? intro}) => _Page(
-  order: 0,
-  label: 'Get started',
-  onMain: onStart,
-  body: Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      SizedBox(height: 132, child: WelcomeMark(intro: intro, icon: const AppIcon(size: 132))),
-      const SizedBox(height: MsgSpace.xxxl),
-      _Step(
-        intro: intro,
-        title: 'Every text, in its place',
-        line: 'A fast SMS app that sorts chats, bank alerts, codes, deliveries and offers for you.',
-        children: const [MsgInfoLine(icon: Icons.lock_outline_rounded, text: "Everything stays on this phone. The app can't use the internet.")],
-      ),
-    ],
-  ),
-);
 
 /// Board `BeforeSwitch`: RCS has to be off first.
 _Page _beforeSwitch({required VoidCallback onBack, required VoidCallback onContinue}) => _Page(
@@ -446,6 +396,86 @@ class _Row extends StatelessWidget {
   }
 }
 
+/// Board `SetupPermissions`: what the permissions are not for.
+class _StaysHere extends StatelessWidget {
+  const _StaysHere();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final on = theme.colorScheme.onPrimaryContainer;
+    return Container(
+      padding: const EdgeInsets.all(MsgSpace.lg),
+      decoration: BoxDecoration(color: theme.colorScheme.primaryContainer, borderRadius: MsgShape.cardR),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 14,
+        children: [
+          Icon(Icons.wifi_off_rounded, color: on),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 2,
+              children: [
+                Text('This data stays on your phone', style: theme.textTheme.titleMedium!.copyWith(color: on, fontWeight: FontWeight.w600)),
+                Text(
+                  'Messages is completely offline. It uses these permissions only to work, and never sends this data anywhere.',
+                  style: theme.textTheme.bodyMedium!.copyWith(color: on),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Board `Terms`: one of the two documents, opened from its card.
+class _Document extends StatelessWidget {
+  const _Document({required this.icon, required this.title, required this.onTap});
+  final IconData icon;
+  final String title;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    return Material(
+      color: cs.surfaceContainer,
+      shape: RoundedRectangleBorder(borderRadius: MsgShape.cardR, side: BorderSide(color: cs.outlineVariant)),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(MsgSpace.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 14,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(color: cs.primaryContainer, borderRadius: MsgShape.mediumR),
+                    child: Icon(icon, size: 20, color: cs.onPrimaryContainer),
+                  ),
+                  Icon(Icons.chevron_right_rounded, size: 20, color: cs.onSurfaceVariant),
+                ],
+              ),
+              Text(title, style: theme.textTheme.titleMedium!.copyWith(fontWeight: FontWeight.w600)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Board `SetupPermissions`. The SMS role grants most of them.
 _Page _permissions(Status status, {required VoidCallback onContinue}) => _Page(
   order: 3,
@@ -483,6 +513,7 @@ _Page _permissions(Status status, {required VoidCallback onContinue}) => _Page(
               row(Icons.notifications_none_rounded, 'Notifications', 'Tells you when a text arrives', status.notifications, Permission.notifications),
             ],
           ),
+          const _StaysHere(),
         ],
       );
     },
@@ -506,6 +537,16 @@ _Page _termsPage({required VoidCallback onBack, required Set<int> ticked, requir
       title: 'One last thing',
       line: 'Please read and agree to continue.',
       children: [
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: MsgSpace.md,
+            children: [
+              Expanded(child: _Document(icon: Icons.gavel_rounded, title: 'Terms of use', onTap: () => context.push(termsPath))),
+              Expanded(child: _Document(icon: Icons.shield_outlined, title: 'Privacy policy', onTap: () => context.push(privacyPath))),
+            ],
+          ),
+        ),
         MsgGroup(
           children: [
             for (final (i, line) in _termsLines.indexed)
@@ -516,14 +557,6 @@ _Page _termsPage({required VoidCallback onBack, required Set<int> ticked, requir
                 horizontalTitleGap: 6,
                 onChanged: (v) => onTick(i, v!),
               ),
-          ],
-        ),
-        Wrap(
-          alignment: WrapAlignment.spaceEvenly,
-          spacing: MsgSpace.sm,
-          children: [
-            AppButton(label: 'Terms', type: AppButtonType.text, height: 48, onPressed: () => context.push(termsPath)),
-            AppButton(label: 'Privacy policy', type: AppButtonType.text, height: 48, onPressed: () => context.push(privacyPath)),
           ],
         ),
       ],

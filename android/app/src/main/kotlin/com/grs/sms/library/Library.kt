@@ -251,6 +251,13 @@ class Library(
         return Result(true)
     }
 
+    /** By its key: a blocked number out of a backup may have no chat. */
+    suspend fun unblock(senderKey: String): Result {
+        index.setBlocked(listOf(senderKey), false)
+        changed()
+        return Result(true)
+    }
+
     suspend fun blockAddress(address: String): Result {
         if (address.isBlank()) return Result(false)
         return setBlocked(listOf(index.chatFor(listOf(address.trim()))), true)
@@ -437,9 +444,11 @@ class Library(
     }
 
     fun counts() = LibraryCounts(
-        scheduled = messages.scheduledCount(now()).toLong(),
+        drafts = chats.draftCount().toLong(),
+        scheduled = db.scheduled().list(0).size.toLong(),
         starred = messages.starredCount().toLong(),
         archived = chats.inPlace(Place.ARCHIVED).toLong(),
+        spam = chats.inPlace(Place.BLOCKED).toLong(),
         blocked = state.flags().count { it.blocked }.toLong(),
         bin = dao.count().toLong(),
     )
@@ -479,26 +488,30 @@ class Library(
 
     fun removeSearch(query: String?) = if (query == null) dao.clearSearches() else dao.removeSearch(query)
 
-    fun searchContacts(query: String): List<ContactHit> {
-        val text = query.trim()
+    /** By name, one row for a number. */
+    fun phoneBook(): List<ContactHit> {
         if (context.checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) return emptyList()
-        val digits = text.filter(Char::isDigit)
-        // ponytail: the phone book is read and filtered here. Use Phone.CONTENT_FILTER_URI if one is ever too big.
         return runCatching {
             context.contentResolver.query(
-                Phone.CONTENT_URI, arrayOf(Phone.NUMBER, Phone.DISPLAY_NAME, Phone.PHOTO_THUMBNAIL_URI), null, null, null,
+                Phone.CONTENT_URI, arrayOf(Phone.NUMBER, Phone.DISPLAY_NAME, Phone.PHOTO_THUMBNAIL_URI, Phone.STARRED), null, null, null,
             )?.use { c ->
                 buildList {
                     while (c.moveToNext()) {
                         val number = c.getString(0) ?: continue
-                        val name = c.getString(1) ?: continue
-                        if (name.contains(text, ignoreCase = true) ||
-                            digits.length >= 3 && number.filter(Char::isDigit).contains(digits)
-                        ) add(ContactHit(name, number, c.getString(2)))
+                        add(ContactHit(c.getString(1) ?: continue, number, c.getString(2), c.getInt(3) != 0, colorSeed(contacts.keyOf(number))))
                     }
                 }
-            }.orEmpty().distinctBy { contacts.keyOf(it.number) }.sortedBy { it.name.lowercase() }.take(30)
+            }.orEmpty().sortedBy { it.name.lowercase() }.distinctBy { contacts.keyOf(it.number) }
         }.getOrDefault(emptyList())
+    }
+
+    // ponytail: the phone book is read and filtered here. Use Phone.CONTENT_FILTER_URI if one is ever too big.
+    fun searchContacts(query: String): List<ContactHit> {
+        val text = query.trim()
+        val digits = text.filter(Char::isDigit)
+        return phoneBook().filter {
+            it.name.contains(text, ignoreCase = true) || digits.length >= 3 && it.number.filter(Char::isDigit).contains(digits)
+        }.take(30)
     }
 
     // ── why it looks like a scam ──

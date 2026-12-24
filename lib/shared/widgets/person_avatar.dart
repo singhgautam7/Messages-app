@@ -102,7 +102,7 @@ class PersonAvatar extends StatelessWidget {
         ),
         foregroundDecoration: photo == null
             ? null
-            : BoxDecoration(shape: BoxShape.circle, image: DecorationImage(image: photo!, fit: BoxFit.cover)),
+            : BoxDecoration(shape: BoxShape.circle, image: DecorationImage(image: photo!, fit: BoxFit.cover, onError: (_, _) {})),
         child: icon != null || initials.isEmpty
             ? Icon(icon ?? Icons.person_rounded, size: size / 2, color: fg)
             : Text(

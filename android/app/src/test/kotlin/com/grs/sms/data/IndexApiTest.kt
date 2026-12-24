@@ -147,6 +147,44 @@ class IndexApiTest {
     }
 
     @Test
+    fun aDraftPutsItsChatAtItsOwnTimeOnceOverAllPages() = runBlocking {
+        for (i in 1..30) f.index.addReceived(f.row(i.toLong(), number(i), "m$i", i * 1000L))
+        val ids = list().associate { it.title to it.chatId }
+        fun draft(i: Int, at: Long) = runBlocking {
+            f.clock = at
+            f.threads.saveDraft(ids.getValue(number(i)), "half $i")
+        }
+        draft(3, 25_500) // Page 1 of 7 rows: older than the newest five.
+        draft(5, 12_500) // Page 3.
+        draft(1, 1500) // The last page.
+        f.clock = 40_000
+        val written = f.threads.chatFor(listOf(number(99)))
+        f.threads.saveDraft(written, "nobody yet")
+
+        val seen = mutableListOf<Pair<String, Long>>()
+        var cursor: String? = null
+        do {
+            val page = f.chats.page(Chip.ALL, false, cursor, 7)
+            page.rows.mapTo(seen) { it.title to it.timeMs }
+            cursor = page.cursor
+        } while (cursor != null)
+        assertEquals(30, seen.size)
+        assertEquals(30, seen.toSet().size)
+        assertEquals(seen.sortedByDescending { it.second }, seen)
+        assertEquals(number(3) to 25_500L, seen[5])
+
+        val drafts = f.chats.drafts()
+        assertEquals(listOf(number(99), number(3), number(5), number(1)), drafts.map { it.title })
+        assertEquals(listOf(40_000L, 25_500L, 12_500L, 1500L), drafts.map { it.timeMs })
+        assertEquals(0L, drafts[0].messageId)
+        assertEquals(40_000L, f.threads.info(written)!!.draftMs)
+
+        f.threads.saveDraft(ids.getValue(number(3)), "")
+        assertEquals(3, f.db.chats().draftCount())
+        assertEquals(3000L, list().single { it.title == number(3) }.timeMs)
+    }
+
+    @Test
     fun setReadWritesTheStoreAndMarkUnreadTakesTheNewest() = runBlocking {
         val first = f.fake.sms(number(1), "a", 1000)
         val second = f.fake.sms(number(1), "b", 2000)
@@ -263,7 +301,7 @@ class IndexApiTest {
             Body(1, secret), ChatEntity(senderKey = secret, address = secret, type = 0, draft = secret),
             MessageText(1, secret, secret), ChatSummaryEntity(1, 0, 1, 1, secret, 0),
             SenderRuleEntity(secret, 1, 0), SenderFlagEntity(secret, changedAt = 0),
-            ListRow(1, secret, secret, 0, secret, secret, false, 0, secret, secret, 0, 0, 0, 0, 0, 0, 0, secret, false, false, 0),
+            ListRow(1, secret, secret, 0, secret, secret, false, 0, secret, 0, secret, 0, 0, 0, 0, 0, 0, 0, secret, false, false, 0),
         ).map { it.toString() }
         f.index.addReceived(row)
         val api = list().map { it.toString() } + f.db.messages().byId(1).toString()

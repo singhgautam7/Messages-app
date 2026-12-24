@@ -112,7 +112,6 @@ class _ScheduledPageState extends ConsumerState<ScheduledPage> {
     if (!mounted || !row.mounted) return;
     final choice = await showMsgMenu<_Do>(
       context: row,
-      minWidth: 224,
       entries: [
         const MsgMenuEntry(value: _Do.send, label: 'Send now', icon: Icons.send_outlined),
         const MsgMenuEntry(value: _Do.time, label: 'Change time', icon: Icons.schedule_rounded),

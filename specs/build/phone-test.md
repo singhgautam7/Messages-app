@@ -19,8 +19,8 @@ Reply with the step number and what happened, for example `12: arrived, showed S
 5. Tap Set as default and accept Android's dialog. Allow what is asked, agree to the terms. **Should:** your chats appear, newest first, while the rest is still being read.
 6. Settings, Permissions (from the profile icon): allow Alarms and reminders and Notifications. **Should:** both say Allowed.
 7. Wait 2 minutes for the import. Then five times: force stop Messages in Android settings, open it, wait for the list. **Should:** the list is usable within 1 second each time.
-8. Timings: on Home, **press and hold the title "Messages"**. Open one chat and switch one chip first if a row is missing. Read out Last ms, Median ms and Count for `start`, `start 1, list asked`, `start 2, list read`, `chat` and `chip`. **Should:** `start` median 1000 or less (aim 600), `chat` about 150, `chip` about 80. **If `start` is over 1000, stop here and report.**
-9. Scroll the list and open a long chat. Look through the chips. **Should:** smooth, and bank, code and delivery texts are mostly in the right chip. Say only what looks wrong.
+8. Timings: on Home, **press and hold the title "Messages"**. Open one chat and switch one category first if a row is missing. Read out Last ms, Median ms and Count for `start`, `start 1, list asked`, `start 2, list read`, `chat` and `chip`. **Should:** `start` median 1000 or less (aim 600), `chat` about 150, `chip` about 80. **If `start` is over 1000, stop here and report.**
+9. Scroll the list and open a long chat. Look through the categories. **Should:** smooth, and bank, code and delivery texts are mostly in the right category. Say only what looks wrong.
 
 ## Two SIMs and long texts
 

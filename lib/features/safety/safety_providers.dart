@@ -13,6 +13,12 @@ final safetyApiProvider = Provider<SafetyApi>((ref) => SafetyApi());
 /// Version, model and Android version, for About and reports.
 final appInfoProvider = FutureProvider<SafetyAppInfo>((ref) => ref.watch(safetyApiProvider).appInfo());
 
+/// What an export would hold, read each time its page opens.
+final exportInfoProvider = FutureProvider.autoDispose<SafetyExportInfo>((ref) => ref.watch(safetyApiProvider).exportInfo());
+
+/// The masked message of a chat for a report, null when there is none.
+final maskedProvider = FutureProvider.autoDispose.family<String?, int>((ref, chat) => ref.watch(safetyApiProvider).maskedMessage(chat));
+
 /// The running backup job. Read again whenever the engine says it moved.
 final backupProvider = AsyncNotifierProvider<BackupNotifier, SafetyBackupStatus>(BackupNotifier.new);
 

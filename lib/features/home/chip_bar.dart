@@ -211,7 +211,7 @@ class CategorySheet extends StatelessWidget {
       title: 'Show messages',
       showClose: false,
       actions: AppButton(
-        label: 'Edit chips',
+        label: 'Edit categories',
         icon: Icons.tune_rounded,
         type: AppButtonType.text,
         fullWidth: true,

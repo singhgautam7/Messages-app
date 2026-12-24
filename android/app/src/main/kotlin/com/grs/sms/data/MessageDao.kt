@@ -9,6 +9,8 @@ import androidx.room.Update
 /** What a reconcile compares with Android's store. */
 class IndexLight(val id: Long, val providerId: Long, val dateMs: Long, val incoming: Boolean, val read: Boolean, val state: Int)
 
+class ExportStats(val oldestMs: Long, val newestMs: Long, val otp: Int, val mediaBytes: Long)
+
 class IndexStats(val count: Int, val maxId: Long, val newestMs: Long, val unread: Int)
 
 class ReadTarget(val id: Long, val kind: Int, val providerId: Long)
@@ -88,6 +90,14 @@ interface MessageDao {
     @Query("SELECT id, kind, provider_id AS providerId FROM message WHERE chat_id = :chatId AND incoming = 1 AND (:category = 0 OR category = :category) ORDER BY date_ms DESC, id DESC LIMIT 1")
     fun newestReceived(chatId: Long, category: Int): ReadTarget?
 
+    /** Everything but the OTP messages, then those and the attachments. */
+    @Query(
+        "SELECT IFNULL(MIN(CASE WHEN is_otp = 0 THEN date_ms END), 0) AS oldestMs, " +
+            "IFNULL(MAX(CASE WHEN is_otp = 0 THEN date_ms END), 0) AS newestMs, " +
+            "IFNULL(SUM(is_otp AND incoming), 0) AS otp, IFNULL(SUM(mms_bytes), 0) AS mediaBytes FROM message",
+    )
+    fun exportStats(): ExportStats
+
     @Query("SELECT id, provider_id AS providerId, date_ms AS dateMs, incoming, read, state FROM message WHERE kind = :kind")
     fun lights(kind: Int): List<IndexLight>
 
@@ -129,9 +139,6 @@ interface MessageDao {
 
     @Query("SELECT COUNT(*) FROM message WHERE starred = 1")
     fun starredCount(): Int
-
-    @Query("SELECT COUNT(*) FROM message WHERE state = 1 AND send_at > :now")
-    fun scheduledCount(now: Long): Int
 
     @Query("SELECT id FROM message WHERE category = :category AND date_ms < :before AND starred = 0 AND state != 1 LIMIT :limit")
     fun oldIds(category: Int, before: Long, limit: Int): List<Long>

@@ -60,6 +60,13 @@ String formatDate(int epochMs, {DateTime? now, bool h24 = false}) {
   return '${_daysAgo(d, n) == 0 ? 'Today' : _date(d, n)}, ${formatClock(epochMs, h24: h24)}';
 }
 
+/// The day alone, inside a sentence: "today" or "18 Dec".
+String formatDay(int epochMs, {DateTime? now}) {
+  final n = now ?? DateTime.now();
+  final d = DateTime.fromMillisecondsSinceEpoch(epochMs);
+  return _daysAgo(d, n) == 0 ? 'today' : _date(d, n);
+}
+
 /// "1 message", "3 messages". Pass [plural] for irregular words.
 String countWord(int n, String one, {String? plural}) => '$n ${n == 1 ? one : (plural ?? '${one}s')}';
 

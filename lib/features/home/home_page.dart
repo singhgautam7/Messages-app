@@ -9,17 +9,18 @@ import '../../app/feature_ui.dart';
 import '../../app/routes.dart';
 import '../../core/channel/api.g.dart';
 import '../../core/data/apis.dart';
+import '../../core/data/contact_photo.dart';
 import '../../core/data/events.dart';
 import '../../core/format/format.dart';
 import '../../core/motion/motion.dart';
 import '../../core/settings/settings_store.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/theme/msg_icons.dart';
 import '../../shared/widgets/app_icon_button.dart';
-import '../library/actions.dart';
 import '../../shared/widgets/msg_app_bar.dart';
 import '../../shared/widgets/msg_extended_fab.dart';
-import '../../core/theme/msg_icons.dart';
 import '../../shared/widgets/timed_snackbar.dart';
+import '../library/actions.dart';
 import 'chat_tile.dart';
 import 'chip_bar.dart';
 import 'first_card.dart';
@@ -384,7 +385,7 @@ class _HomeRowState extends ConsumerState<_HomeRow> {
       errorText: ref.watch(errorTextProvider),
       compact: ref.watch(settingProvider('ui.density')) == 'compact',
       previewLines: ref.watch(settingProvider('ui.previewLines')) as int,
-      photos: ref.watch(settingProvider('ui.contactPhotos')) == true,
+      photo: contactPhoto(ref, row.photoUri, 48),
       rowCopy: ref.watch(settingProvider('otp.rowCopy')) == true,
       warnScam: ref.watch(settingProvider('sorting.scamWarnings')) == true,
       h24: format == 'h24' || (format == 'system' && MediaQuery.alwaysUse24HourFormatOf(context)),

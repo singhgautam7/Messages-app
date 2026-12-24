@@ -5,12 +5,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/channel/api.g.dart';
 import '../../core/data/apis.dart';
+import '../../core/data/contact_photo.dart';
 import '../../core/format/format.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/msg_app_bar.dart';
 import '../../shared/widgets/msg_choice.dart';
-import '../../shared/widgets/msg_list.dart';
 import '../../shared/widgets/msg_empty_state.dart';
+import '../../shared/widgets/msg_list.dart';
 import '../../shared/widgets/person_avatar.dart';
 import '../compose/compose_api.dart';
 import 'widgets/chat_tokens.dart';
@@ -102,7 +103,7 @@ class _ChatDetailsPageState extends ConsumerState<ChatDetailsPage> {
           padding: EdgeInsets.fromLTRB(MsgSpace.screenMargin, 0, MsgSpace.screenMargin, MsgSpace.xl + MediaQuery.paddingOf(context).bottom),
           children: [
             MsgHeaderPage.gap(),
-            Center(child: senderAvatar(title: info.title, kind: info.kind, colorSeed: info.colorSeed, isContact: info.isContact, chip: category, size: 88)),
+            Center(child: senderAvatar(title: info.title, kind: info.kind, colorSeed: info.colorSeed, isContact: info.isContact, chip: category, size: 88, photo: contactPhoto(ref, info.photoUri, 88))),
             const SizedBox(height: MsgSpace.sm),
             Semantics(header: true, child: Text(info.title, textAlign: TextAlign.center, style: theme.textTheme.titleLarge!.copyWith(fontSize: 22, fontWeight: FontWeight.w700))),
             if (!group && info.title != info.address) Text(info.address, textAlign: TextAlign.center, style: quiet),

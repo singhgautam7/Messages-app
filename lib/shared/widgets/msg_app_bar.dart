@@ -532,54 +532,29 @@ class _FitTitle extends StatelessWidget {
       );
 }
 
-/// The overflow (more_vert) button: tonal while its menu is open.
-class _OverflowButton extends StatefulWidget {
+/// The overflow (more_vert) button.
+class _OverflowButton extends StatelessWidget {
   final List<MsgOverflowItem> items;
   const _OverflowButton({required this.items});
 
-  @override
-  State<_OverflowButton> createState() => _OverflowButtonState();
-}
-
-class _OverflowButtonState extends State<_OverflowButton> {
-  bool _open = false;
-
   Future<void> _show(BuildContext anchor) async {
-    setState(() => _open = true);
     final picked = await showMsgMenu<MsgOverflowItem>(
       context: anchor,
+      buttonIcon: Icons.more_vert_rounded,
       entries: [
-        for (var i = 0; i < widget.items.length; i++) ...[
-          // Divider before the first destructive item, if anything precedes it.
-          if (i > 0 &&
-              (widget.items[i].dividerBefore ||
-                  (widget.items[i].isDestructive &&
-                      !widget.items[i - 1].isDestructive)))
-            const MsgMenuEntry<MsgOverflowItem>.divider(),
-          MsgMenuEntry(
-            value: widget.items[i],
-            label: widget.items[i].label,
-            subtitle: widget.items[i].subtitle,
-            icon: widget.items[i].icon,
-            destructive: widget.items[i].isDestructive,
-            selected: widget.items[i].selected,
-          ),
+        for (final i in items) ...[
+          if (i.dividerBefore) const MsgMenuEntry<MsgOverflowItem>.divider(),
+          MsgMenuEntry(value: i, label: i.label, subtitle: i.subtitle, icon: i.icon, destructive: i.isDestructive, selected: i.selected),
         ],
       ],
     );
-    if (mounted) setState(() => _open = false);
     picked?.onTap();
   }
 
   @override
   Widget build(BuildContext context) {
     return Builder(
-      builder: (anchor) => AppIconButton(
-        icon: Icons.more_vert_rounded,
-        semanticLabel: 'More options',
-        kind: _open ? AppIconButtonKind.tonal : AppIconButtonKind.standard,
-        onPressed: () => _show(anchor),
-      ),
+      builder: (anchor) => AppIconButton(icon: Icons.more_vert_rounded, semanticLabel: 'More options', onPressed: () => _show(anchor)),
     );
   }
 }

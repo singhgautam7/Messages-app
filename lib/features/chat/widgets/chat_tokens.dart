@@ -15,7 +15,7 @@ abstract final class ChatSize {
   static const double padV = 10;
   static const double avatar = 40;
   static const double composer = 56;
-  static const int composerLines = 5;
+  static const int composerLines = 7;
 
   /// Characters left at which "Near the limit" shows the counter.
   static const int nearLimit = 20;

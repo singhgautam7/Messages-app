@@ -84,6 +84,18 @@ class SafetyAppInfo {
   String android;
 }
 
+/// What an export would hold.
+class SafetyExportInfo {
+  SafetyExportInfo({required this.messages, required this.oldestMs, required this.newestMs, required this.otp, required this.mediaBytes});
+
+  /// Without the OTP messages.
+  int messages;
+  int oldestMs;
+  int newestMs;
+  int otp;
+  int mediaBytes;
+}
+
 @HostApi()
 abstract class SafetyApi {
   SafetyLock lockState();
@@ -102,6 +114,9 @@ abstract class SafetyApi {
 
   SafetyBackupStatus backupStatus();
 
+  @async
+  SafetyExportInfo exportInfo();
+
   /// Opens the file picker, then writes. False when the user backed out. An empty password leaves the file open.
   @async
   bool export(String password, String uiSettings);
@@ -114,6 +129,11 @@ abstract class SafetyApi {
   void cancelBackup();
 
   SafetyAppInfo appInfo();
+
+  /// The newest received text of this chat for a report, with every name, number, code and link hidden. Null when
+  /// there is none, and always for a contact or a group.
+  @async
+  String? maskedMessage(int chatId);
 
   /// Opens the mail app with this text. False without one.
   bool sendMail(String subject, String body);

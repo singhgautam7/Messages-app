@@ -1048,9 +1048,13 @@ data class BinPage (
 
 /** Generated class from Pigeon that represents data sent in messages. */
 data class LibraryCounts (
+  val drafts: Long,
   val scheduled: Long,
   val starred: Long,
   val archived: Long,
+  /** Chats of blocked contacts. */
+  val spam: Long,
+  /** Blocked contacts, also those without a chat. */
   val blocked: Long,
   val bin: Long
 )
@@ -1058,19 +1062,23 @@ data class LibraryCounts (
   override fun toString() = "LibraryCounts"
   companion object {
     fun fromList(pigeonVar_list: List<Any?>): LibraryCounts {
-      val scheduled = pigeonVar_list[0] as Long
-      val starred = pigeonVar_list[1] as Long
-      val archived = pigeonVar_list[2] as Long
-      val blocked = pigeonVar_list[3] as Long
-      val bin = pigeonVar_list[4] as Long
-      return LibraryCounts(scheduled, starred, archived, blocked, bin)
+      val drafts = pigeonVar_list[0] as Long
+      val scheduled = pigeonVar_list[1] as Long
+      val starred = pigeonVar_list[2] as Long
+      val archived = pigeonVar_list[3] as Long
+      val spam = pigeonVar_list[4] as Long
+      val blocked = pigeonVar_list[5] as Long
+      val bin = pigeonVar_list[6] as Long
+      return LibraryCounts(drafts, scheduled, starred, archived, spam, blocked, bin)
     }
   }
   fun toList(): List<Any?> {
     return listOf(
+      drafts,
       scheduled,
       starred,
       archived,
+      spam,
       blocked,
       bin,
     )
@@ -1083,14 +1091,16 @@ data class LibraryCounts (
       return true
     }
     val other = other as LibraryCounts
-    return ApiPigeonUtils.deepEquals(this.scheduled, other.scheduled) && ApiPigeonUtils.deepEquals(this.starred, other.starred) && ApiPigeonUtils.deepEquals(this.archived, other.archived) && ApiPigeonUtils.deepEquals(this.blocked, other.blocked) && ApiPigeonUtils.deepEquals(this.bin, other.bin)
+    return ApiPigeonUtils.deepEquals(this.drafts, other.drafts) && ApiPigeonUtils.deepEquals(this.scheduled, other.scheduled) && ApiPigeonUtils.deepEquals(this.starred, other.starred) && ApiPigeonUtils.deepEquals(this.archived, other.archived) && ApiPigeonUtils.deepEquals(this.spam, other.spam) && ApiPigeonUtils.deepEquals(this.blocked, other.blocked) && ApiPigeonUtils.deepEquals(this.bin, other.bin)
   }
 
   override fun hashCode(): Int {
     var result = javaClass.hashCode()
+    result = 31 * result + ApiPigeonUtils.deepHash(this.drafts)
     result = 31 * result + ApiPigeonUtils.deepHash(this.scheduled)
     result = 31 * result + ApiPigeonUtils.deepHash(this.starred)
     result = 31 * result + ApiPigeonUtils.deepHash(this.archived)
+    result = 31 * result + ApiPigeonUtils.deepHash(this.spam)
     result = 31 * result + ApiPigeonUtils.deepHash(this.blocked)
     result = 31 * result + ApiPigeonUtils.deepHash(this.bin)
     return result
@@ -1238,7 +1248,11 @@ data class ScamReason (
 data class ContactHit (
   val name: String,
   val number: String,
-  val photoUri: String? = null
+  val photoUri: String? = null,
+  /** Starred in the phone book. */
+  val favourite: Boolean,
+  /** As in [ChatRow], so a person has one colour everywhere. */
+  val colorSeed: Long
 )
  {
   override fun toString() = "ContactHit"
@@ -1247,7 +1261,9 @@ data class ContactHit (
       val name = pigeonVar_list[0] as String
       val number = pigeonVar_list[1] as String
       val photoUri = pigeonVar_list[2] as String?
-      return ContactHit(name, number, photoUri)
+      val favourite = pigeonVar_list[3] as Boolean
+      val colorSeed = pigeonVar_list[4] as Long
+      return ContactHit(name, number, photoUri, favourite, colorSeed)
     }
   }
   fun toList(): List<Any?> {
@@ -1255,6 +1271,8 @@ data class ContactHit (
       name,
       number,
       photoUri,
+      favourite,
+      colorSeed,
     )
   }
   override fun equals(other: Any?): Boolean {
@@ -1265,7 +1283,7 @@ data class ContactHit (
       return true
     }
     val other = other as ContactHit
-    return ApiPigeonUtils.deepEquals(this.name, other.name) && ApiPigeonUtils.deepEquals(this.number, other.number) && ApiPigeonUtils.deepEquals(this.photoUri, other.photoUri)
+    return ApiPigeonUtils.deepEquals(this.name, other.name) && ApiPigeonUtils.deepEquals(this.number, other.number) && ApiPigeonUtils.deepEquals(this.photoUri, other.photoUri) && ApiPigeonUtils.deepEquals(this.favourite, other.favourite) && ApiPigeonUtils.deepEquals(this.colorSeed, other.colorSeed)
   }
 
   override fun hashCode(): Int {
@@ -1273,6 +1291,8 @@ data class ContactHit (
     result = 31 * result + ApiPigeonUtils.deepHash(this.name)
     result = 31 * result + ApiPigeonUtils.deepHash(this.number)
     result = 31 * result + ApiPigeonUtils.deepHash(this.photoUri)
+    result = 31 * result + ApiPigeonUtils.deepHash(this.favourite)
+    result = 31 * result + ApiPigeonUtils.deepHash(this.colorSeed)
     return result
   }
 }
@@ -1652,6 +1672,8 @@ data class ChatInfo (
   val mutedUntilMs: Long,
   val blocked: Boolean,
   val draft: String? = null,
+  /** When [draft] was saved. */
+  val draftMs: Long,
   val sim: SimChoice
 )
  {
@@ -1672,8 +1694,9 @@ data class ChatInfo (
       val mutedUntilMs = pigeonVar_list[11] as Long
       val blocked = pigeonVar_list[12] as Boolean
       val draft = pigeonVar_list[13] as String?
-      val sim = pigeonVar_list[14] as SimChoice
-      return ChatInfo(chatId, title, address, kind, colorSeed, photoUri, isContact, members, canReply, pinned, archived, mutedUntilMs, blocked, draft, sim)
+      val draftMs = pigeonVar_list[14] as Long
+      val sim = pigeonVar_list[15] as SimChoice
+      return ChatInfo(chatId, title, address, kind, colorSeed, photoUri, isContact, members, canReply, pinned, archived, mutedUntilMs, blocked, draft, draftMs, sim)
     }
   }
   fun toList(): List<Any?> {
@@ -1692,6 +1715,7 @@ data class ChatInfo (
       mutedUntilMs,
       blocked,
       draft,
+      draftMs,
       sim,
     )
   }
@@ -1703,7 +1727,7 @@ data class ChatInfo (
       return true
     }
     val other = other as ChatInfo
-    return ApiPigeonUtils.deepEquals(this.chatId, other.chatId) && ApiPigeonUtils.deepEquals(this.title, other.title) && ApiPigeonUtils.deepEquals(this.address, other.address) && ApiPigeonUtils.deepEquals(this.kind, other.kind) && ApiPigeonUtils.deepEquals(this.colorSeed, other.colorSeed) && ApiPigeonUtils.deepEquals(this.photoUri, other.photoUri) && ApiPigeonUtils.deepEquals(this.isContact, other.isContact) && ApiPigeonUtils.deepEquals(this.members, other.members) && ApiPigeonUtils.deepEquals(this.canReply, other.canReply) && ApiPigeonUtils.deepEquals(this.pinned, other.pinned) && ApiPigeonUtils.deepEquals(this.archived, other.archived) && ApiPigeonUtils.deepEquals(this.mutedUntilMs, other.mutedUntilMs) && ApiPigeonUtils.deepEquals(this.blocked, other.blocked) && ApiPigeonUtils.deepEquals(this.draft, other.draft) && ApiPigeonUtils.deepEquals(this.sim, other.sim)
+    return ApiPigeonUtils.deepEquals(this.chatId, other.chatId) && ApiPigeonUtils.deepEquals(this.title, other.title) && ApiPigeonUtils.deepEquals(this.address, other.address) && ApiPigeonUtils.deepEquals(this.kind, other.kind) && ApiPigeonUtils.deepEquals(this.colorSeed, other.colorSeed) && ApiPigeonUtils.deepEquals(this.photoUri, other.photoUri) && ApiPigeonUtils.deepEquals(this.isContact, other.isContact) && ApiPigeonUtils.deepEquals(this.members, other.members) && ApiPigeonUtils.deepEquals(this.canReply, other.canReply) && ApiPigeonUtils.deepEquals(this.pinned, other.pinned) && ApiPigeonUtils.deepEquals(this.archived, other.archived) && ApiPigeonUtils.deepEquals(this.mutedUntilMs, other.mutedUntilMs) && ApiPigeonUtils.deepEquals(this.blocked, other.blocked) && ApiPigeonUtils.deepEquals(this.draft, other.draft) && ApiPigeonUtils.deepEquals(this.draftMs, other.draftMs) && ApiPigeonUtils.deepEquals(this.sim, other.sim)
   }
 
   override fun hashCode(): Int {
@@ -1722,6 +1746,7 @@ data class ChatInfo (
     result = 31 * result + ApiPigeonUtils.deepHash(this.mutedUntilMs)
     result = 31 * result + ApiPigeonUtils.deepHash(this.blocked)
     result = 31 * result + ApiPigeonUtils.deepHash(this.draft)
+    result = 31 * result + ApiPigeonUtils.deepHash(this.draftMs)
     result = 31 * result + ApiPigeonUtils.deepHash(this.sim)
     return result
   }
@@ -2684,6 +2709,8 @@ interface ChatsApi {
   /** A sender rule for each chat. `id` undoes it. */
   suspend fun moveChats(chatIds: List<Long>, to: Chip): Result
   suspend fun undoMove(token: Long): Result
+  /** Also for one without a chat. */
+  suspend fun unblock(senderKey: String): Result
   suspend fun senderRules(): List<SenderEntry>
   suspend fun removeSenderRule(senderKey: String): Result
   /** Runs on after this returns. */
@@ -2691,6 +2718,8 @@ interface ChatsApi {
   /** Archived chats, or those of blocked senders. */
   suspend fun listed(blocked: Boolean, cursor: String?, limit: Long): ChatPage
   suspend fun libraryCounts(): LibraryCounts
+  /** Chats with a draft, the newest draft first. `messageId` is 0 when the chat has no message yet. */
+  suspend fun drafts(): List<ChatRow>
   /** `bucket` is `day`, `week` or `month`. */
   suspend fun analytics(fromMs: Long, bucket: String): Analytics
   /** Senders whose name or address holds [query]. */
@@ -3116,6 +3145,25 @@ interface ChatsApi {
         }
       }
       run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.messages.ChatsApi.unblock$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val senderKeyArg = args[0] as String
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                listOf(api.unblock(senderKeyArg))
+              } catch (exception: Throwable) {
+                ApiPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
         val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.messages.ChatsApi.senderRules$separatedMessageChannelSuffix", codec)
         if (api != null) {
           channel.setMessageHandler { _, reply ->
@@ -3196,6 +3244,23 @@ interface ChatsApi {
             CoroutineScope(Dispatchers.Main).launch {
               val wrapped: List<Any?> = try {
                 listOf(api.libraryCounts())
+              } catch (exception: Throwable) {
+                ApiPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.messages.ChatsApi.drafts$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                listOf(api.drafts())
               } catch (exception: Throwable) {
                 ApiPigeonUtils.wrapError(exception)
               }
@@ -3325,6 +3390,10 @@ interface ThreadApi {
   suspend fun moveMessage(messageId: Long, to: Chip, always: Boolean): Result
   suspend fun scamReasons(messageId: Long): List<ScamReason>
   suspend fun searchContacts(query: String): List<ContactHit>
+  /** The whole phone book by name, one row for a number. Empty without the permission. */
+  suspend fun contacts(): List<ContactHit>
+  /** The picture behind a `photoUri`, [large] for more than a small circle. */
+  suspend fun contactPhoto(uri: String, large: Boolean): ByteArray?
   suspend fun starred(cursor: String?, limit: Long): FoundPage
   /** "Only this message" moves. */
   suspend fun moved(cursor: String?, limit: Long): FoundPage
@@ -3570,6 +3639,43 @@ interface ThreadApi {
             CoroutineScope(Dispatchers.Main).launch {
               val wrapped: List<Any?> = try {
                 listOf(api.searchContacts(queryArg))
+              } catch (exception: Throwable) {
+                ApiPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.messages.ThreadApi.contacts$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                listOf(api.contacts())
+              } catch (exception: Throwable) {
+                ApiPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.messages.ThreadApi.contactPhoto$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val uriArg = args[0] as String
+            val largeArg = args[1] as Boolean
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                listOf(api.contactPhoto(uriArg, largeArg))
               } catch (exception: Throwable) {
                 ApiPigeonUtils.wrapError(exception)
               }

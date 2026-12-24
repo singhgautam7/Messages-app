@@ -80,6 +80,9 @@ void main() {
       when(() => e.compose.scheduled(any())).thenAnswer((_) async => [_later()]);
       await pumpChat(t, e, page: ScheduledPage(now: () => boardNow), brightness: b);
       await _golden(t, 'scheduled.${b.name}');
+      await t.longPress(find.text('Happy birthday!'));
+      await t.pumpAndSettle();
+      await _golden(t, 'scheduled_menu.${b.name}');
     });
 
     testWidgets('scheduled empty ${b.name}', (t) async {

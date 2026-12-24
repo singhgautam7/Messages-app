@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import com.grs.sms.Graph
 import com.grs.sms.channel.safety.SafetyApi
 import com.grs.sms.channel.safety.SafetyAppInfo
 import com.grs.sms.channel.safety.SafetyLock
@@ -28,7 +29,7 @@ class SafetyChannelImpl(
         lock.check(context)
         val secure = lock.secure(context)
         return SafetyLock(
-            com.grs.sms.Graph.settings.bool("privacy.appLock"), lock.locked, secure,
+            Graph.settings.bool("privacy.appLock"), lock.locked, secure,
             if (secure) null else NO_SCREEN_LOCK,
         )
     }
@@ -54,6 +55,10 @@ class SafetyChannelImpl(
     private suspend fun pick(intent: Intent): Uri? = withContext(Dispatchers.Main) {
         prompts()?.let { runCatching { it.result(intent) }.getOrNull()?.data }
     }
+
+    override suspend fun exportInfo() = withContext(Dispatchers.IO) { exportInfo(Graph.db, Graph.store) }
+
+    override suspend fun maskedMessage(chatId: Long) = withContext(Dispatchers.IO) { maskedMessage(Graph.db, chatId) }
 
     override suspend fun export(password: String, uiSettings: String): Boolean {
         if (jobs.busy) return false

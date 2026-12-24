@@ -398,6 +398,71 @@ class SafetyAppInfo {
   String toString() => 'SafetyAppInfo';
 }
 
+/// What an export would hold.
+class SafetyExportInfo {
+  SafetyExportInfo({
+    required this.messages,
+    required this.oldestMs,
+    required this.newestMs,
+    required this.otp,
+    required this.mediaBytes,
+  });
+
+  /// Without the OTP messages.
+  int messages;
+
+  int oldestMs;
+
+  int newestMs;
+
+  int otp;
+
+  int mediaBytes;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      messages,
+      oldestMs,
+      newestMs,
+      otp,
+      mediaBytes,
+    ];
+  }
+
+  Object encode() {
+    return _toList();  }
+
+  static SafetyExportInfo decode(Object result) {
+    result as List<Object?>;
+    return SafetyExportInfo(
+      messages: result[0]! as int,
+      oldestMs: result[1]! as int,
+      newestMs: result[2]! as int,
+      otp: result[3]! as int,
+      mediaBytes: result[4]! as int,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! SafetyExportInfo || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(messages, other.messages) && _deepEquals(oldestMs, other.oldestMs) && _deepEquals(newestMs, other.newestMs) && _deepEquals(otp, other.otp) && _deepEquals(mediaBytes, other.mediaBytes);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() => 'SafetyExportInfo';
+}
+
 
 class _PigeonCodec extends StandardMessageCodec {
   const _PigeonCodec();
@@ -424,6 +489,9 @@ class _PigeonCodec extends StandardMessageCodec {
     }    else if (value is SafetyAppInfo) {
       buffer.putUint8(134);
       writeValue(buffer, value.encode());
+    }    else if (value is SafetyExportInfo) {
+      buffer.putUint8(135);
+      writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
     }
@@ -446,6 +514,8 @@ class _PigeonCodec extends StandardMessageCodec {
         return SafetyBackupStatus.decode(readValue(buffer)!);
       case 134:
         return SafetyAppInfo.decode(readValue(buffer)!);
+      case 135:
+        return SafetyExportInfo.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
     }
@@ -578,6 +648,24 @@ class SafetyApi {
     return pigeonVar_replyValue! as SafetyBackupStatus;
   }
 
+  Future<SafetyExportInfo> exportInfo() async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.messages.SafetyApi.exportInfo$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as SafetyExportInfo;
+  }
+
   /// Opens the file picker, then writes. False when the user backed out. An empty password leaves the file open.
   Future<bool> export(String password, String uiSettings) async {
     final pigeonVar_channelName = 'dev.flutter.pigeon.messages.SafetyApi.export$pigeonVar_messageChannelSuffix';
@@ -683,6 +771,26 @@ class SafetyApi {
     )
     ;
     return pigeonVar_replyValue! as SafetyAppInfo;
+  }
+
+  /// The newest received text of this chat for a report, with every name, number, code and link hidden. Null when
+  /// there is none, and always for a contact or a group.
+  Future<String?> maskedMessage(int chatId) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.messages.SafetyApi.maskedMessage$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[chatId]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+    return pigeonVar_replyValue as String?;
   }
 
   /// Opens the mail app with this text. False without one.

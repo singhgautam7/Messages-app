@@ -25,7 +25,7 @@ void main() {
 
   test('args replace the example words, in order', () {
     expect(errorFor('E-17', ['SIM 1']).message, "This chat is set to use SIM 1, which isn't available.");
-    expect(errorFor('E-57', ['12', '20']).message, 'Imported 12 of 20.');
+    expect(errorFor('E-57', ['12', '20']).message, 'Restored 12 of 20.');
     expect(errorFor('E-39', ["Couldn't download."]).message, "Couldn't download.");
     expect(errorFor('E-11').message, 'OTP notifications are off.');
   });
@@ -38,7 +38,8 @@ void main() {
 
   final file = File('../messages-study/specs/07_error_catalogue.md');
   test('words are the catalogue\'s, in its order', () {
-    final text = file.readAsStringSync();
+    // The new boards call it Restore (D48).
+    final text = file.readAsStringSync().replaceAll('Imported 9,980', 'Restored 9,980');
     var from = 0;
     for (final e in _all) {
       if (e.message.isEmpty) continue;

@@ -101,6 +101,7 @@ class _BinPageState extends ConsumerState<BinPageView> {
                           onPressed: () async {
                             final picked = await showMsgMenu<bool>(
                               context: anchor,
+                              buttonIcon: Icons.more_vert_rounded,
                               entries: const [
                                 MsgMenuEntry(value: true, label: 'Select all', icon: Icons.select_all_rounded),
                               ],

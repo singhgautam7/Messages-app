@@ -38,15 +38,16 @@ MsgAppBar selectionHeader(
           final muted = HomeController.reverses(RowAction.mute, rows);
           final picked = await showMsgMenu<String>(
             context: anchor,
+            buttonIcon: Icons.more_vert_rounded,
             entries: [
               MsgMenuEntry(
                 value: 'mute',
                 label: muted ? 'Unmute' : 'Mute',
                 icon: muted ? Icons.notifications_outlined : Icons.notifications_off_outlined,
               ),
-              const MsgMenuEntry(value: 'move', label: 'Move to', icon: Icons.drive_file_move_rounded),
-              const MsgMenuEntry(value: 'block', label: 'Block', icon: Icons.block_rounded),
+              const MsgMenuEntry(value: 'move', label: 'Move to', icon: Icons.drive_file_move_outline),
               const MsgMenuEntry(value: 'all', label: 'Select all', icon: Icons.select_all_rounded),
+              const MsgMenuEntry(value: 'block', label: 'Block', icon: Icons.block_rounded, destructive: true),
             ],
           );
           if (picked == 'mute') onAction(RowAction.mute);

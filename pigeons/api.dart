@@ -187,10 +187,16 @@ class BinPage {
 }
 
 class LibraryCounts {
-  LibraryCounts({required this.scheduled, required this.starred, required this.archived, required this.blocked, required this.bin});
+  LibraryCounts({required this.drafts, required this.scheduled, required this.starred, required this.archived, required this.spam, required this.blocked, required this.bin});
+  int drafts;
   int scheduled;
   int starred;
   int archived;
+
+  /// Chats of blocked contacts.
+  int spam;
+
+  /// Blocked contacts, also those without a chat.
   int blocked;
   int bin;
 }
@@ -242,10 +248,16 @@ class ScamReason {
 }
 
 class ContactHit {
-  ContactHit({required this.name, required this.number, this.photoUri});
+  ContactHit({required this.name, required this.number, this.photoUri, required this.favourite, required this.colorSeed});
   String name;
   String number;
   String? photoUri;
+
+  /// Starred in the phone book.
+  bool favourite;
+
+  /// As in [ChatRow], so a person has one colour everywhere.
+  int colorSeed;
 }
 
 /// One bar of "Messages each day": the start of its day, week or month.
@@ -347,6 +359,10 @@ abstract class ChatsApi {
   @async
   Result undoMove(int token);
 
+  /// Also for one without a chat.
+  @async
+  Result unblock(String senderKey);
+
   @async
   List<SenderEntry> senderRules();
 
@@ -363,6 +379,10 @@ abstract class ChatsApi {
 
   @async
   LibraryCounts libraryCounts();
+
+  /// Chats with a draft, the newest draft first. `messageId` is 0 when the chat has no message yet.
+  @async
+  List<ChatRow> drafts();
 
   /// `bucket` is `day`, `week` or `month`.
   @async
@@ -481,6 +501,7 @@ class ChatInfo {
     required this.mutedUntilMs,
     required this.blocked,
     this.draft,
+    required this.draftMs,
     required this.sim,
   });
   int chatId;
@@ -499,6 +520,9 @@ class ChatInfo {
   int mutedUntilMs;
   bool blocked;
   String? draft;
+
+  /// When [draft] was saved.
+  int draftMs;
   SimChoice sim;
 }
 
@@ -545,6 +569,14 @@ abstract class ThreadApi {
 
   @async
   List<ContactHit> searchContacts(String query);
+
+  /// The whole phone book by name, one row for a number. Empty without the permission.
+  @async
+  List<ContactHit> contacts();
+
+  /// The picture behind a `photoUri`, [large] for more than a small circle.
+  @async
+  Uint8List? contactPhoto(String uri, bool large);
 
   @async
   FoundPage starred(String? cursor, int limit);

@@ -14,7 +14,6 @@ import 'package:messages/core/channel/safety.g.dart';
 import 'package:messages/features/chat/widgets/chat_tokens.dart';
 import 'package:messages/features/compose/compose_api.dart';
 import 'package:messages/features/compose/schedule_sheet.dart';
-import 'package:messages/features/library/lists.dart';
 import 'package:messages/features/money/money_data.dart';
 import 'package:messages/features/parcels/parcels_data.dart';
 import 'package:messages/features/rules/rules_data.dart';
@@ -127,6 +126,10 @@ void _noRole(World w, {bool was = false}) => w.engine.status
   ..isDefault = false
   ..wasDefault = was;
 
+void _contacts(World w) => when(w.engine.thread.contacts).thenAnswer((_) async => [
+  for (final (i, n) in ['Amma', 'Asha Verma', 'Meera', 'Priya'].indexed) ContactHit(name: n, number: '+91 90000 0011$i', favourite: i < 3, colorSeed: i),
+]);
+
 void _backup(World w, SafetyBackupStatus s) => w.safety.status = s;
 
 final screens = <Screen>[
@@ -153,8 +156,10 @@ final screens = <Screen>[
 
   // Setup and gates
   Screen('welcome', world: _noRole),
-  Screen('before switch', world: _noRole, open: taps(['Get started'])),
-  Screen('make default', world: _noRole, open: taps(['Get started', 'Done, continue'])),
+  Screen('welcome last page', world: _noRole, open: taps(List.filled(6, 'Next'))),
+  Screen('welcome tour again', route: Routes.settingsPage('Welcome tour')),
+  Screen('before switch', world: _noRole, open: taps(['Skip'])),
+  Screen('make default', world: _noRole, open: taps(['Skip', 'Done, continue'])),
   Screen('setup permissions', prefs: {'setup.step': 3}),
   Screen('terms', prefs: {'setup.step': 4}),
   Screen('role lost', world: (w) => _noRole(w, was: true)),
@@ -194,7 +199,7 @@ final screens = <Screen>[
     chat.msg(4, '', picture: PictureState.failed),
   ])),
   Screen('resend sheet', route: _chat, world: (w) => w.chatOf([chat.msg(1, 'Reaching soon', mine: true, state: MessageState.notConfirmed)]), open: taps(['Send again'])),
-  Screen('sim sheet', route: _chat, open: taps(['SIM 2'])),
+  Screen('sim sheet', route: _chat, world: (w) => w.chatOf(meeraChat(), chat.chat()), open: taps(['SIM 2'])),
   Screen('message menu', route: _chat, open: held(find.textContaining('Reached! Call'))),
   Screen('message info', route: _chat, open: held(find.textContaining('Reached! Call'), ['Message info'])),
   Screen('select text', route: _chat, open: held(find.textContaining('Reached! Call'), ['Copy a part'])),
@@ -215,6 +220,10 @@ final screens = <Screen>[
   Screen('media and links', route: _chat, open: taps([RegExp(r'^More$'), 'Media and links'])),
   Screen('chat details', route: _chat, open: taps([RegExp(r'^More$'), 'Chat details'])),
   const Screen('recipients', route: Routes.newMessage),
+  Screen('new message', route: Routes.newMessage, world: _contacts),
+  Screen('new message picked', route: Routes.newMessage, world: _contacts, open: taps([RegExp('^Amma')])),
+  Screen('new group', route: Routes.newMessage, world: _contacts, open: taps([RegExp('^New group')])),
+  Screen('chat with a draft', route: _chat, world: (w) => w.chatOf([chat.msg(1, 'Reached!')], chat.chat(draft: 'On my way', draftMs: chat.at(8, 18, 36)))),
   const Screen('scheduled', route: Routes.scheduled),
   Screen('scheduled menu', route: Routes.scheduled, open: taps(['Happy birthday!'])),
 
@@ -233,8 +242,10 @@ final screens = <Screen>[
   const Screen('starred', route: Routes.starred),
   const Screen('archived', route: Routes.archived),
   const Screen('spam', route: Routes.spam),
-  const Screen('blocked senders', route: blockedSendersPath),
-  Screen('add sender sheet', route: blockedSendersPath, open: taps([RegExp('^(Block|Add)')])),
+  const Screen('drafts', route: Routes.drafts),
+  Screen('drafts empty', route: Routes.drafts, world: (w) => when(w.engine.chats.drafts).thenAnswer((_) async => [])),
+  const Screen('blocked senders', route: Routes.blocked),
+  Screen('add sender sheet', route: Routes.blocked, open: taps([RegExp('^(Block|Add)')])),
   const Screen('bin', route: Routes.bin),
   Screen('bin selected', route: Routes.bin, open: held('VM-SHOPZY-P')),
   Screen('empty bin ask', route: Routes.bin, open: taps(['Empty recycle bin'])),
@@ -289,8 +300,14 @@ final screens = <Screen>[
   const Screen('privacy', route: privacyPath),
   const Screen('licences', route: Routes.licences),
   const Screen('report', route: Routes.report),
+  Screen('report from chat', route: Routes.reportFrom(1), world: (w) => w.safety.masked = 'Sender: VM-NRWYBK-S\nRs.#,###.## debited'),
+  Screen('report pick', route: Routes.report, open: taps([RegExp('^(What is it about|Other)')])),
+  const Screen('feedback', route: Routes.feedback),
+  Screen('feedback empty', route: Routes.feedback, open: taps(['Send feedback'])),
+  Screen('rate sheet', open: taps([RegExp('^Profile and settings'), 'Rate the app'])),
   const Screen('backup', route: Routes.backup),
-  Screen('password sheet', route: Routes.settingsPage('Backup'), open: taps(['Export'])),
+  Screen('export', route: Routes.settingsPage(exportPage)),
+  Screen('password sheet', route: Routes.settingsPage('Backup'), open: taps(['Export', 'Continue'])),
   Screen('backup progress', route: Routes.backup, world: (w) => _backup(w, backupStatus(SafetyPhase.restoring, done: 6240, total: 10000, preview: preview))),
   Screen('restore preview', route: Routes.backup, world: (w) => _backup(w, backupStatus(SafetyPhase.preview, preview: preview))),
   Screen('restore done', route: Routes.backup, world: (w) => _backup(w, backupStatus(SafetyPhase.restored, added: 9906, failed: 82))),

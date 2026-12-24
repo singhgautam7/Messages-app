@@ -122,7 +122,7 @@ const _table = <_E>[
   _E('Update Messages to restore this backup.', 'Open Play Store', ErrorFix.playStore),
   _E('Wrong password.', 'Try again', ErrorFix.tryAgain),
   _E("Couldn't open that file.", 'Choose again', ErrorFix.chooseFile, ["Couldn't open that file."]),
-  _E('Imported 9,980 of 10,000.', 'See details', ErrorFix.details, ['9,980', '10,000']),
+  _E('Restored 9,980 of 10,000.', 'See details', ErrorFix.details, ['9,980', '10,000']),
   _missed,
   _E('Your phone may delay scheduled messages.', 'Fix', ErrorFix.appSettings),
   _missed,

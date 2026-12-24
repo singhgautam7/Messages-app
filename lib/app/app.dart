@@ -106,8 +106,8 @@ class _MsgAppState extends ConsumerState<MsgApp> {
   }
 }
 
-/// Edge-to-edge: only the icon brightness is set; the bars are transparent. The
-/// strip behind the status bar takes the theme's surface.
+/// Edge-to-edge: only the icon brightness is set; the bars are transparent. Each page keeps its
+/// content below the status bar (BelowStatusBar).
 class _SystemBars extends StatelessWidget {
   const _SystemBars({required this.child});
   final Widget child;
@@ -125,10 +125,7 @@ class _SystemBars extends StatelessWidget {
         statusBarBrightness: dark ? Brightness.dark : Brightness.light,
         systemNavigationBarIconBrightness: dark ? Brightness.light : Brightness.dark,
       ),
-      child: ColoredBox(
-        color: scheme.surface,
-        child: SafeArea(bottom: false, left: false, right: false, child: child),
-      ),
+      child: ColoredBox(color: scheme.surface, child: child),
     );
   }
 }

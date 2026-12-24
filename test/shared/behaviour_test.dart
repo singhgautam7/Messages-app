@@ -237,8 +237,8 @@ void main() {
     final panel = find.byKey(const ValueKey('msg-menu'));
     expect(panel, findsOneWidget);
     expect(find.byType(PopupMenuItem<int>), findsNothing);
-    // One fade for the panel, none per row.
-    expect(find.descendant(of: panel, matching: find.byType(FadeTransition)), findsNothing);
+    // One fade for the group and one for what is behind it, none per row.
+    expect(find.descendant(of: panel, matching: find.byType(FadeTransition)), findsNWidgets(2));
     await _settle(t);
     final r = t.getRect(panel);
     expect(r.top, greaterThanOrEqualTo(_status));
@@ -278,19 +278,53 @@ void main() {
     await t.pump();
     await t.pump(const Duration(milliseconds: 16));
     final panel = find.byKey(const ValueKey('msg-menu'));
-    final early = t.getRect(panel);
+    final early = t.getRect(find.text('Row 0'));
     await _settle(t);
     final full = t.getRect(panel);
+    final row = t.getRect(find.text('Row 0'));
     expect(full.top, greaterThanOrEqualTo(t.getRect(find.text('go')).bottom), reason: 'it stays below its button');
     t.view.viewInsets = FakeViewPadding.zero;
     await t.pump();
     expect(t.getRect(panel), full, reason: 'the keyboard leaving does not move it');
-    expect(early.width, lessThan(full.width));
-    expect(early.right, closeTo(full.right, 4));
+    expect(early.width, lessThan(row.width), reason: 'the group grows');
+    expect(full.right, 360 - 8, reason: 'lined up with its button, inside the margin');
     await t.tapAt(const Offset(10, 700));
     await _settle(t);
     expect(panel, findsNothing);
     expect(t.testTextInput.isVisible, isFalse);
+  });
+
+  testWidgets('destructive rows are a red group of their own, after the others, and dividers start groups', (t) async {
+    usePhone(t);
+    await t.pumpWidget(themed(
+      Builder(
+        builder: (c) => TextButton(
+          onPressed: () => showMsgMenu<int>(context: c, entries: const [
+            MsgMenuEntry(value: 0, label: 'Open'),
+            MsgMenuEntry.divider(),
+            MsgMenuEntry(value: 1, label: 'Copy'),
+            MsgMenuEntry(value: 2, label: 'Delete', destructive: true),
+          ]),
+          child: const Text('go'),
+        ),
+      ),
+      level: MotionLevel.off,
+      boundary: false,
+    ));
+    await t.tap(find.text('go'));
+    await _settle(t);
+    Material group(String row) => t.widget<Material>(find.ancestor(of: find.text(row), matching: find.byWidgetPredicate((w) => w is Material && w.borderRadius != null && w.color != null)).first);
+    final cs = Theme.of(t.element(find.text('Open'))).colorScheme;
+    expect(group('Open').color, cs.surfaceContainerLow);
+    expect(group('Copy').color, cs.surfaceContainerLow);
+    expect(group('Delete').color, Color.alphaBlend(cs.error.withValues(alpha: 0.1), cs.surfaceContainerLow));
+    double bottom(String a) => t.getRect(find.ancestor(of: find.text(a), matching: find.byWidgetPredicate((w) => w is Material && w.borderRadius != null && w.color != null)).first).bottom;
+    double top(String a) => t.getRect(find.ancestor(of: find.text(a), matching: find.byWidgetPredicate((w) => w is Material && w.borderRadius != null && w.color != null)).first).top;
+    expect(top('Copy') - bottom('Open'), 3);
+    expect(top('Delete') - bottom('Copy'), 3);
+    expect((group('Open').borderRadius! as BorderRadius).topLeft.x, 24);
+    expect((group('Open').borderRadius! as BorderRadius).bottomLeft.x, 8);
+    expect((group('Delete').borderRadius! as BorderRadius).bottomLeft.x, 24);
   });
 
   testWidgets('search pill takes the tap anywhere in it; chips are 48 to touch', (t) async {

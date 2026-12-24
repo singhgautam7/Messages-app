@@ -180,8 +180,6 @@ abstract final class MsgMotion {
       staggerStep * (index < 0 ? 0 : (index < staggerLimit ? index : staggerLimit - 1));
 
   // ---- Caps ----
-  /// The welcome's entrance, played once: the one thing longer than a third of a second.
-  static const Duration welcome = Duration(milliseconds: 1400);
 
   static const Duration reflow = Duration(milliseconds: 230);
   static const Duration containerTransform = Duration(milliseconds: 240);

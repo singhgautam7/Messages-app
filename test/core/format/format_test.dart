@@ -23,6 +23,8 @@ void main() {
     expect(formatMinutes(12 * 60 + 5), '12:05 PM');
     expect(formatMinutes(5, h24: true), '00:05');
     expect(formatDate(ms(2027, 1, 8), now: now), 'Today, 4:15 PM');
+    expect(formatDay(ms(2027, 1, 8), now: now), 'today');
+    expect(formatDay(ms(2022, 7, 29), now: now), '29 Jul 2022');
   });
 
   test('sizes and plural words', () {

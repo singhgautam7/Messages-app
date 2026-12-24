@@ -20,7 +20,7 @@ enum RuleCondition { sender, chip, words, amount, sim, time }
 
 const conditionLabels = {
   RuleCondition.sender: 'Sender is',
-  RuleCondition.chip: "Sender's chip is",
+  RuleCondition.chip: "Sender's category is",
   RuleCondition.words: 'Text contains',
   RuleCondition.amount: 'Amount is above',
   RuleCondition.sim: 'From SIM',
@@ -135,7 +135,7 @@ Future<void> editCondition(BuildContext context, WidgetRef ref, RuleCondition c,
     case RuleCondition.chip:
       final chip = await showMsgSheet<Chip>(
         context,
-        builder: (_) => _Choice<Chip>("Sender's chip is", [
+        builder: (_) => _Choice<Chip>("Sender's category is", [
           for (final chip in chipLabels.keys.skip(1)) (chip, chipIcons[chip]!, chipLabels[chip]!, null),
         ]),
       );

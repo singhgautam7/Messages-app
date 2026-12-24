@@ -460,6 +460,62 @@ data class SafetyAppInfo (
     return result
   }
 }
+
+/**
+ * What an export would hold.
+ *
+ * Generated class from Pigeon that represents data sent in messages.
+ */
+data class SafetyExportInfo (
+  /** Without the OTP messages. */
+  val messages: Long,
+  val oldestMs: Long,
+  val newestMs: Long,
+  val otp: Long,
+  val mediaBytes: Long
+)
+ {
+  override fun toString() = "SafetyExportInfo"
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): SafetyExportInfo {
+      val messages = pigeonVar_list[0] as Long
+      val oldestMs = pigeonVar_list[1] as Long
+      val newestMs = pigeonVar_list[2] as Long
+      val otp = pigeonVar_list[3] as Long
+      val mediaBytes = pigeonVar_list[4] as Long
+      return SafetyExportInfo(messages, oldestMs, newestMs, otp, mediaBytes)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      messages,
+      oldestMs,
+      newestMs,
+      otp,
+      mediaBytes,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as SafetyExportInfo
+    return SafetyChannelPigeonUtils.deepEquals(this.messages, other.messages) && SafetyChannelPigeonUtils.deepEquals(this.oldestMs, other.oldestMs) && SafetyChannelPigeonUtils.deepEquals(this.newestMs, other.newestMs) && SafetyChannelPigeonUtils.deepEquals(this.otp, other.otp) && SafetyChannelPigeonUtils.deepEquals(this.mediaBytes, other.mediaBytes)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + SafetyChannelPigeonUtils.deepHash(this.messages)
+    result = 31 * result + SafetyChannelPigeonUtils.deepHash(this.oldestMs)
+    result = 31 * result + SafetyChannelPigeonUtils.deepHash(this.newestMs)
+    result = 31 * result + SafetyChannelPigeonUtils.deepHash(this.otp)
+    result = 31 * result + SafetyChannelPigeonUtils.deepHash(this.mediaBytes)
+    return result
+  }
+}
 private open class SafetyChannelPigeonCodec : StandardMessageCodec() {
   override fun readValueOfType(type: Byte, buffer: ByteBuffer): Any? {
     return when (type) {
@@ -493,6 +549,11 @@ private open class SafetyChannelPigeonCodec : StandardMessageCodec() {
           SafetyAppInfo.fromList(it)
         }
       }
+      135.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          SafetyExportInfo.fromList(it)
+        }
+      }
       else -> super.readValueOfType(type, buffer)
     }
   }
@@ -522,6 +583,10 @@ private open class SafetyChannelPigeonCodec : StandardMessageCodec() {
         stream.write(134)
         writeValue(stream, value.toList())
       }
+      is SafetyExportInfo -> {
+        stream.write(135)
+        writeValue(stream, value.toList())
+      }
       else -> super.writeValue(stream, value)
     }
   }
@@ -539,6 +604,7 @@ interface SafetyApi {
   /** The first frame after coming back is drawn, so the native cover can go. */
   fun coverDone()
   fun backupStatus(): SafetyBackupStatus
+  suspend fun exportInfo(): SafetyExportInfo
   /** Opens the file picker, then writes. False when the user backed out. An empty password leaves the file open. */
   suspend fun export(password: String, uiSettings: String): Boolean
   /** Opens the file picker, then reads. False when the user backed out. */
@@ -547,6 +613,11 @@ interface SafetyApi {
   fun confirmRestore()
   fun cancelBackup()
   fun appInfo(): SafetyAppInfo
+  /**
+   * The newest received text of this chat for a report, with every name, number, code and link hidden. Null when
+   * there is none, and always for a contact or a group.
+   */
+  suspend fun maskedMessage(chatId: Long): String?
   /** Opens the mail app with this text. False without one. */
   fun sendMail(subject: String, body: String): Boolean
 
@@ -656,6 +727,23 @@ interface SafetyApi {
         }
       }
       run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.messages.SafetyApi.exportInfo$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                listOf(api.exportInfo())
+              } catch (exception: Throwable) {
+                SafetyChannelPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
         val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.messages.SafetyApi.export$separatedMessageChannelSuffix", codec)
         if (api != null) {
           channel.setMessageHandler { message, reply ->
@@ -752,6 +840,25 @@ interface SafetyApi {
               SafetyChannelPigeonUtils.wrapError(exception)
             }
             reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.messages.SafetyApi.maskedMessage$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val chatIdArg = args[0] as Long
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                listOf(api.maskedMessage(chatIdArg))
+              } catch (exception: Throwable) {
+                SafetyChannelPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
           }
         } else {
           channel.setMessageHandler(null)

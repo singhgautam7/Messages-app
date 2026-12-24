@@ -12,6 +12,7 @@ import 'package:messages/app/routes.dart';
 import 'package:messages/core/channel/safety.g.dart';
 import 'package:messages/core/settings/settings_store.dart';
 import 'package:messages/features/settings/settings_model.dart';
+import 'package:messages/features/setup/welcome_tour.dart';
 import 'package:messages/features/settings/swipe_picture.dart';
 import 'package:messages/shared/widgets/settings_anchor.dart';
 
@@ -33,7 +34,7 @@ void main() {
     }
     // Every page is reachable from the index or a built screen.
     final index = [for (final g in settingsIndex.values) ...g.keys];
-    expect(pages, unorderedEquals([...index, themePage, swipePage]));
+    expect(pages, unorderedEquals([...index, themePage, swipePage, exportPage]));
   });
 
   testWidgets('labels per page match the boards', (t) async {
@@ -44,7 +45,7 @@ void main() {
       ],
       themePage: ['Mode', 'Pure black', 'Expressive colours', 'Wallpaper colours', 'Colour theme'],
       'Home and chats': [
-        'Chips', 'Chip on opening', 'Unread badges on chips', 'Unread count above the list', 'Swipe actions', //
+        'Categories', 'Category on opening', 'Unread badges on categories', 'Unread count above the list', 'Swipe actions', //
         'Keep archived chats archived', 'Search history',
       ],
       swipePage: ['Swipe right', 'Swipe left'],
@@ -77,12 +78,10 @@ void main() {
         'Show chats in the share sheet and app shortcuts', 'Confirm links in suspicious messages',
       ],
       'Blocked and clean-up': [
-        'Blocked senders', 'Recycle bin', 'Delete old promotional messages', 'Delete old blocked messages', //
+        'Blocked contacts', 'Recycle bin', 'Delete old promotional messages', 'Delete old blocked messages', //
       ],
-      'Backup': [
-        'Export', 'Restore', 'Import', 'Include OTP messages', 'Include pictures and files', //
-        'Include settings, rules and blocks',
-      ],
+      'Backup': ['Export', 'Restore'],
+      exportPage: ['OTP messages', 'Pictures and files', 'Settings, rules and blocks'],
     };
     final actual = {
       for (final p in boards.keys) p: [for (final rows in groupsOn(catalog, p).values) ...rows.map((d) => d.label)],
@@ -129,6 +128,8 @@ void main() {
     await t.pumpWidget(await scope(const MsgApp()));
     await t.pumpAndSettle();
     await t.tap(find.bySemanticsLabel(RegExp('profile', caseSensitive: false)));
+    await t.pumpAndSettle();
+    await t.drag(find.text('Archived'), const Offset(0, -400));
     await t.pumpAndSettle();
     await t.tap(find.text('Backup'));
     await t.pumpAndSettle();
@@ -213,10 +214,42 @@ void main() {
 
     c.read(routerProvider).push(Routes.settingsPage('Home and chats'));
     await t.pumpAndSettle();
-    await t.tap(find.text('Chip on opening'));
+    await t.tap(find.text('Category on opening'));
     await t.pumpAndSettle();
     expect(find.text('Last used'), findsOneWidget);
     expect(find.text('Personal'), findsOneWidget); // the row's value, not a choice
+  });
+
+  testWidgets('search finds restore by "import", the categories by "chips" and the tour by "tour"', (t) async {
+    await app(t);
+    await t.tap(find.bySemanticsLabel('Search settings'));
+    await t.pumpAndSettle();
+    for (final (query, label) in [('import', 'Restore'), ('chips', 'Categories'), ('tour', 'Welcome tour')]) {
+      await t.enterText(find.byType(TextField), query);
+      await t.pumpAndSettle();
+      expect(find.text(label), findsWidgets, reason: query);
+    }
+    await t.tap(find.text('Welcome tour').last);
+    for (var i = 0; i < 8; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byType(WelcomeTour), findsOneWidget);
+  });
+
+  testWidgets('search finds an export switch and opens the export page with it marked', (t) async {
+    await app(t, overrides: FakeSafety().overrides);
+    await t.tap(find.bySemanticsLabel('Search settings'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), 'OTP messages');
+    await t.pumpAndSettle();
+    expect(find.text('Backup, Export'), findsOneWidget);
+    await t.tap(find.text('Backup, Export'));
+    for (var i = 0; i < 8; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    expect(t.widget<SettingsHighlight>(find.byType(SettingsHighlight)).rowId, 'backup.otp');
+    expect(find.byWidgetPredicate((w) => w is ColoredBox && w.color.a > 0.1 && w.color.a < 0.2), findsOneWidget);
+    await t.pumpAndSettle();
   });
 
   testWidgets('SIM rows hide with one SIM, on the page and in search', (t) async {

@@ -171,7 +171,7 @@ Future<bool> blockChats(BuildContext context, WidgetRef ref, List<int> chatIds, 
   if (!await confirmSheet(
     context,
     title: 'Block $who?',
-    body: 'Messages from this sender will go to Spam and blocked without a notification. This is only on this phone.',
+    body: 'Messages from this sender will go to Spam without a notification. This is only on this phone.',
     action: 'Block',
   )) {
     return false;

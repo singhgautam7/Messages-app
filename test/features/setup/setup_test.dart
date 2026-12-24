@@ -4,8 +4,12 @@ import 'package:messages/features/home/home_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:messages/core/channel/api.g.dart';
-import 'package:messages/features/safety/about_page.dart' show AppIcon;
-import 'package:messages/shared/widgets/category_icon.dart';
+import 'package:go_router/go_router.dart';
+import 'package:messages/app/routes.dart';
+import 'package:messages/features/settings/settings_model.dart' show tourPage;
+import 'package:messages/features/setup/tour_beat.dart';
+import 'package:messages/features/setup/tour_scenes.dart';
+import 'package:messages/features/setup/welcome_tour.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../home/support.dart';
@@ -47,7 +51,15 @@ void main() {
         ..notifications = false;
       await pumpApp(t, e, prefs: {'ui.theme': mode});
       await _icon(t);
-      await golden('welcome');
+      // The tour, every page at rest (motion is off). Next to the end.
+      for (var i = 1; i <= 7; i++) {
+        await golden('tour_$i');
+        expect(find.text('Skip'), i < 7 ? findsOneWidget : findsNothing);
+        // The button's ripple over, nothing is left to draw.
+        await settle(t, 30);
+        expect(t.binding.hasScheduledFrame, isFalse);
+        if (i < 7) await _tap(t, 'Next');
+      }
       await _tap(t, 'Get started');
       await golden('before_switch');
       await _tap(t, 'Done, continue');
@@ -107,45 +119,73 @@ void main() {
       await pumpApp(t, e ?? _noRole(), prefs: {'ui.motion': motion}, settled: false);
       await t.pump();
       await t.pump();
-      expect(find.text('Get started'), findsOneWidget);
+      expect(find.text('Next'), findsOneWidget);
     }
 
-    testWidgets('the welcome flies its tiles into the icon, once', (t) async {
+    testWidgets('the picture plays only for the page in view, and only while it can be seen', (t) async {
       await welcome(t, 'expressive');
-      await t.pump(const Duration(milliseconds: 400));
-      expect(find.byType(CategoryIcon), findsNWidgets(6));
-      final apart = (t.getCenter(find.byType(CategoryIcon).first) - t.getCenter(find.byType(AppIcon))).distance;
-      expect(apart, greaterThan(100));
-      await t.pump(const Duration(milliseconds: 500));
-      expect((t.getCenter(find.byType(CategoryIcon).first) - t.getCenter(find.byType(AppIcon))).distance, lessThan(apart / 2));
-      await settle(t, 16);
-      expect(find.byType(CategoryIcon), findsNothing);
-      expect(t.binding.hasScheduledFrame, isFalse);
-      await _tap(t, 'Get started');
-      await t.tap(find.byTooltip('Back'));
+      await t.pump(const Duration(seconds: 1));
+      Animation<double> of(int page) => t.widget<TourScene>(find.byWidgetPredicate((w) => w is TourScene && w.page == page)).t;
+      expect((of(0) as AnimationController).value, closeTo(1 / 8, .03));
+      expect(t.binding.hasScheduledFrame, isTrue);
+
+      // Half way through a swipe nothing plays, and the page coming in waits at its start.
+      final drag = await t.startGesture(t.getCenter(find.byType(PageView)));
+      await drag.moveBy(const Offset(-40, 0));
+      await drag.moveBy(const Offset(-160, 0));
       await t.pump();
-      await t.pump(const Duration(milliseconds: 100));
-      expect(find.byType(CategoryIcon), findsNothing);
+      expect((of(0) as AnimationController).isAnimating, isFalse);
+      expect(of(1).value, 0);
+      await drag.moveBy(const Offset(-60, 0));
+      await drag.up();
+      await settle(t, 30);
+      expect((of(1) as AnimationController).isAnimating, isTrue);
+      expect(t.getSize(find.byKey(const ValueKey('dot1'))).width, 24);
+      expect(t.getSize(find.byKey(const ValueKey('dot0'))).width, 8);
+
+      // The app away, then something over the tour.
+      for (final s in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused]) {
+        t.binding.handleAppLifecycleStateChanged(s);
+      }
+      await t.pump();
+      expect((of(1) as AnimationController).isAnimating, isFalse);
+      for (final s in [AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+        t.binding.handleAppLifecycleStateChanged(s);
+      }
+      await t.pump();
+      expect((of(1) as AnimationController).isAnimating, isTrue);
+      showDialog<void>(context: t.element(find.byType(PageView)), builder: (_) => const SizedBox());
+      await settle(t);
+      expect(t.binding.hasScheduledFrame, isFalse);
     });
 
-    testWidgets('Get started works from the first frame, and the next step comes from the right', (t) async {
+    testWidgets('Skip goes to Before you switch, and Back from there to the tour', (t) async {
       await welcome(t, 'expressive');
-      await t.tap(find.text('Get started'));
-      await t.pump();
-      await t.pump(const Duration(milliseconds: 60));
-      final half = t.getTopLeft(find.text('Before you switch')).dx;
-      final button = t.getRect(find.byType(Scaffold).last);
+      await t.tap(find.text('Skip'));
       await settle(t);
-      final end = t.getTopLeft(find.text('Before you switch')).dx;
-      expect(half, greaterThan(end + 20));
-      expect(t.getRect(find.byType(Scaffold).last), button);
+      expect(find.text('Before you switch'), findsOneWidget);
+      expect(find.byType(WelcomeTour), findsNothing);
+      expect(t.binding.hasScheduledFrame, isFalse);
       await t.tap(find.byTooltip('Back'));
       await t.pump();
-      await t.pump(const Duration(milliseconds: 60));
-      expect(t.getTopLeft(find.text('Before you switch')).dx, greaterThan(end + 20));
-      expect(t.getTopLeft(find.text('Every text, in its place')).dx, lessThan(end));
       await settle(t);
-      expect(find.text('Before you switch'), findsNothing);
+      expect(find.byType(WelcomeTour), findsOneWidget);
+    });
+
+    testWidgets('Android back goes to the page before', (t) async {
+      await welcome(t, 'off');
+      await _tap(t, 'Next');
+      expect(find.text('Your code, big and ready'), findsOneWidget);
+      await t.binding.handlePopRoute();
+      await settle(t);
+      expect(find.text('Every SMS, in its place'), findsOneWidget);
+    });
+
+    testWidgets('Subtle: the pictures stand still', (t) async {
+      await welcome(t, 'subtle');
+      await settle(t, 20);
+      expect(t.widget<TourScene>(find.byType(TourScene)).t.value, tourRest);
+      expect(t.binding.hasScheduledFrame, isFalse);
     });
 
     testWidgets('setup fades through to Home', (t) async {
@@ -164,16 +204,60 @@ void main() {
       expect(find.text('One last thing'), findsNothing);
     });
 
-    testWidgets('Off: everything is at its end on the next frame', (t) async {
-      await welcome(t, 'off');
-      expect(find.byType(CategoryIcon), findsNothing);
-      await t.tap(find.text('Get started'));
-      await t.pump();
-      await t.pump(const Duration(milliseconds: 1));
-      expect(find.text('Every text, in its place'), findsNothing);
-      final at = t.getTopLeft(find.text('Before you switch'));
-      await settle(t);
-      expect(t.getTopLeft(find.text('Before you switch')), at);
+    testWidgets('the largest text fits a small phone', (t) async {
+      await pumpApp(t, _noRole(), width: 320, height: 640, textScale: 2);
+      for (var i = 1; i <= 7; i++) {
+        expect(t.takeException(), isNull);
+        expect(t.getRect(find.text(i < 7 ? 'Next' : 'Get started')).bottom, lessThan(640));
+        if (i < 7) await _tap(t, 'Next');
+      }
     });
+  });
+
+  for (final mode in ['light', 'dark']) {
+    testWidgets('the tour again $mode', (t) async {
+      await pumpApp(t, sampleEngine(), prefs: {'ui.theme': mode});
+      GoRouter.of(t.element(find.byType(HomePage))).push(Routes.settingsPage(tourPage));
+      await settle(t);
+      await _icon(t);
+      expect(find.text('Skip'), findsNothing);
+      await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/tour_replay.$mode.png'));
+      for (var i = 1; i < 7; i++) {
+        await _tap(t, 'Next');
+      }
+      expect(find.text('Close'), findsOneWidget);
+      await _tap(t, 'Done');
+      expect(find.text('Meera'), findsOneWidget);
+      GoRouter.of(t.element(find.byType(HomePage))).push(Routes.settingsPage(tourPage));
+      await settle(t);
+      await _tap(t, 'Next');
+      await _tap(t, 'Close');
+      expect(find.byType(WelcomeTour), findsNothing);
+    });
+  }
+
+  testWidgets('the loop half way: page 1 at 1.6 s, page 4 at 3 s', (t) async {
+    await pumpApp(t, _noRole(), prefs: {'ui.motion': 'expressive'}, settled: false);
+    await t.pump();
+    await t.pump();
+    AnimationController loop(int page) =>
+        t.widget<TourScene>(find.byWidgetPredicate((w) => w is TourScene && w.page == page)).t as AnimationController;
+    await t.runAsync(() => precacheImage(const AssetImage('assets/legal/icon.png'), t.element(find.byType(MaterialApp))));
+    loop(0)
+      ..stop()
+      ..value = 1.6 / 8;
+    await t.pump();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/tour_mid_1.png'));
+    for (var i = 0; i < 3; i++) {
+      await t.tap(find.text('Next'));
+      for (var f = 0; f < 12; f++) {
+        await t.pump(const Duration(milliseconds: 50));
+      }
+    }
+    loop(3)
+      ..stop()
+      ..value = 3 / 8;
+    await t.pump();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/tour_mid_4.png'));
   });
 }

@@ -53,11 +53,34 @@ BinRow _binned(ChatRow r, int days, {bool code = false}) => BinRow(
   daysLeft: days,
 );
 
+/// Board BlockedContacts: a contact, a number and a business sender, the last two without a chat.
+final blockedContacts = [
+  SenderEntry(
+    chatId: 21, senderKey: 'vikram', title: 'Vikram Loans', kind: SenderKind.number, colorSeed: 0, isContact: true, //
+    address: '+91 90000 00162', count: 0,
+  ),
+  SenderEntry(
+    chatId: 0, senderKey: '145', title: '+91 90000 00145', kind: SenderKind.number, colorSeed: 0, isContact: false, //
+    address: '+91 90000 00145', count: 0,
+  ),
+  SenderEntry(
+    chatId: 0, senderKey: 'LKYWIN', title: 'AD-LKYWIN-P', kind: SenderKind.letters, colorSeed: 0, isContact: false, //
+    address: 'AD-LKYWIN-P', count: 0,
+  ),
+];
+
+/// Board Drafts; the last has no message yet.
+List<ChatRow> draftRows() => [
+  row(5, 'Weekend trek', '', at(18, 36), kind: SenderKind.group, color: 4, draft: 'I can bring the tent'),
+  row(31, 'Asha Verma', '', at(9, 0, 7), color: 4, isContact: true, draft: 'Please send the rent receipt'),
+  row(32, 'Rahul', '', at(9, 0, 6), color: 3, isContact: true, draft: 'Are you free on Sunday?')..messageId = 0,
+];
+
 /// The boards' sample world with something on every page of the library.
 FakeEngine libraryEngine() {
   final e = sampleEngine();
   when(e.chats.libraryCounts)
-      .thenAnswer((_) async => LibraryCounts(scheduled: 1, starred: 4, archived: 2, blocked: 1, bin: 4));
+      .thenAnswer((_) async => LibraryCounts(drafts: 3, scheduled: 1, starred: 3, archived: 2, spam: 1, blocked: 3, bin: 4));
   when(() => e.chats.otherMessages(any(), any())).thenAnswer((_) async => 3);
   when(() => e.chats.listed(any(), any(), any())).thenAnswer((i) async => ChatPage(
     rows: i.positionalArguments[0] == true ? [scam] : [amma, trek],
@@ -70,7 +93,9 @@ FakeEngine libraryEngine() {
     entry(shop, chip: Chip.promotional),
     entry(swift, chip: Chip.delivery),
   ]);
-  when(e.chats.blockedSenders).thenAnswer((_) async => [entry(scam)]);
+  when(e.chats.blockedSenders).thenAnswer((_) async => blockedContacts);
+  // New each time: the page strips what a draft row doesn't show.
+  when(e.chats.drafts).thenAnswer((_) async => draftRows());
   when(e.chats.searchHistory).thenAnswer((_) async => ['bluekart', 'electricity bill', 'gate code']);
   when(() => e.chats.senders(any())).thenAnswer((i) async => i.positionalArguments[0] == 'bluekart'
       ? [entry(otp, address: 'VM-BLUKRT-S and 1 more')]

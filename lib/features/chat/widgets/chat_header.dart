@@ -12,7 +12,7 @@ enum ChatMenu { search, starred, media, details, move, pin, mute, archive, addCo
 
 /// Back, who, Call and the overflow.
 class ChatHeader extends StatelessWidget {
-  const ChatHeader({required this.info, required this.onMenu, required this.onDial, this.chip, this.scam = false, super.key});
+  const ChatHeader({required this.info, required this.onMenu, required this.onDial, this.chip, this.scam = false, this.photo, super.key});
 
   /// Null until it arrives.
   final ChatInfo? info;
@@ -24,6 +24,7 @@ class ChatHeader extends StatelessWidget {
 
   /// A message here looks like a scam.
   final bool scam;
+  final ImageProvider? photo;
 
   Future<void> _menu(BuildContext context, ChatInfo i) async {
     final muted = i.mutedUntilMs != 0;
@@ -31,18 +32,22 @@ class ChatHeader extends StatelessWidget {
         MsgMenuEntry(value: v, label: label, icon: icon, destructive: destructive);
     final choice = await showMsgMenu<ChatMenu>(
       context: context,
+      buttonIcon: Icons.more_vert_rounded,
+      quick: [
+        MsgMenuEntry(value: ChatMenu.pin, label: i.pinned ? 'Unpin' : 'Pin', icon: i.pinned ? Icons.push_pin_rounded : Icons.push_pin_outlined, selected: i.pinned),
+        MsgMenuEntry(value: ChatMenu.mute, label: muted ? 'Unmute' : 'Mute', icon: muted ? Icons.notifications_off_rounded : Icons.notifications_off_outlined, selected: muted),
+        e(ChatMenu.archive, i.archived ? 'Unarchive' : 'Archive', i.archived ? Icons.unarchive_outlined : Icons.archive_outlined),
+        if (i.kind != SenderKind.group) e(ChatMenu.move, 'Move to', Icons.drive_file_move_outline),
+      ],
       entries: [
         e(ChatMenu.search, 'Search in chat', Icons.search_rounded),
         e(ChatMenu.starred, 'Starred in this chat', Icons.star_border_rounded),
         e(ChatMenu.media, 'Media and links', Icons.perm_media_outlined),
         e(ChatMenu.details, 'Chat details', Icons.info_outline_rounded),
-        if (i.kind != SenderKind.group) e(ChatMenu.move, 'Move to', Icons.drive_file_move_outline),
-        e(ChatMenu.pin, i.pinned ? 'Unpin' : 'Pin', Icons.push_pin_outlined),
-        e(ChatMenu.mute, muted ? 'Unmute' : 'Mute', muted ? Icons.notifications_outlined : Icons.notifications_off_outlined),
-        e(ChatMenu.archive, i.archived ? 'Unarchive' : 'Archive', Icons.archive_outlined),
+        const MsgMenuEntry.divider(),
         if (i.kind == SenderKind.number && !i.isContact) e(ChatMenu.addContact, 'Add to contacts', Icons.person_add_alt_outlined),
-        if (i.kind != SenderKind.group) e(ChatMenu.block, i.blocked ? 'Unblock' : 'Block', Icons.block_rounded),
         e(ChatMenu.report, 'Report a problem', Icons.flag_outlined),
+        if (i.kind != SenderKind.group) e(ChatMenu.block, i.blocked ? 'Unblock' : 'Block', Icons.block_rounded, destructive: true),
         e(ChatMenu.delete, 'Delete chat', Icons.delete_outline_rounded, destructive: true),
       ],
     );
@@ -71,7 +76,7 @@ class ChatHeader extends StatelessWidget {
             if (i == null)
               const Spacer()
             else ...[
-              senderAvatar(title: i.title, kind: i.kind, colorSeed: i.colorSeed, isContact: i.isContact, size: ChatSize.avatar, chip: chip, scam: scam),
+              senderAvatar(title: i.title, kind: i.kind, colorSeed: i.colorSeed, isContact: i.isContact, size: ChatSize.avatar, chip: chip, scam: scam, photo: photo),
               const SizedBox(width: ChatSize.tail),
               Expanded(
                 child: InkWell(

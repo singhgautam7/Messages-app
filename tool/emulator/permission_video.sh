@@ -101,9 +101,9 @@ open_app() { a shell am start -a android.intent.action.MAIN -c android.intent.ca
 record() {
   # 1 welcome
   rec "Messages opened for the first time"
-  sleep 1; open_app; sleep 4; see "Get started"; cut_
+  sleep 1; open_app; sleep 4; see "Every SMS, in its place"; sleep 3; cut_
   rec "Setup begins. Nothing is asked for yet"
-  t "Get started" "" 2; see "Done, continue"; cut_
+  t "Skip" "" 2; see "Done, continue"; cut_
   # 2 default SMS app, then Android's own dialog
   rec "First, Messages asks to be the SMS app"
   t "Done, continue" "" 4; see "Make Messages your SMS app"; cut_
@@ -118,7 +118,7 @@ record() {
   t "Continue" "" 1; t "I agree to the Terms" "" 0; t "I have read the Privacy" "" 0; t "I understand that bank" "" 1
   t "Agree and continue" "" 1; cut_
   # 4 existing messages
-  rec "The messages already on the phone, sorted into chips"
+  rec "The messages already on the phone, sorted into categories"
   sleep 4; see "Your texts are sorted"; t "Close" "" 1; t "All, " "" 3; cut_
   # 5 app closed, a text arrives
   rec "Messages is closed. A new text arrives"
@@ -143,7 +143,8 @@ record() {
   rec "Transactions. Sorted on the phone. No internet permission."
   sleep 0.5; t "Transactions" "" 4; cut_
   rec "Delivery. Sorted on the phone. No internet permission."
-  t "Delivery" "" 4; see "Out for delivery"; cut_
+  a shell input swipe 700 673 400 673 400; sleep 1; t "Delivery" "" 4;   # out from under the category button
+  see "Out for delivery"; cut_
   # 9 schedule
   a shell input swipe 200 673 900 673 200; sleep 1; a shell input swipe 200 673 900 673 200; sleep 1.5; t "All, " "" 2   # chips back to the start
   rec "Schedule a message: hold Send"

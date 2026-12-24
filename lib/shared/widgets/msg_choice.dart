@@ -14,6 +14,7 @@ class MsgChoice<T> extends StatelessWidget {
     required this.onChanged,
     this.columns,
     this.icons = const {},
+    this.padding = MsgSpace.lg,
   });
 
   /// Value and label.
@@ -29,11 +30,15 @@ class MsgChoice<T> extends StatelessWidget {
   /// Before the label, by value (board RuleEditor).
   final Map<T, IconData> icons;
 
+  /// Either side of a label.
+  final double padding;
+
   static const double _height = 44;
 
   @override
   Widget build(BuildContext context) {
     Widget pill((T, String) o) => _Pill(
+      padding: padding,
       key: ValueKey(o.$1),
       label: o.$2,
       icon: icons[o.$1],
@@ -70,12 +75,14 @@ class _Pill extends StatelessWidget {
     this.icon,
     required this.selected,
     this.wide = false,
+    required this.padding,
     required this.onTap,
   });
   final String label;
 
   /// Fills its column.
   final bool wide;
+  final double padding;
   final IconData? icon;
   final bool selected;
   final VoidCallback onTap;
@@ -131,7 +138,7 @@ class _Pill extends StatelessWidget {
                         child: ConstrainedBox(
                           constraints: const BoxConstraints(minHeight: MsgChoice._height),
                           child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: MsgSpace.lg),
+                            padding: EdgeInsets.symmetric(horizontal: padding),
                             child: Center(
                               widthFactor: 1,
                               heightFactor: 1,

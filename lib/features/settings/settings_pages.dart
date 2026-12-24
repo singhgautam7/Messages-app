@@ -193,20 +193,37 @@ class SettingsGenericPage extends ConsumerWidget {
             children: [for (final d in rows) SettingsAnchor(d.key, child: SettingRow(d))],
           ),
         if (pageNotes[page] case final note?) MsgInfoLine(text: note),
-        if (page == 'Backup') const _LastExport(),
+        if (page == 'Backup') const _BackupNotes(),
       ],
     );
   }
 }
 
-/// Board Backup.
-class _LastExport extends ConsumerWidget {
-  const _LastExport();
+/// Board `Backup`: what the two rows do, and when the last file was written.
+class _BackupNotes extends ConsumerWidget {
+  const _BackupNotes();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ms = ref.watch(backupProvider.select((s) => s.valueOrNull?.lastExportMs ?? 0));
-    return MsgReveal(child: MsgInfoLine(key: ValueKey(ms), text: 'Last export: ${ms == 0 ? 'never' : formatDate(ms)}'));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: MsgSpace.screenMargin,
+      children: [
+        const MsgInfoLine(
+          icon: Icons.chat_outlined,
+          text: 'Export saves every SMS and MMS on this phone, except OTP messages unless you add them.',
+        ),
+        const MsgInfoLine(text: 'Restore opens a Messages backup or an SMS Backup & Restore file. We detect which one it is.'),
+        MsgReveal(
+          child: MsgInfoLine(
+            key: ValueKey(ms),
+            icon: Icons.history_rounded,
+            text: 'Last export: ${ms == 0 ? 'never' : formatDay(ms)}',
+          ),
+        ),
+      ],
+    );
   }
 }
 

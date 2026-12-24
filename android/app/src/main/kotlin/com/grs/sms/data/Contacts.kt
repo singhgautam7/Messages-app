@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.database.ContentObserver
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.provider.ContactsContract
@@ -60,6 +61,16 @@ class Contacts(private val context: Context, val keyOf: (String) -> String = sen
             }
         }
     }.getOrNull()
+
+    /** The bytes behind a [Contact.photoUri]: the thumbnail, or the full picture when there is one. */
+    fun photo(uri: String, large: Boolean): ByteArray? {
+        val thumb = Uri.parse(uri)
+        if (thumb.authority != ContactsContract.AUTHORITY) return null
+        fun read(u: Uri) = runCatching { context.contentResolver.openInputStream(u)?.use { it.readBytes() } }.getOrNull()
+        // contacts/7/photo is the thumbnail, contacts/7/display_photo the picture itself.
+        val full = if (large && thumb.lastPathSegment == "photo") Uri.parse(uri.removeSuffix("photo") + "display_photo") else null
+        return full?.let(::read) ?: read(thumb)
+    }
 
     @Synchronized
     fun invalidate() {

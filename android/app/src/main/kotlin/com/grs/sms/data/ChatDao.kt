@@ -10,7 +10,7 @@ import androidx.room.Update
 object Sql {
     private const val LIST =
         "SELECT c.id AS chatId, c.sender_key AS senderKey, c.address, c.type, c.contact_name AS contactName, " +
-            "c.photo_uri AS photoUri, c.pinned, c.muted_until AS mutedUntil, c.draft, s.preview, s.unread, " +
+            "c.photo_uri AS photoUri, c.pinned, c.muted_until AS mutedUntil, c.draft, c.draft_at AS draftAt, IFNULL(s.preview, '') AS preview, s.unread, " +
             "s.last_date AS lastDate, m.id AS messageId, m.state, m.error, m.send_at AS sendAt, m.sub_id AS subId, " +
             "m.author, m.scam, m.is_otp AS isOtp, m.category "
 
@@ -24,8 +24,22 @@ object Sql {
     const val PAGE = LIST +
         "FROM chat_summary s CROSS JOIN chat c ON c.id = s.chat_id CROSS JOIN message m ON m.id = s.last_message_id " +
         "WHERE s.category = :category AND s.last_date <= :date AND (s.last_date < :date OR s.chat_id < :chatId) " +
-        "AND c.place = 0 AND c.pinned = 0 AND (:unreadOnly = 0 OR s.unread > 0) " +
+        "AND c.place = 0 AND c.pinned = 0 AND c.draft IS NULL AND (:unreadOnly = 0 OR s.unread > 0) " +
         "ORDER BY s.last_date DESC, s.chat_id DESC LIMIT :limit"
+
+    /**
+     * What [PAGE] leaves out: chats with a draft sit at the time of the draft.
+     * ponytail: walks the chat table. An index on `draft` would need a new schema version.
+     */
+    const val DRAFTED = LIST +
+        "FROM chat c CROSS JOIN chat_summary s ON s.chat_id = c.id AND s.category = :category " +
+        "CROSS JOIN message m ON m.id = s.last_message_id " +
+        "WHERE c.draft IS NOT NULL AND c.place = 0 AND c.pinned = 0 AND (:unreadOnly = 0 OR s.unread > 0)"
+
+    /** Every draft, also of a chat that has no message yet. */
+    const val DRAFTS = LIST +
+        "FROM chat c LEFT JOIN chat_summary s ON s.chat_id = c.id AND s.category = 0 " +
+        "LEFT JOIN message m ON m.id = s.last_message_id WHERE c.draft IS NOT NULL ORDER BY c.draft_at DESC, c.id DESC"
 
     /** Archived or blocked chats, newest first. */
     const val LISTED = LIST +
@@ -51,10 +65,13 @@ object Sql {
 /** One line of a chat list, before it is dressed for the UI. */
 class ListRow(
     val chatId: Long, val senderKey: String, val address: String, val type: Int, val contactName: String?,
-    val photoUri: String?, val pinned: Boolean, val mutedUntil: Long, val draft: String?, val preview: String,
+    val photoUri: String?, val pinned: Boolean, val mutedUntil: Long, val draft: String?, val draftAt: Long, val preview: String,
     val unread: Int, val lastDate: Long, val messageId: Long, val state: Int, val error: Int, val sendAt: Long,
     val subId: Int, val author: String?, val scam: Boolean, val isOtp: Boolean, val category: Int,
 ) {
+    /** Where it sits in the list. */
+    val shownAt get() = if (draft == null) lastDate else maxOf(lastDate, draftAt)
+
     override fun toString() = "ListRow"
 }
 
@@ -95,6 +112,15 @@ interface ChatDao {
 
     @Query(Sql.PAGE)
     fun page(category: Int, unreadOnly: Boolean, date: Long, chatId: Long, limit: Int): List<ListRow>
+
+    @Query(Sql.DRAFTED)
+    fun drafted(category: Int, unreadOnly: Boolean): List<ListRow>
+
+    @Query(Sql.DRAFTS)
+    fun drafts(): List<ListRow>
+
+    @Query("SELECT COUNT(*) FROM chat WHERE draft IS NOT NULL")
+    fun draftCount(): Int
 
     @Query(Sql.LISTED)
     fun listed(place: Int, date: Long, chatId: Long, limit: Int): List<ListRow>

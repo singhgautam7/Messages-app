@@ -61,6 +61,7 @@ class ThreadApiImpl(
             mutedUntilMs = chat.mutedUntil,
             blocked = chat.place == Place.BLOCKED,
             draft = chat.draft,
+            draftMs = chat.draftAt,
             sim = simChoice(chatId),
         )
     }
@@ -209,6 +210,10 @@ class ThreadApiImpl(
     override suspend fun moveMessage(messageId: Long, to: Chip, always: Boolean) = withContext(io) { library().moveMessage(messageId, to.raw, always) }
 
     override suspend fun scamReasons(messageId: Long) = withContext(io) { library().scamReasons(messageId) }
+
+    override suspend fun contacts() = withContext(io) { library().phoneBook() }
+
+    override suspend fun contactPhoto(uri: String, large: Boolean) = withContext(io) { contacts.photo(uri, large) }
 
     override suspend fun searchContacts(query: String) = withContext(io) { library().searchContacts(query) }
 

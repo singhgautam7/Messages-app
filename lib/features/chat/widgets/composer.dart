@@ -84,6 +84,38 @@ class SimLine extends StatelessWidget {
   }
 }
 
+/// In the place of the SIM line while the saved draft is as it was (board DraftChat).
+class DraftLine extends StatelessWidget {
+  const DraftLine({required this.saved, required this.onDelete, super.key});
+
+  /// "Draft saved, 6:36 PM".
+  final String saved;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final style = theme.textTheme.bodySmall!.copyWith(color: cs.onSurfaceVariant, fontFeatures: const [FontFeature.tabularFigures()]);
+    return Padding(
+      padding: const EdgeInsets.only(left: MsgSpace.lg, right: MsgSpace.md),
+      child: Row(
+        children: [
+          Icon(Icons.edit_note_rounded, size: 18, color: cs.onSurfaceVariant),
+          const SizedBox(width: ChatSize.tail),
+          // ponytail: one line, so that the composer still fits above the keyboard at the largest font; a screen reader hears it all.
+          Expanded(child: Text(saved, maxLines: 1, overflow: TextOverflow.ellipsis, style: style)),
+          TextButton(
+            onPressed: onDelete,
+            style: TextButton.styleFrom(minimumSize: const Size.square(MsgSpace.tapTarget), padding: const EdgeInsets.symmetric(horizontal: MsgSpace.xs)),
+            child: const Text('Delete draft'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// The field and the Send button.
 class Composer extends StatelessWidget {
   const Composer({
@@ -117,7 +149,9 @@ class Composer extends StatelessWidget {
   final VoidCallback onSend;
   final double maxFieldHeight;
   final Widget? simLine;
-  final String? counter;
+
+  /// Characters left and, past one message, how many SMS it takes. Inside the field, under the text.
+  final ({String left, String? parts})? counter;
 
   /// Over the SIM line: the tray, or the dictating bar.
   final Widget? above;
@@ -148,6 +182,7 @@ class Composer extends StatelessWidget {
     if (panel case final panel?) return panel;
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final counting = counter != null && replace == null;
     final text = theme.textTheme.bodyLarge!.copyWith(height: 24 / 16);
     // One line of the field at this font size: the plus sits in the middle of the last one.
     final line = math.max(ChatSize.composer, MediaQuery.textScalerOf(context).scale(16) * 24 / 16 + 2 * MsgSpace.lg);
@@ -162,18 +197,6 @@ class Composer extends StatelessWidget {
           children: [
             MsgReveal(alignment: Alignment.bottomCenter, child: above),
             MsgReveal(alignment: Alignment.bottomCenter, child: simLine ?? (above == null ? null : const SizedBox(key: ValueKey('nosim'), height: MsgSpace.sm))),
-            MsgReveal(
-              child: counter == null
-                  ? null
-                  : Padding(
-                      padding: const EdgeInsets.only(right: ChatSize.composer + 20, bottom: MsgSpace.xs),
-                      child: Text(
-                        counter!,
-                        textAlign: TextAlign.right,
-                        style: theme.textTheme.labelMedium!.copyWith(color: cs.onSurfaceVariant, fontFeatures: const [FontFeature.tabularFigures()]),
-                      ),
-                    ),
-            ),
             Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               spacing: MsgSpace.sm,
@@ -181,65 +204,77 @@ class Composer extends StatelessWidget {
                 Expanded(
                   child: Container(
                     key: fieldKey,
-                    constraints: BoxConstraints(minHeight: ChatSize.composer, maxHeight: maxFieldHeight.clamp(ChatSize.composer, double.infinity)),
-                    padding: EdgeInsets.only(left: onAttach == null ? 20 : MsgSpace.xs, right: 20),
-                    decoration: BoxDecoration(color: cs.surfaceContainerHigh, borderRadius: BorderRadius.circular(ChatSize.composer / 2)),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        if (onAttach != null)
-                          MsgReveal(
-                            axis: Axis.horizontal,
-                            alignment: Alignment.centerLeft,
-                            child: replace != null
-                                ? null
-                                : Semantics(
-                                    button: true,
-                                    label: 'Attach',
-                                    excludeSemantics: true,
-                                    onTap: onAttach,
-                                    child: Pressable(kind: PressKind.fab, morphCorners: false, onTap: onAttach, child: _tool(context, line, Icons.add_rounded)),
-                                  ),
-                          ),
-                        Expanded(
-                          // The recording takes the field's place. A cross-fade only: typing is never held by a size animation.
-                          child: AnimatedSwitcher(
-                            duration: MsgMotion.levelOf(context) == MotionLevel.off ? Duration.zero : MsgMotion.fast,
-                            reverseDuration: MsgMotion.levelOf(context) == MotionLevel.off ? Duration.zero : MsgMotion.instant,
-                            layoutBuilder: (current, previous) => Stack(
-                              alignment: Alignment.bottomLeft,
-                              fit: StackFit.passthrough,
-                              children: [...previous, ?current],
-                            ),
-                            child: replace != null
-                                ? ConstrainedBox(
-                                    key: const ValueKey('replace'),
-                                    constraints: const BoxConstraints(minHeight: ChatSize.composer),
-                                    child: Padding(padding: const EdgeInsets.only(left: MsgSpace.md), child: replace),
-                                  )
-                                : TextField(
-                                    key: const ValueKey('field'),
-                      controller: controller,
-                      minLines: 1,
-                      maxLines: ChatSize.composerLines,
-                      style: text,
-                      textCapitalization: TextCapitalization.sentences,
-                      keyboardType: enterSends ? TextInputType.text : TextInputType.multiline,
-                      textInputAction: enterSends ? TextInputAction.send : TextInputAction.newline,
-                      // Not onSubmitted: that drops the keyboard.
-                      onEditingComplete: enterSends ? onSend : null,
-                      decoration: InputDecoration(
-                        hintText: 'Message',
-                        hintStyle: text.copyWith(color: cs.onSurfaceVariant),
-                        filled: false,
-                        isDense: true,
-                        border: InputBorder.none,
-                        enabledBorder: InputBorder.none,
-                        focusedBorder: InputBorder.none,
-                        contentPadding: const EdgeInsets.symmetric(vertical: MsgSpace.lg),
-                      ),
+                    // With the counter's line there is room for it under at least one line of text.
+                    constraints: BoxConstraints(
+                      minHeight: ChatSize.composer,
+                      maxHeight: math.max(maxFieldHeight, counting ? line + ChatSize.composer : ChatSize.composer),
                     ),
+                    padding: EdgeInsets.fromLTRB(MsgSpace.xs, 0, MsgSpace.xs, counting ? MsgSpace.xs : 0),
+                    decoration: BoxDecoration(color: cs.surfaceContainerHigh, borderRadius: BorderRadius.circular(ChatSize.composer / 2)),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Flexible(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              if (onAttach != null)
+                                MsgReveal(
+                                  axis: Axis.horizontal,
+                                  alignment: Alignment.centerLeft,
+                                  child: replace != null || counting ? null : _attach(context, line),
+                                ),
+                              Expanded(
+                                child: Padding(
+                                  padding: EdgeInsets.only(left: replace == null && (counting || onAttach == null) ? MsgSpace.lg : 0, right: MsgSpace.lg),
+                                  // The recording takes the field's place. A cross-fade only: typing is never held by a size animation.
+                                  child: AnimatedSwitcher(
+                                    duration: MsgMotion.levelOf(context) == MotionLevel.off ? Duration.zero : MsgMotion.fast,
+                                    reverseDuration: MsgMotion.levelOf(context) == MotionLevel.off ? Duration.zero : MsgMotion.instant,
+                                    layoutBuilder: (current, previous) => Stack(
+                                      alignment: Alignment.bottomLeft,
+                                      fit: StackFit.passthrough,
+                                      children: [...previous, ?current],
+                                    ),
+                                    child: replace != null
+                                        ? ConstrainedBox(
+                                            key: const ValueKey('replace'),
+                                            constraints: const BoxConstraints(minHeight: ChatSize.composer),
+                                            child: Padding(padding: const EdgeInsets.only(left: MsgSpace.md), child: replace),
+                                          )
+                                        : TextField(
+                                            key: const ValueKey('field'),
+                                            controller: controller,
+                                            minLines: 1,
+                                            maxLines: ChatSize.composerLines,
+                                            style: text,
+                                            textCapitalization: TextCapitalization.sentences,
+                                            keyboardType: enterSends ? TextInputType.text : TextInputType.multiline,
+                                            textInputAction: enterSends ? TextInputAction.send : TextInputAction.newline,
+                                            // Not onSubmitted: that drops the keyboard.
+                                            onEditingComplete: enterSends ? onSend : null,
+                                            decoration: InputDecoration(
+                                              hintText: 'Message',
+                                              hintStyle: text.copyWith(color: cs.onSurfaceVariant),
+                                              filled: false,
+                                              isDense: true,
+                                              border: InputBorder.none,
+                                              enabledBorder: InputBorder.none,
+                                              focusedBorder: InputBorder.none,
+                                              contentPadding: EdgeInsets.only(top: MsgSpace.lg, bottom: counting ? MsgSpace.xs : MsgSpace.lg),
+                                            ),
+                                          ),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
+                        ),
+                        MsgReveal(
+                          alignment: Alignment.bottomCenter,
+                          child: counting ? _counterLine(context, counter!) : null,
                         ),
                       ],
                     ),
@@ -261,6 +296,46 @@ class Composer extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _attach(BuildContext context, double height) => Semantics(
+    button: true,
+    label: 'Attach',
+    excludeSemantics: true,
+    onTap: onAttach,
+    child: Pressable(kind: PressKind.fab, morphCorners: false, onTap: onAttach, child: _tool(context, height, Icons.add_rounded)),
+  );
+
+  /// The plus on the left, "131 left" and "2 SMS" on the right (board ComposeCounter).
+  Widget _counterLine(BuildContext context, ({String left, String? parts}) count) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final style = theme.textTheme.bodySmall!.copyWith(fontSize: 13, height: 20 / 13, color: cs.onSurfaceVariant, fontFeatures: const [FontFeature.tabularFigures()]);
+    return Padding(
+      padding: const EdgeInsets.only(right: MsgSpace.md),
+      child: Row(
+        children: [
+          if (onAttach != null) _attach(context, MsgSpace.tapTarget),
+          Expanded(
+            child: Wrap(
+              alignment: WrapAlignment.end,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: MsgSpace.sm,
+              children: [
+                Text(count.left, style: style),
+                if (count.parts != null)
+                  Container(
+                    constraints: const BoxConstraints(minHeight: 24),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                    decoration: BoxDecoration(color: cs.surface, borderRadius: MsgShape.fullR),
+                    child: Text(count.parts!, style: MsgMotion.weightStyle(style, 600).copyWith(color: cs.onSurface)),
+                  ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -290,7 +365,7 @@ class _RoundButton extends StatelessWidget {
     final level = MsgMotion.levelOf(context);
     final c = composer;
     final (color, glyph) = mic
-        ? (cs.secondaryContainer, cs.onSecondaryContainer)
+        ? (cs.primaryContainer, cs.onPrimaryContainer)
         : on
         ? (cs.primary, cs.onPrimary)
         : (cs.surfaceContainerHigh, cs.onSurfaceVariant);
@@ -315,20 +390,20 @@ class _RoundButton extends StatelessWidget {
           morphCorners: false,
           child: TweenAnimationBuilder(
             tween: ColorTween(end: color),
-            duration: level == MotionLevel.off ? Duration.zero : MsgMotion.fxDefault,
+            duration: level == MotionLevel.off ? Duration.zero : MsgMotion.fxFast,
             builder: (context, color, child) => Material(color: color, shape: const CircleBorder(), clipBehavior: Clip.antiAlias, child: child),
             child: InkWell(
               onTap: tap,
               child: SizedBox.square(
                 dimension: ChatSize.composer,
                 child: AnimatedSwitcher(
-                  duration: level == MotionLevel.off ? Duration.zero : MsgMotion.reflow,
-                  reverseDuration: level == MotionLevel.off ? Duration.zero : MsgMotion.instant,
-                  switchInCurve: MsgMotion.spatialCurve(level, MsgMotion.fastCurve),
+                  duration: level == MotionLevel.off ? Duration.zero : MsgMotion.fxFast,
+                  switchInCurve: MsgMotion.curveEffects,
+                  switchOutCurve: MsgMotion.curveEffects,
                   // Subtle only fades.
                   transitionBuilder: (child, a) => FadeTransition(
-                    opacity: a.drive(Tween<double>(begin: 0, end: 1).chain(CurveTween(curve: const _Clamped()))),
-                    child: level == MotionLevel.subtle ? child : ScaleTransition(scale: Tween(begin: 0.5, end: 1.0).animate(a), child: child),
+                    opacity: a,
+                    child: level == MotionLevel.subtle ? child : ScaleTransition(scale: a.drive(Tween(begin: MsgMotion.menuFrom, end: 1)), child: child),
                   ),
                   child: Icon(mic ? Icons.mic_none_rounded : Icons.send_rounded, key: ValueKey(mic), color: glyph),
                 ),
@@ -339,11 +414,4 @@ class _RoundButton extends StatelessWidget {
       ),
     );
   }
-}
-
-/// A spring may pass 1, opacity may not.
-class _Clamped extends Curve {
-  const _Clamped();
-  @override
-  double transform(double t) => t.clamp(0.0, 1.0);
 }

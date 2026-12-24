@@ -6,7 +6,6 @@ import 'package:messages/core/channel/money.g.dart';
 import 'package:messages/core/channel/parcels.g.dart';
 import 'package:messages/features/money/money_data.dart';
 import 'package:messages/features/parcels/parcels_data.dart';
-import 'package:messages/features/chat/recipients_page.dart';
 
 import 'support.dart';
 
@@ -133,19 +132,53 @@ void main() {
       testWidgets('${board.key} ${b.name}', (t) async {
         usePhone(t);
         await pumpChat(t, board.value(), brightness: b, overrides: _lines[board.key] ?? const []);
+        if (const {'chat', 'chat_same_sim', 'chat_group', 'compose_counter'}.contains(board.key)) await typeDraft(t);
         await _golden(t, '${board.key}.${b.name}');
       });
     }
 
+    for (final (name, on) in [('chat_menu', false), ('chat_menu_on', true)]) {
+      testWidgets('$name ${b.name}', (t) async {
+        usePhone(t);
+        final info = chat(draft: 'Okay, eat well', isContact: false)
+          ..pinned = on
+          ..mutedUntilMs = on ? -1 : 0;
+        await pumpChat(t, engineWith(meeraChat(), info: info), brightness: b);
+        await typeDraft(t);
+        await t.tap(find.bySemanticsLabel('More'));
+        await t.pumpAndSettle();
+        await _golden(t, '$name.${b.name}');
+      });
+    }
+
+    testWidgets('draft_chat ${b.name}', (t) async {
+      usePhone(t);
+      await pumpChat(
+        t,
+        engineWith(
+          [
+            msg(1, 'I will drive', time: at(8, 13, 5), sender: 'Ravi Kumar'),
+            msg(2, 'Who is bringing food?', time: at(8, 13, 12), sender: 'Asha Verma'),
+          ],
+          info: chat(title: 'Weekend trek', kind: SenderKind.group, members: ['Ravi Kumar', 'Sunil', 'Asha'], sub: 1, draft: 'I can bring the tent', draftMs: at(8, 18, 36)),
+          sims: [twoSims.first],
+        ),
+        brightness: b,
+      );
+      await _golden(t, 'draft_chat.${b.name}');
+    });
+
     testWidgets('large_chat ${b.name}', (t) async {
       usePhone(t);
       await pumpChat(t, engineWith(meeraChat().sublist(3, 6), info: chat(draft: 'Okay, eat well', last: 2)), brightness: b, textScale: 1.5);
+      await typeDraft(t);
       await _golden(t, 'large_chat.${b.name}');
     });
 
     testWidgets('sim_sheet ${b.name}', (t) async {
       usePhone(t);
       await pumpChat(t, engineWith(meeraChat(), info: chat(draft: 'Okay, eat well')), brightness: b);
+      await typeDraft(t);
       await t.tap(find.text('SIM 2'));
       await t.pumpAndSettle();
       await _golden(t, 'sim_sheet.${b.name}');
@@ -155,6 +188,7 @@ void main() {
       testWidgets('$name ${b.name}', (t) async {
         usePhone(t);
         await pumpChat(t, engineWith(meeraChat(), info: chat(draft: 'Okay, eat well')), brightness: b);
+        await typeDraft(t);
         await t.longPress(find.textContaining('Reached! Call'));
         await t.pumpAndSettle();
         if (label != null) {
@@ -180,21 +214,12 @@ void main() {
       await _golden(t, 'link_confirm.${b.name}');
     });
 
-    testWidgets('recipients ${b.name}', (t) async {
-      usePhone(t);
-      await pumpChat(t, engineWith([]), page: const RecipientsPage(), brightness: b);
-      await t.enterText(find.byType(TextField), '+91 90000 00164');
-      await t.testTextInput.receiveAction(TextInputAction.done);
-      await t.pump();
-      await t.enterText(find.byType(TextField), '90000 00171');
-      await settleChat(t);
-      await _golden(t, 'recipients.${b.name}');
-    });
   }
 
   testWidgets('chat_black', (t) async {
     usePhone(t);
     await pumpChat(t, _boards['chat']!(), brightness: Brightness.dark, black: true);
+    await typeDraft(t);
     await _golden(t, 'chat_black');
   });
 

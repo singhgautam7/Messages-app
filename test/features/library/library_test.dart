@@ -113,7 +113,7 @@ void main() {
     final e = libraryEngine();
     await pumpApp(t, e, textScale: 2, width: 320);
     for (final route in [
-      Routes.search, Routes.starred, Routes.archived, Routes.spam, Routes.bin, Routes.senderRules, //
+      Routes.search, Routes.starred, Routes.drafts, Routes.archived, Routes.spam, Routes.blocked, Routes.bin, Routes.senderRules, //
       Routes.movedMessages, Routes.analytics,
     ]) {
       await go(t, route);
@@ -146,5 +146,138 @@ void main() {
     await t.tap(find.textContaining('Show '));
     await settle(t);
     expect(last().tracking, 'SW009');
+  });
+
+  testWidgets('the profile sheet lists the tiles and pages in order', (t) async {
+    final e = libraryEngine();
+    await pumpApp(t, e, height: 891);
+    await tap(t, find.bySemanticsLabel('Profile and settings'));
+    final order = [
+      'Mark all as read', 'Drafts', 'Archived', 'Spam', 'Blocked contacts', 'Recycle bin', 'Settings', //
+      'Permissions', 'Analytics', 'Backup', 'Rate the app', 'Feedback', 'Welcome tour', 'FAQ', 'About',
+    ];
+    final ys = [for (final label in order) t.getTopLeft(find.text(label)).dy];
+    expect(ys, [...ys]..sort());
+    for (final tile in ['Drafts, 3', 'Scheduled, 1', 'Starred, 3']) {
+      expect(find.bySemanticsLabel(tile), findsOneWidget);
+    }
+  });
+
+  testWidgets('tiles and rows open their pages', (t) async {
+    await pumpApp(t, libraryEngine(), height: 891);
+    for (final (label, path) in [
+      ('Drafts', Routes.drafts),
+      ('Spam', Routes.spam),
+      ('Blocked contacts', Routes.blocked),
+      ('Welcome tour', Routes.settingsPage('Welcome tour')),
+    ]) {
+      await tap(t, find.bySemanticsLabel('Profile and settings'));
+      await tap(t, find.text(label));
+      final router = GoRouter.of(t.element(find.byType(Scaffold).last));
+      expect(router.routerDelegate.currentConfiguration.last.matchedLocation, Uri.parse(path).toString(), reason: label);
+      router.pop();
+      await settle(t);
+    }
+  });
+
+  for (final motion in ['expressive', 'subtle']) {
+    testWidgets('the profile sheet grows before it scrolls, folds back and closes ($motion)', (t) async {
+      await pumpApp(t, libraryEngine(), prefs: {'ui.motion': motion});
+      await tap(t, find.bySemanticsLabel('Profile and settings'));
+      final title = find.text('No account. Everything stays on this phone');
+      final part = t.getTopLeft(title).dy;
+      double markY() => t.getTopLeft(find.text('Mark all as read')).dy;
+      final gap = markY() - part;
+      expect(find.bySemanticsLabel('Close'), findsNothing);
+
+      // Up: the sheet follows to the top; the list has not moved inside it.
+      await t.drag(find.text('Archived'), const Offset(0, -130));
+      await settle(t, 30);
+      expect(t.getTopLeft(title).dy, lessThan(part - 100));
+      expect(markY() - t.getTopLeft(title).dy, closeTo(gap, 1));
+      expect(find.bySemanticsLabel('Close'), findsOneWidget);
+
+      // Up again: now the list scrolls.
+      await t.drag(find.text('Archived'), const Offset(0, -200));
+      await settle(t, 30);
+      expect(markY() - t.getTopLeft(title).dy, lessThan(gap - 50));
+      await t.drag(find.text('Settings'), const Offset(0, 600));
+      await settle(t, 30);
+
+      // The handle, or the list at its top, folds it back and then closes it.
+      await t.fling(title, const Offset(0, 100), 1500);
+      await settle(t, 30);
+      expect(t.getTopLeft(title).dy, closeTo(part, 1));
+      expect(find.bySemanticsLabel('Close'), findsNothing);
+      await t.fling(find.text('Archived'), const Offset(0, 200), 1500);
+      await settle(t, 30);
+      expect(title, findsNothing);
+    });
+  }
+
+  testWidgets('with motion off the sheet opens full, and a tap outside is not needed to close it', (t) async {
+    await pumpApp(t, libraryEngine());
+    await tap(t, find.bySemanticsLabel('Profile and settings'));
+    await tap(t, find.bySemanticsLabel('Close'));
+    expect(find.text('Mark all as read'), findsNothing);
+  });
+
+  testWidgets('a tap above the part-open sheet closes it', (t) async {
+    await pumpApp(t, libraryEngine(), prefs: {'ui.motion': 'expressive'});
+    await tap(t, find.bySemanticsLabel('Profile and settings'));
+    await t.tapAt(const Offset(180, 80));
+    await settle(t, 30);
+    expect(find.text('Mark all as read'), findsNothing);
+  });
+
+  testWidgets('a draft is deleted by holding it, and Undo saves the text again', (t) async {
+    final e = libraryEngine();
+    when(() => e.thread.saveDraft(any(), any())).thenAnswer((_) async {});
+    await pumpApp(t, e);
+    await go(t, Routes.drafts);
+    expect(find.text('New message, no chat yet'), findsOneWidget);
+    await t.longPress(find.text('Asha Verma'));
+    await settle(t);
+    await tap(t, find.text('Delete'));
+    verify(() => e.thread.saveDraft(31, '')).called(1);
+    await tap(t, find.text('Undo'));
+    verify(() => e.thread.saveDraft(31, 'Please send the rent receipt')).called(1);
+    await drainSnack(t);
+  });
+
+  testWidgets('Delete all drafts asks, and Undo brings every one back', (t) async {
+    final e = libraryEngine();
+    when(() => e.thread.saveDraft(any(), any())).thenAnswer((_) async {});
+    await pumpApp(t, e);
+    await go(t, Routes.drafts);
+    await tap(t, find.bySemanticsLabel('More'));
+    await tap(t, find.text('Delete all drafts'));
+    verifyNever(() => e.thread.saveDraft(any(), any()));
+    await tap(t, find.text('Delete'));
+    verify(() => e.thread.saveDraft(any(), '')).called(3);
+    await tap(t, find.text('Undo'));
+    verify(() => e.thread.saveDraft(32, 'Are you free on Sunday?')).called(1);
+    await drainSnack(t);
+  });
+
+  testWidgets('a blocked sender without a chat is unblocked, and Undo blocks the address', (t) async {
+    final e = libraryEngine();
+    when(() => e.chats.blockAddress(any())).thenAnswer((_) async => FakeEngine.ok);
+    await pumpApp(t, e);
+    await go(t, Routes.blocked);
+    await tap(t, find.bySemanticsLabel('Unblock AD-LKYWIN-P'));
+    verify(() => e.chats.unblock('LKYWIN')).called(1);
+    await tap(t, find.text('Undo'));
+    verify(() => e.chats.blockAddress('AD-LKYWIN-P')).called(1);
+    await drainSnack(t);
+  });
+
+  testWidgets('mark as read offers all categories in words', (t) async {
+    final e = libraryEngine();
+    await pumpApp(t, e, prefs: {'home.openChip': 'promotional'});
+    await tap(t, find.bySemanticsLabel('Profile and settings'));
+    await tap(t, find.text('Mark all as read'));
+    expect(find.text('All messages across all categories'), findsOneWidget);
+    expect(find.text('Promotional, 3 chats'), findsOneWidget);
   });
 }

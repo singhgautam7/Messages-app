@@ -20,7 +20,7 @@ The app has no internet permission. Your messages are read and sorted on your ph
 SORTED INTO CHIPS
 - All, Personal, Transactions, Bills, OTP, Delivery, Promotional, Government and Others
 - Every message you receive stays under All. Only senders you block go elsewhere, and you can still read them
-- Wrong chip? Move one message, or everything from a sender
+- Wrong category? Move one message, or everything from a sender
 - Sorting is built around Indian senders and bank texts, and it can be wrong. You can always correct it
 
 CODES AT A TAP
@@ -77,6 +77,10 @@ First release. An SMS and MMS app that sorts your texts on your phone: codes, ba
 ## Screenshots
 
 At least 2 phone screenshots, plus icon 512 x 512 and feature graphic 1024 x 500. Use invented messages only.
+Ready in `specs/playstore/pictures`, drawn from the store boards with invented messages, PNG without transparency:
+- `Store1` to `Store8`, 1080 x 1920, each `Light` and `Dark`. Play takes up to 8 phone screenshots, so upload one set in this order.
+- `StoreFeature.png`, 1024 x 500. `StoreIcon.png`, 512 x 512.
+- `Store7` ("Right SIM, right time") still shows the old message box, with the microphone inside the field beside Send. Leave it out, or change its board and export it again.
 
 ## Data safety answers
 
@@ -93,7 +97,7 @@ Checked on 24 December 2026 against [Data safety](https://support.google.com/goo
 Why "No" holds for each place where data can leave the app:
 
 - **SMS and MMS** go through the carrier because the person sends them. A user-initiated transfer is not "sharing". The developer receives nothing.
-- **Links, share, call, Add to Kuber, Report a problem:** another app opens with what the person chose, after a tap. Report a problem only drafts an email.
+- **Links, share, call, Add to Kuber, Report a problem, Feedback, Rate the app, More apps:** another app opens with what the person chose, after a tap. Report a problem and Feedback only draft an email. A report from a chat with a business or an unknown number can hold its last message with names, numbers and links hidden: the person sees it, can edit it or switch it off, and sends the email themselves.
 - **Backup:** a file written where the person chooses.
 - **Dictation:** open point. The phone's speech service may process audio off the device. The help page does not say how data sent by a system service is treated. The app starts it only on a tap and never receives the audio. Answered "No"; recheck if Play asks.
 
@@ -106,7 +110,7 @@ Why "No" holds for each place where data can leave the app:
 | Category | Communication, or the utility option if messaging apps are listed there |
 | Violence, fear, sexual content, language, drugs, gambling | None from the app |
 | Can people talk to or exchange content with others? | Yes, by SMS and MMS with their own contacts and numbers. No public feed, no finding strangers |
-| Moderation | Blocking a sender. The developer sees no messages |
+| Moderation | Blocking a sender. The developer sees no messages, except a masked one a person mails in a report |
 | Shares the user's location | No |
 | Digital purchases | No |
 | Unrestricted web access | No. Links open in the phone's browser |

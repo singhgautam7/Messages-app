@@ -213,7 +213,7 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       spacing: MsgSpace.md,
                       children: [
-                        Text('By chip', style: head),
+                        Text('By category', style: head),
                         for (final c in data.chips)
                           Row(
                             key: ValueKey(c.chip),

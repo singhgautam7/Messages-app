@@ -1,13 +1,10 @@
-import '../../core/motion/motion.dart';
-import '../../shared/widgets/msg_ink_well.dart';
-import 'package:flutter/material.dart' hide Chip;
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../app/routes.dart';
 import '../../core/channel/api.g.dart';
 import '../../core/data/apis.dart';
+import '../../core/data/contact_photo.dart';
 import '../../core/format/format.dart';
+import '../../core/motion/motion.dart';
 import '../../core/settings/settings_store.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/app_button.dart';
@@ -15,17 +12,20 @@ import '../../shared/widgets/app_icon_button.dart';
 import '../../shared/widgets/msg_app_bar.dart';
 import '../../shared/widgets/msg_bottom_sheet.dart';
 import '../../shared/widgets/msg_empty_state.dart';
+import '../../shared/widgets/msg_ink_well.dart';
 import '../../shared/widgets/msg_list.dart';
 import '../../shared/widgets/person_avatar.dart';
 import '../../shared/widgets/settings_section.dart';
 import '../home/chat_tile.dart';
 import '../home/chip_bar.dart' show chipLabels;
 import '../home/home_providers.dart';
+import 'package:flutter/material.dart' hide Chip;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'actions.dart';
 import 'page.dart';
 
-/// Where the blocked senders are added and unblocked.
-const blockedSendersPath = '/spam/senders';
+/// Where blocked contacts are added and unblocked.
 
 /// The avatar of a sender in a list.
 Widget senderAvatar(WidgetRef ref, SenderEntry s, {double size = 40}) =>
@@ -192,7 +192,7 @@ Widget _chatRow(WidgetRef ref, ChatRow row, {bool selected = false, VoidCallback
       errorText: ref.watch(errorTextProvider),
       compact: ref.watch(settingProvider('ui.density')) == 'compact',
       previewLines: ref.watch(settingProvider('ui.previewLines')) as int,
-      photos: ref.watch(settingProvider('ui.contactPhotos')) == true,
+      photo: contactPhoto(ref, row.photoUri, 48),
       warnScam: ref.watch(settingProvider('sorting.scamWarnings')) == true,
       selected: selected,
       onTap: onTap,
@@ -285,8 +285,8 @@ class SpamPage extends ConsumerStatefulWidget {
 class _SpamPageState extends ConsumerState<SpamPage> {
   final _selected = <int>{};
 
-  /// How many senders are blocked, for the row that leads to them.
-  int? _senders;
+  /// How many contacts are blocked, for the row that leads to them.
+  int? _blocked;
 
   @override
   void initState() {
@@ -295,8 +295,8 @@ class _SpamPageState extends ConsumerState<SpamPage> {
   }
 
   Future<void> _count() async {
-    final senders = await ref.read(chatsApiProvider).blockedSenders();
-    if (mounted) setState(() => _senders = senders.length);
+    final counts = await ref.read(chatsApiProvider).libraryCounts();
+    if (mounted) setState(() => _blocked = counts.blocked);
   }
 
   @override
@@ -312,14 +312,14 @@ class _SpamPageState extends ConsumerState<SpamPage> {
       void toggle(int id) => setState(() => _selected.remove(id) || _selected.add(id));
 
       return LibraryScaffold(
-        header: const MsgAppBar(showBack: true, title: 'Spam and blocked'),
+        header: const MsgAppBar(showBack: true, title: 'Spam'),
         slivers: [
           pagedSliver<ChatRow>(
             list,
             empty: const MsgEmptyState(
               icon: Icons.block_rounded,
               title: 'Nothing blocked',
-              description: 'Messages from blocked senders arrive here without a notification.',
+              description: 'Messages from blocked contacts arrive here without a notification.',
             ),
             id: (row) => row.chatId,
             row: (row, _, _) => _chatRow(
@@ -330,7 +330,7 @@ class _SpamPageState extends ConsumerState<SpamPage> {
               onLongPress: () => toggle(row.chatId),
             ),
           ),
-          _note(context, 'Messages from blocked senders arrive here without a notification. Nothing is reported to anyone.', list.rows.isNotEmpty),
+          _note(context, 'Messages from blocked contacts arrive here without a notification. Nothing is reported to anyone.', list.rows.isNotEmpty),
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(MsgSpace.screenMargin, MsgSpace.lg, MsgSpace.screenMargin, 0),
@@ -338,15 +338,11 @@ class _SpamPageState extends ConsumerState<SpamPage> {
                 children: [
                   SettingsTile(
                     icon: Icons.format_list_bulleted_rounded,
-                    label: 'Blocked senders',
-                    subtitle: switch (_senders) {
-                      null => 'Add and unblock',
-                      1 => '1 sender',
-                      final n => '$n senders',
-                    },
+                    label: 'Blocked contacts',
+                    subtitle: _blocked == null ? 'Add and unblock' : '$_blocked blocked',
                     trailing: Icon(Icons.chevron_right_rounded, color: cs.onSurfaceVariant),
                     onTap: () async {
-                      await context.push<void>(blockedSendersPath);
+                      await context.push<void>(Routes.blocked);
                       if (mounted) await _count();
                     },
                   ),
@@ -502,15 +498,15 @@ class _SenderRulesState extends ConsumerState<SenderRulesPage> with _Reloads {
   }
 }
 
-/// No board: the list behind "Blocked senders, Add and unblock".
-class BlockedSendersPage extends ConsumerStatefulWidget {
-  const BlockedSendersPage({super.key});
+/// Board BlockedContacts.
+class BlockedContactsPage extends ConsumerStatefulWidget {
+  const BlockedContactsPage({super.key});
 
   @override
-  ConsumerState<BlockedSendersPage> createState() => _BlockedSendersState();
+  ConsumerState<BlockedContactsPage> createState() => _BlockedContactsState();
 }
 
-class _BlockedSendersState extends ConsumerState<BlockedSendersPage> with _Reloads {
+class _BlockedContactsState extends ConsumerState<BlockedContactsPage> with _Reloads {
   @override
   Future<List<SenderEntry>> read() => ref.read(chatsApiProvider).blockedSenders();
 
@@ -522,41 +518,123 @@ class _BlockedSendersState extends ConsumerState<BlockedSendersPage> with _Reloa
     if (mounted) report(context, ref, result, '${address.trim()} blocked');
   }
 
+  Future<void> _unblock(SenderEntry s) async {
+    final api = ref.read(chatsApiProvider);
+    final result = await api.unblock(s.senderKey);
+    await reload();
+    if (!mounted) return;
+    report(context, ref, result, '${s.title} unblocked', undo: () async {
+      await (s.chatId == 0 ? api.blockAddress(s.address) : api.setBlocked([s.chatId], true));
+      await reload();
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final list = rows;
     return LibraryScaffold(
-      header: const MsgAppBar(showBack: true, title: 'Blocked senders'),
+      header: const MsgAppBar(showBack: true, title: 'Blocked contacts'),
       slivers: [
-        if (list != null)
-          _SenderList(
-            empty: const MsgEmptyState(
-              icon: Icons.block_rounded,
-              title: 'No blocked senders',
-              description: 'Messages from blocked senders arrive in Spam and blocked without a notification.',
-            ),
+        if (list != null) ...[
+          MsgAnimatedRows<SenderEntry>(
             rows: list,
-            line: (s) => 'Blocked',
-            button: (s) => AppButton(
-              label: 'Unblock',
-              type: AppButtonType.text,
-              height: 48,
-              onPressed: s.chatId == 0
-                  ? null
-                  : () async {
-                      final api = ref.read(chatsApiProvider);
-                      final result = await api.setBlocked([s.chatId], false);
-                      await reload();
-                      if (!context.mounted) return;
-                      report(context, ref, result, '${s.title} unblocked', undo: () async {
-                        await api.setBlocked([s.chatId], true);
-                        await reload();
-                      });
-                    },
+            id: (s) => s.senderKey,
+            empty: const SliverFillRemaining(
+              hasScrollBody: false,
+              child: MsgEmptyState(
+                icon: Icons.block_rounded,
+                title: 'No blocked contacts',
+                description: 'Messages from blocked contacts arrive in Spam without a notification.',
+              ),
+            ),
+            row: (s, _, _) => _BlockedRow(key: ValueKey(s.senderKey), entry: s, onUnblock: () => _unblock(s)),
+          ),
+          _note(
+            context,
+            'Their messages go to Spam without a notification. They are not told that you blocked them.',
+            list.isNotEmpty,
+          ),
+        ],
+      ],
+      bottom: [
+        AppButton(label: 'Block a contact or number', type: AppButtonType.primary, fullWidth: true, onPressed: _add),
+      ],
+    );
+  }
+}
+
+class _BlockedRow extends StatelessWidget {
+  const _BlockedRow({super.key, required this.entry, required this.onUnblock});
+  final SenderEntry entry;
+  final VoidCallback onUnblock;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final s = entry;
+    final business = s.kind == SenderKind.letters || s.kind == SenderKind.shortCode;
+    // "AD-LKYWIN-P" is known by its middle, not by the letters of the network.
+    final parts = s.title.split('-');
+    return Container(
+      constraints: const BoxConstraints(minHeight: 68),
+      padding: const EdgeInsets.symmetric(horizontal: MsgSpace.screenMargin, vertical: 10),
+      child: Row(
+        spacing: MsgSpace.md,
+        children: [
+          // Every blocked one in the same colour: the first of the avatar pairs.
+          PersonAvatar(
+            senderKey: s.senderKey,
+            colorIndex: 0,
+            name: business && parts.length > 1 ? parts[1] : s.title,
+            icon: !s.isContact && s.kind == SenderKind.number ? Icons.tag_rounded : null,
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(s.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.titleMedium),
+                Text(
+                  s.isContact ? s.address : (business ? 'Business sender' : 'Not in contacts'),
+                  style: theme.textTheme.bodyMedium!.copyWith(color: cs.onSurfaceVariant),
+                ),
+              ],
             ),
           ),
-      ],
-      bottom: [AppButton(label: 'Add a sender', type: AppButtonType.primary, fullWidth: true, onPressed: _add)],
+          // A 36 dp tonal pill in a 48 dp target.
+          Semantics(
+            container: true,
+            button: true,
+            label: 'Unblock ${s.title}',
+            excludeSemantics: true,
+            onTap: onUnblock,
+            child: InkWell(
+              onTap: onUnblock,
+              borderRadius: MsgShape.fullR,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: MsgSpace.tapTarget),
+                child: Center(
+                  widthFactor: 1,
+                  heightFactor: 1,
+                  child: Ink(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: MsgSpace.sm),
+                    decoration: BoxDecoration(color: cs.primaryContainer, borderRadius: MsgShape.fullR),
+                    child: Text(
+                      'Unblock',
+                      style: theme.textTheme.labelLarge!.copyWith(
+                        fontSize: 14,
+                        height: 20 / 14,
+                        color: cs.onPrimaryContainer,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -579,7 +657,7 @@ class _AddSenderState extends State<_AddSender> {
 
   @override
   Widget build(BuildContext context) => MsgBottomSheet(
-    title: 'Add a sender',
+    title: 'Block a contact or number',
     showClose: false,
     actions: AppButton(
       label: 'Block',

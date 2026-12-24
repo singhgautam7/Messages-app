@@ -169,9 +169,6 @@ class BackupPage extends ConsumerStatefulWidget {
 class _BackupPageState extends ConsumerState<BackupPage> {
   final _password = TextEditingController();
 
-  /// Kept for the title once the preview is gone.
-  bool _xml = false;
-
   @override
   void dispose() {
     _password.dispose();
@@ -215,8 +212,8 @@ class _BackupPageState extends ConsumerState<BackupPage> {
         ],
       );
     }
-    _xml = s.preview?.fromXml ?? _xml;
-    final restoring = _xml ? 'Import' : 'Restore';
+    // One word for both kinds of file: the person never chose one.
+    const restoring = 'Restore';
 
     return switch (s.phase) {
       SafetyPhase.writing => SafetyFrame(
@@ -266,7 +263,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
         title: restoring,
         heading: s.failed == 0
             ? 'Restored ${_count(s.added)} messages'
-            : 'Imported ${_count(s.added)} of ${_count(s.added + s.failed)}.',
+            : 'Restored ${_count(s.added)} of ${_count(s.added + s.failed)}.',
         line: s.failed == 0 ? '' : "${_count(s.failed)} messages couldn't be restored.",
         retry: s.failed == 0 ? null : () => then(api.confirmRestore),
       ),
@@ -286,7 +283,6 @@ class _BackupPageState extends ConsumerState<BackupPage> {
   Widget _preview(BuildContext context, SafetyBackupStatus s, String title, VoidCallback confirm) {
     final p = s.preview!;
     final fresh = p.messages - p.already;
-    String day(int ms) => formatDate(ms).split(',').first;
     Widget row(IconData icon, String label, String? line, int n) => RowShell(
       icon: icon,
       label: label,
@@ -339,7 +335,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
       children: [
         MsgGroup(
           children: [
-            row(Icons.chat_outlined, 'Messages', p.messages == 0 ? null : '${day(p.oldestMs)} to ${day(p.newestMs)}', p.messages),
+            row(Icons.chat_outlined, 'Messages', p.messages == 0 ? null : '${formatDay(p.oldestMs)} to ${formatDay(p.newestMs)}', p.messages),
             row(Icons.content_copy_rounded, 'Already on this phone', 'Will be skipped', p.already),
             row(Icons.image_outlined, 'Pictures and files', null, p.files),
             if (p.unknownSim > 0)

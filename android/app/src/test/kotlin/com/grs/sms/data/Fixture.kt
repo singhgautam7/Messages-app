@@ -24,9 +24,10 @@ import org.robolectric.shadows.ShadowContentResolver
 
 class FakeContacts : ContentProvider() {
     val people = HashMap<String, String>()
+    val starred = HashSet<String>()
     override fun onCreate() = true
     override fun query(uri: Uri, p: Array<String>?, s: String?, a: Array<String>?, o: String?): Cursor =
-        MatrixCursor(p).apply { people.forEach { (number, name) -> addRow(arrayOf(number, name, null)) } }
+        MatrixCursor(p).apply { people.forEach { (number, name) -> addRow(listOf(number, name, null, if (number in starred) 1 else 0).take(p!!.size)) } }
     override fun getType(uri: Uri): String? = null
     override fun insert(uri: Uri, values: ContentValues?): Uri? = null
     override fun delete(uri: Uri, s: String?, a: Array<String>?) = 0

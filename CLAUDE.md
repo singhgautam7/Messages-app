@@ -32,6 +32,8 @@ Android-only SMS and MMS app that sorts messages on the phone. Flutter UI, Kotli
 - `enableSuggestions: false` only on password fields. Undo must work for longer than its message shows.
 - Words: plain, short, sentence case, no em dashes. Error words come only from the study's `07`.
 - Totals say "From bank SMS". Never "spending", "budget" or "expenses". Never call a message safe.
+- Visible words say "category", never "chip". The code keeps `Chip`.
+- Pages open through `msgPage` or `msgRoute`, which keep them below the status bar. Sheets, menus and what they dim cover it.
 - Settings come from `assets/settings.json`. Never repeat a default in code.
 - Pump widget tests with a status bar and a gesture bar. Look at every changed golden.
 - Bug fix means root cause. Non-trivial logic gets a test that fails without it.

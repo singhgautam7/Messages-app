@@ -10,11 +10,13 @@ final double _offShare = MsgMotion.instant.inMilliseconds /
 /// The page slide for a pushed page, 240 ms. Expressive: the incoming page
 /// fades and scales up from 96% on the spring. Subtle: a fade with a small
 /// rise on a curve that never overshoots. Off: a 90 ms fade.
+///
+/// [edge]: the page draws behind the status bar itself.
 CustomTransitionPage<T> msgPage<T>(
-    {required Widget child, required GoRouterState state}) {
+    {required Widget child, required GoRouterState state, bool edge = false}) {
   return CustomTransitionPage<T>(
     key: state.pageKey,
-    child: Builder(builder: (context) => Material(color: Theme.of(context).colorScheme.surface, child: child)),
+    child: edge ? child : BelowStatusBar(child: child),
     transitionDuration: MsgMotion.containerTransform,
     reverseTransitionDuration: MsgMotion.containerTransform,
     transitionsBuilder: _slide,
@@ -23,11 +25,23 @@ CustomTransitionPage<T> msgPage<T>(
 
 /// The same transition for a page pushed on the navigator, one that hands back a result.
 Route<T> msgRoute<T>(Widget child) => PageRouteBuilder<T>(
-  pageBuilder: (context, _, _) => Material(color: Theme.of(context).colorScheme.surface, child: child),
+  pageBuilder: (context, _, _) => BelowStatusBar(child: child),
   transitionDuration: MsgMotion.containerTransform,
   reverseTransitionDuration: MsgMotion.containerTransform,
   transitionsBuilder: _slide,
 );
+
+/// A page's content starts under the status bar, on the page's own colour. Sheets, menus and what they dim cover it.
+class BelowStatusBar extends StatelessWidget {
+  const BelowStatusBar({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Theme.of(context).colorScheme.surface,
+    child: SafeArea(bottom: false, left: false, right: false, child: child),
+  );
+}
 
 Widget _slide(BuildContext context, Animation<double> animation, Animation<double> secondary, Widget child) {
   final level = MsgMotion.levelOf(context);

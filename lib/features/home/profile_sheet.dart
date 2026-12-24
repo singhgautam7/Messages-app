@@ -1,10 +1,15 @@
+import 'dart:math';
+import 'dart:ui';
+
 import 'package:flutter/material.dart' hide Chip;
+import 'package:flutter/physics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/routes.dart';
 import '../../core/channel/api.g.dart';
 import '../../core/data/apis.dart';
+import '../../core/motion/motion.dart';
 import '../../core/settings/settings_store.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/app_button.dart';
@@ -12,6 +17,7 @@ import '../../shared/widgets/app_icon_button.dart';
 import '../../shared/widgets/msg_bottom_sheet.dart';
 import '../../shared/widgets/msg_ink_well.dart';
 import '../library/actions.dart';
+import '../safety/rate_sheet.dart';
 import 'chip_bar.dart' show chipLabels;
 import 'home_providers.dart';
 
@@ -78,18 +84,20 @@ class ProfileButton extends ConsumerWidget {
   );
 }
 
-/// Board ProfileSheet.
+/// Boards ProfileSheet and ProfileSheetFull.
 Future<void> showProfileSheet(BuildContext context, WidgetRef ref) async {
   // Read before the sheet opens, so that it doesn't change under the finger.
   final counts = await ref.read(chatsApiProvider).libraryCounts().then<LibraryCounts?>((c) => c, onError: (_) => null);
   if (!context.mounted) return;
-  final picked = await showMsgSheet<String>(context, builder: (_) => _ProfileSheet(counts));
+  final picked = await showMsgSheet<String>(context, bare: true, builder: (_) => _ProfileSheet(counts));
   if (picked == null || !context.mounted) return;
   switch (picked) {
     case 'read':
       await _markAll(context, ref);
     case 'icon':
       await showMsgSheet<void>(context, builder: (_) => const ProfileIconSheet());
+    case 'rate':
+      await showRateSheet(context);
     default:
       await context.push<void>(picked);
   }
@@ -107,7 +115,7 @@ Future<void> _markAll(BuildContext context, WidgetRef ref) async {
       title: 'Mark as read',
       choices: [
         (value: false, label: 'Cancel', type: AppButtonType.text),
-        (value: Chip.all, label: 'All chips, ${chats(unread(Chip.all))}', type: AppButtonType.normal),
+        (value: Chip.all, label: 'All messages across all categories', type: AppButtonType.normal),
         (value: chip, label: '${chipLabels[chip]}, ${chats(unread(chip))}', type: AppButtonType.primary),
       ],
     );
@@ -132,36 +140,238 @@ Future<void> _markAll(BuildContext context, WidgetRef ref) async {
   );
 }
 
-class _ProfileSheet extends ConsumerWidget {
+/// How much of the room below the status bar the sheet opens at (board ProfileSheet: 624 of 748).
+const _partly = 0.834;
+
+/// A flick: faster than this goes to the next stop in its direction.
+const _fling = 500.0;
+
+/// The list under a sheet that opens part way. The finger grows the sheet to the whole screen first and only then
+/// scrolls the list; from the top of the list it folds it back, then closes it (board Motion).
+class _ProfileSheet extends ConsumerStatefulWidget {
   const _ProfileSheet(this.counts);
   final LibraryCounts? counts;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_ProfileSheet> createState() => _ProfileSheetState();
+}
+
+class _ProfileSheetState extends ConsumerState<_ProfileSheet> with SingleTickerProviderStateMixin {
+  /// The sheet's height.
+  late final _height = AnimationController.unbounded(vsync: this);
+  late final _scroll = _SheetScroll(this);
+  double _full = 0;
+
+  /// The status bar, which only the full sheet reaches.
+  double _top = 0;
+  var _closing = false;
+
+  bool get _off => MsgMotion.levelOf(context) == MotionLevel.off;
+  double get _part => _off ? _full : (_full - _top) * _partly;
+  double get _h => _height.value.clamp(0, _full);
+  bool get _isFull => _h > _full - .5;
+  bool get _atRest => _isFull || (_h - _part).abs() < .5;
+
+  /// 0 part way, 1 full.
+  double get _t => _off ? 1 : ((_h - _part) / (_full - _part)).clamp(0, 1);
+
+  @override
+  void dispose() {
+    _height.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// The finger moved down by [dy].
+  void _drag(double dy) => _height.value = (_h - dy).clamp(0, _full);
+
+  /// The finger let go, growing the sheet at [velocity].
+  void _release(double velocity) {
+    if (_closing) return;
+    final stops = [0.0, if (!_off) _part, _full];
+    final h = _h;
+    final target = velocity > _fling
+        ? stops.firstWhere((s) => s > h, orElse: () => _full)
+        : velocity < -_fling
+        ? stops.lastWhere((s) => s < h, orElse: () => 0)
+        : stops.reduce((a, b) => (a - h).abs() < (b - h).abs() ? a : b);
+    if (target == 0) {
+      _close();
+    } else if (_off) {
+      _height.value = target;
+    } else {
+      final spring = MsgMotion.spatial(MsgMotion.levelOf(context), MsgMotion.springDefault);
+      _height.animateWith(SpringSimulation(spring, h, target, velocity)).then((_) => _height.value = target);
+    }
+  }
+
+  void _close() {
+    _closing = true;
+    Navigator.of(context).pop();
+  }
+
+  void _pick(String value) => Navigator.of(context).pop(value);
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    // The sheet's route takes the inset out of MediaQuery.
+    _top = MediaQueryData.fromView(View.of(context)).padding.top;
+    final content = Column(
+      children: [
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onVerticalDragUpdate: (d) => _drag(d.delta.dy),
+          onVerticalDragEnd: (d) => _release(-d.velocity.pixelsPerSecond.dy),
+          child: _header(context),
+        ),
+        Expanded(
+          child: SingleChildScrollView(
+            controller: _scroll,
+            physics: const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics()),
+            padding: EdgeInsets.fromLTRB(
+              MsgSpace.screenMargin,
+              0,
+              MsgSpace.screenMargin,
+              28 + MediaQuery.paddingOf(context).bottom,
+            ),
+            child: _list(context),
+          ),
+        ),
+      ],
+    );
+    return LayoutBuilder(
+      builder: (context, box) {
+        if (_full != box.maxHeight) {
+          final was = _full;
+          _full = box.maxHeight;
+          // Opens part way; with motion off, full.
+          _height.value = was == 0 ? _part : _height.value * _full / was;
+        }
+        return Column(
+          children: [
+            Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                excludeFromSemantics: true,
+                onTap: _close,
+                child: const SizedBox.expand(),
+              ),
+            ),
+            AnimatedBuilder(
+              animation: _height,
+              child: content,
+              builder: (context, child) => SizedBox(
+                height: _h,
+                width: double.infinity,
+                child: Material(
+                  color: cs.surfaceContainerLow,
+                  clipBehavior: Clip.antiAlias,
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(MsgShape.extraLarge * (1 - _t))),
+                  // Below its part height the sheet slides out whole.
+                  child: OverflowBox(
+                    alignment: Alignment.topCenter,
+                    minHeight: max(_h, _part),
+                    maxHeight: max(_h, _part),
+                    child: child,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _header(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final c = counts;
-    void pick(String value) => Navigator.of(context).pop(value);
+    final row = Row(
+      children: [
+        ProfileAvatar(icon: ref.watch(profileIconProvider), size: 48),
+        const SizedBox(width: MsgSpace.md),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Messages', style: theme.textTheme.titleMedium!.copyWith(fontSize: 18, fontWeight: FontWeight.w600)),
+              Text(
+                'No account. Everything stays on this phone',
+                style: theme.textTheme.bodySmall!.copyWith(color: cs.onSurfaceVariant),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: MsgSpace.md),
+        AppIconButton(icon: Icons.edit_outlined, semanticLabel: 'Change icon', size: 36, onPressed: () => _pick('icon')),
+        AnimatedBuilder(
+          animation: _height,
+          builder: (context, _) => MsgReveal(
+            axis: Axis.horizontal,
+            alignment: Alignment.centerRight,
+            child: !_isFull
+                ? null
+                : Padding(
+                    padding: const EdgeInsets.only(left: MsgSpace.md),
+                    child: AppIconButton(icon: Icons.close_rounded, semanticLabel: 'Close', size: 36, onPressed: _close),
+                  ),
+          ),
+        ),
+      ],
+    );
+    return AnimatedBuilder(
+      animation: _height,
+      child: row,
+      builder: (context, child) => Stack(
+        children: [
+          // The handle goes as the sheet meets the top.
+          Positioned(
+            top: MsgSpace.md,
+            left: 0,
+            right: 0,
+            child: Center(
+              child: Container(
+                width: 32,
+                height: 4,
+                decoration: BoxDecoration(color: cs.outline.withValues(alpha: 1 - _t), borderRadius: MsgShape.fullR),
+              ),
+            ),
+          ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(MsgSpace.screenMargin, lerpDouble(30, 13 + _top, _t)!, MsgSpace.screenMargin, 10),
+            child: child,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _list(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final c = widget.counts;
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(MsgShape.largeIncreased),
+      side: BorderSide(color: cs.outlineVariant),
+    );
 
     Widget card(List<(IconData, String, String, int?)> rows) => Material(
       color: cs.surfaceContainer,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(MsgShape.largeIncreased),
-        side: BorderSide(color: cs.outlineVariant),
-      ),
+      shape: shape,
       clipBehavior: Clip.antiAlias,
       child: Column(
         children: [
           for (final (icon, label, value, count) in rows)
             MsgInkWell(
               material: true,
-              onTap: () => pick(value),
+              onTap: () => _pick(value),
               child: Container(
                 constraints: const BoxConstraints(minHeight: MsgSpace.tapTarget),
                 padding: const EdgeInsets.symmetric(horizontal: MsgSpace.lg),
                 child: Row(
                   children: [
-                    Icon(icon, size: 22, color: cs.onSurfaceVariant),
+                    Icon(icon, size: 20, color: cs.onSurface),
                     const SizedBox(width: 14),
                     Expanded(
                       child: Text(label, style: theme.textTheme.bodyLarge!.copyWith(fontWeight: FontWeight.w500)),
@@ -176,50 +386,123 @@ class _ProfileSheet extends ConsumerWidget {
       ),
     );
 
-    return MsgBottomSheet(
-      showClose: false,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 10,
-        children: [
-          Row(
-            children: [
-              ProfileAvatar(icon: ref.watch(profileIconProvider), size: 48),
-              const SizedBox(width: MsgSpace.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Messages', style: theme.textTheme.titleMedium!.copyWith(fontSize: 18, fontWeight: FontWeight.w600)),
-                    Text(
-                      'No account. Everything stays on this phone',
-                      style: theme.textTheme.bodySmall!.copyWith(color: cs.onSurfaceVariant),
-                    ),
-                  ],
-                ),
+    // Shrinks rather than overflows at the largest text.
+    Widget fit(Widget child) => FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: child);
+
+    Widget tile(IconData icon, String label, String route, int? count) => Expanded(
+      child: Semantics(
+        button: true,
+        label: count == null ? label : '$label, $count',
+        excludeSemantics: true,
+        onTap: () => _pick(route),
+        child: Material(
+          color: cs.surfaceContainer,
+          shape: shape,
+          clipBehavior: Clip.antiAlias,
+          child: MsgInkWell(
+            material: true,
+            onTap: () => _pick(route),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: MsgSpace.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 10,
+                children: [
+                  Row(
+                    spacing: MsgSpace.xs,
+                    children: [
+                      Icon(icon, size: 24, color: cs.primary),
+                      Expanded(
+                        child: Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: fit(
+                            Text(
+                              '${count ?? ''}',
+                              style: theme.textTheme.titleMedium!.copyWith(fontSize: 18, fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  fit(Text(label, style: theme.textTheme.labelLarge!.copyWith(fontSize: 14, fontWeight: FontWeight.w600))),
+                ],
               ),
-              AppIconButton(icon: Icons.edit_outlined, semanticLabel: 'Change icon', size: 36, onPressed: () => pick('icon')),
-            ],
+            ),
           ),
-          card(const [(Icons.done_all_rounded, 'Mark all as read', 'read', null)]),
-          card([
-            (Icons.schedule_rounded, 'Scheduled', Routes.scheduled, c?.scheduled),
-            (Icons.star_border_rounded, 'Starred', Routes.starred, c?.starred),
-            (Icons.archive_outlined, 'Archived', Routes.archived, c?.archived),
-            (Icons.block_rounded, 'Spam and blocked', Routes.spam, c?.blocked),
-            (Icons.delete_outlined, 'Recycle bin', Routes.bin, c?.bin),
-          ]),
-          card([
-            (Icons.bar_chart_rounded, 'Analytics', Routes.analytics, null),
-            (Icons.cloud_upload_outlined, 'Backup', Routes.settingsPage('Backup'), null),
-            (Icons.settings_outlined, 'Settings', Routes.settings, null),
-            (Icons.verified_user_outlined, 'Permissions', Routes.permissions, null),
-            (Icons.help_outline_rounded, 'FAQ', Routes.faq, null),
-            (Icons.info_outline_rounded, 'About', Routes.about, null),
-          ]),
-        ],
+        ),
       ),
     );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 10,
+      children: [
+        card(const [(Icons.done_all_rounded, 'Mark all as read', 'read', null)]),
+        Row(
+          spacing: MsgSpace.sm,
+          children: [
+            tile(Icons.edit_note_rounded, 'Drafts', Routes.drafts, c?.drafts),
+            tile(Icons.schedule_rounded, 'Scheduled', Routes.scheduled, c?.scheduled),
+            tile(Icons.star_border_rounded, 'Starred', Routes.starred, c?.starred),
+          ],
+        ),
+        card([
+          (Icons.archive_outlined, 'Archived', Routes.archived, c?.archived),
+          (Icons.report_gmailerrorred_rounded, 'Spam', Routes.spam, c?.spam),
+          (Icons.block_rounded, 'Blocked contacts', Routes.blocked, c?.blocked),
+          (Icons.delete_outlined, 'Recycle bin', Routes.bin, c?.bin),
+        ]),
+        card([
+          (Icons.settings_outlined, 'Settings', Routes.settings, null),
+          (Icons.verified_user_outlined, 'Permissions', Routes.permissions, null),
+          (Icons.bar_chart_rounded, 'Analytics', Routes.analytics, null),
+          (Icons.save_outlined, 'Backup', Routes.settingsPage('Backup'), null),
+        ]),
+        card([
+          (Icons.star_border_rounded, 'Rate the app', 'rate', null),
+          (Icons.feedback_outlined, 'Feedback', Routes.feedback, null),
+          (Icons.slideshow_outlined, 'Welcome tour', Routes.settingsPage('Welcome tour'), null),
+          (Icons.help_outline_rounded, 'FAQ', Routes.faq, null),
+          (Icons.info_outline_rounded, 'About', Routes.about, null),
+        ]),
+      ],
+    );
+  }
+}
+
+/// Hands the list's drags to the sheet while the sheet has somewhere to go.
+class _SheetScroll extends ScrollController {
+  _SheetScroll(this.sheet);
+  final _ProfileSheetState sheet;
+
+  @override
+  ScrollPosition createScrollPosition(ScrollPhysics physics, ScrollContext context, ScrollPosition? oldPosition) =>
+      _SheetPosition(sheet, physics: physics, context: context, oldPosition: oldPosition);
+}
+
+class _SheetPosition extends ScrollPositionWithSingleContext {
+  _SheetPosition(this.sheet, {required super.physics, required super.context, super.oldPosition});
+  final _ProfileSheetState sheet;
+
+  @override
+  void applyUserOffset(double delta) {
+    if (pixels <= minScrollExtent && (delta > 0 || !sheet._isFull)) {
+      sheet._drag(delta);
+    } else {
+      super.applyUserOffset(delta);
+    }
+  }
+
+  @override
+  void goBallistic(double velocity) {
+    // Also called as the sheet's own spring resizes the list: that one runs on.
+    if (sheet._atRest || sheet._height.isAnimating) {
+      super.goBallistic(sheet._isFull ? velocity : 0);
+      return;
+    }
+    super.goBallistic(0);
+    sheet._release(velocity);
   }
 }
 
@@ -339,17 +622,23 @@ class _ProfileIconSheetState extends ConsumerState<ProfileIconSheet> {
 
 /// The app's own mark, a folded bubble (specs/design/Messages-design/app-icon/icon.md), in one colour.
 class AppMark extends StatelessWidget {
-  const AppMark({super.key, required this.size, required this.color});
+  /// The launcher icon's own blue, the same in every theme.
+  static const iconFlap = Color(0xFF5B99F7);
+
+  const AppMark({super.key, required this.size, required this.color, this.flap});
   final double size;
   final Color color;
 
+  /// The envelope's flap, when it has a colour of its own, as [iconFlap].
+  final Color? flap;
+
   @override
-  Widget build(BuildContext context) => CustomPaint(size: Size.square(size), painter: _Mark(color));
+  Widget build(BuildContext context) => CustomPaint(size: Size.square(size), painter: _Mark(color, flap ?? color));
 }
 
 class _Mark extends CustomPainter {
-  const _Mark(this.color);
-  final Color color;
+  const _Mark(this.color, this.flap);
+  final Color color, flap;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -388,10 +677,10 @@ class _Mark extends CustomPainter {
           ..lineTo(30.96, 38.01)
           ..cubicTo(34.13, 33.3, 39.52, 30.19, 45.63, 30.19)
           ..close(),
-        paint,
+        Paint()..color = flap,
       );
   }
 
   @override
-  bool shouldRepaint(_Mark old) => old.color != color;
+  bool shouldRepaint(_Mark old) => old.color != color || old.flap != flap;
 }

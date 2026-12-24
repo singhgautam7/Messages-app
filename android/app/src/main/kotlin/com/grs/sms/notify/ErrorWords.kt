@@ -58,7 +58,7 @@ internal val ERROR_WORDS = listOf(
     "Update Messages to restore this backup.",
     "Wrong password.",
     "Couldn't open that file.",
-    "Imported 9,980 of 10,000.",
+    "Restored 9,980 of 10,000.",
     "A scheduled message wasn't sent on time.",
     "Your phone may delay scheduled messages.",
     "A scheduled message wasn't sent on time.",

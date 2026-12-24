@@ -65,6 +65,8 @@ class FakeEngine {
     when(() => chats.setBlocked(any(), any())).thenAnswer((_) async => ok);
     when(() => chats.blockAddress(any())).thenAnswer((_) async => ok);
     when(chats.blockedSenders).thenAnswer((_) async => []);
+    when(chats.drafts).thenAnswer((_) async => []);
+    when(() => chats.unblock(any())).thenAnswer((_) async => Result(ok: true));
     when(() => chats.setNotScam(any())).thenAnswer((_) async => ok);
     when(() => chats.moveChats(any(), any())).thenAnswer((_) async => Result(ok: true, id: 1));
     when(() => chats.undoMove(any())).thenAnswer((_) async => ok);
@@ -73,7 +75,7 @@ class FakeEngine {
     when(chats.sortAgain).thenAnswer((_) async => ok);
     when(() => chats.listed(any(), any(), any())).thenAnswer((_) async => ChatPage(rows: []));
     when(chats.libraryCounts)
-        .thenAnswer((_) async => LibraryCounts(scheduled: 0, starred: 0, archived: 0, blocked: 0, bin: 0));
+        .thenAnswer((_) async => LibraryCounts(drafts: 0, scheduled: 0, starred: 0, archived: 0, spam: 0, blocked: 0, bin: 0));
     when(() => chats.analytics(any(), any()))
         .thenAnswer((_) async => Analytics(days: [], chips: [], codes: 0, parcels: 0, late: 0, top: []));
     when(() => chats.senders(any())).thenAnswer((_) async => []);
@@ -84,6 +86,8 @@ class FakeEngine {
     when(() => thread.moveMessage(any(), any(), any())).thenAnswer((_) async => Result(ok: true, id: 1));
     when(() => thread.scamReasons(any())).thenAnswer((_) async => []);
     when(() => thread.searchContacts(any())).thenAnswer((_) async => []);
+    when(thread.contacts).thenAnswer((_) async => []);
+    when(() => thread.contactPhoto(any(), any())).thenAnswer((_) async => null);
     when(() => thread.starred(any(), any())).thenAnswer((_) async => FoundPage(rows: []));
     when(() => thread.moved(any(), any())).thenAnswer((_) async => FoundPage(rows: []));
     when(() => thread.undoMoved(any())).thenAnswer((_) async => ok);

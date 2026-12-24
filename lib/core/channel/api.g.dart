@@ -1008,12 +1008,16 @@ class BinPage {
 
 class LibraryCounts {
   LibraryCounts({
+    required this.drafts,
     required this.scheduled,
     required this.starred,
     required this.archived,
+    required this.spam,
     required this.blocked,
     required this.bin,
   });
+
+  int drafts;
 
   int scheduled;
 
@@ -1021,15 +1025,21 @@ class LibraryCounts {
 
   int archived;
 
+  /// Chats of blocked contacts.
+  int spam;
+
+  /// Blocked contacts, also those without a chat.
   int blocked;
 
   int bin;
 
   List<Object?> _toList() {
     return <Object?>[
+      drafts,
       scheduled,
       starred,
       archived,
+      spam,
       blocked,
       bin,
     ];
@@ -1041,11 +1051,13 @@ class LibraryCounts {
   static LibraryCounts decode(Object result) {
     result as List<Object?>;
     return LibraryCounts(
-      scheduled: result[0]! as int,
-      starred: result[1]! as int,
-      archived: result[2]! as int,
-      blocked: result[3]! as int,
-      bin: result[4]! as int,
+      drafts: result[0]! as int,
+      scheduled: result[1]! as int,
+      starred: result[2]! as int,
+      archived: result[3]! as int,
+      spam: result[4]! as int,
+      blocked: result[5]! as int,
+      bin: result[6]! as int,
     );
   }
 
@@ -1058,7 +1070,7 @@ class LibraryCounts {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(scheduled, other.scheduled) && _deepEquals(starred, other.starred) && _deepEquals(archived, other.archived) && _deepEquals(blocked, other.blocked) && _deepEquals(bin, other.bin);
+    return _deepEquals(drafts, other.drafts) && _deepEquals(scheduled, other.scheduled) && _deepEquals(starred, other.starred) && _deepEquals(archived, other.archived) && _deepEquals(spam, other.spam) && _deepEquals(blocked, other.blocked) && _deepEquals(bin, other.bin);
   }
 
   @override
@@ -1239,6 +1251,8 @@ class ContactHit {
     required this.name,
     required this.number,
     this.photoUri,
+    required this.favourite,
+    required this.colorSeed,
   });
 
   String name;
@@ -1247,11 +1261,19 @@ class ContactHit {
 
   String? photoUri;
 
+  /// Starred in the phone book.
+  bool favourite;
+
+  /// As in [ChatRow], so a person has one colour everywhere.
+  int colorSeed;
+
   List<Object?> _toList() {
     return <Object?>[
       name,
       number,
       photoUri,
+      favourite,
+      colorSeed,
     ];
   }
 
@@ -1264,6 +1286,8 @@ class ContactHit {
       name: result[0]! as String,
       number: result[1]! as String,
       photoUri: result[2] as String?,
+      favourite: result[3]! as bool,
+      colorSeed: result[4]! as int,
     );
   }
 
@@ -1276,7 +1300,7 @@ class ContactHit {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(name, other.name) && _deepEquals(number, other.number) && _deepEquals(photoUri, other.photoUri);
+    return _deepEquals(name, other.name) && _deepEquals(number, other.number) && _deepEquals(photoUri, other.photoUri) && _deepEquals(favourite, other.favourite) && _deepEquals(colorSeed, other.colorSeed);
   }
 
   @override
@@ -1740,6 +1764,7 @@ class ChatInfo {
     required this.mutedUntilMs,
     required this.blocked,
     this.draft,
+    required this.draftMs,
     required this.sim,
   });
 
@@ -1772,6 +1797,9 @@ class ChatInfo {
 
   String? draft;
 
+  /// When [draft] was saved.
+  int draftMs;
+
   SimChoice sim;
 
   List<Object?> _toList() {
@@ -1790,6 +1818,7 @@ class ChatInfo {
       mutedUntilMs,
       blocked,
       draft,
+      draftMs,
       sim,
     ];
   }
@@ -1814,7 +1843,8 @@ class ChatInfo {
       mutedUntilMs: result[11]! as int,
       blocked: result[12]! as bool,
       draft: result[13] as String?,
-      sim: result[14]! as SimChoice,
+      draftMs: result[14]! as int,
+      sim: result[15]! as SimChoice,
     );
   }
 
@@ -1827,7 +1857,7 @@ class ChatInfo {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(chatId, other.chatId) && _deepEquals(title, other.title) && _deepEquals(address, other.address) && _deepEquals(kind, other.kind) && _deepEquals(colorSeed, other.colorSeed) && _deepEquals(photoUri, other.photoUri) && _deepEquals(isContact, other.isContact) && _deepEquals(members, other.members) && _deepEquals(canReply, other.canReply) && _deepEquals(pinned, other.pinned) && _deepEquals(archived, other.archived) && _deepEquals(mutedUntilMs, other.mutedUntilMs) && _deepEquals(blocked, other.blocked) && _deepEquals(draft, other.draft) && _deepEquals(sim, other.sim);
+    return _deepEquals(chatId, other.chatId) && _deepEquals(title, other.title) && _deepEquals(address, other.address) && _deepEquals(kind, other.kind) && _deepEquals(colorSeed, other.colorSeed) && _deepEquals(photoUri, other.photoUri) && _deepEquals(isContact, other.isContact) && _deepEquals(members, other.members) && _deepEquals(canReply, other.canReply) && _deepEquals(pinned, other.pinned) && _deepEquals(archived, other.archived) && _deepEquals(mutedUntilMs, other.mutedUntilMs) && _deepEquals(blocked, other.blocked) && _deepEquals(draft, other.draft) && _deepEquals(draftMs, other.draftMs) && _deepEquals(sim, other.sim);
   }
 
   @override
@@ -3151,6 +3181,25 @@ class ChatsApi {
     return pigeonVar_replyValue! as Result;
   }
 
+  /// Also for one without a chat.
+  Future<Result> unblock(String senderKey) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.messages.ChatsApi.unblock$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[senderKey]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as Result;
+  }
+
   Future<List<SenderEntry>> senderRules() async {
     final pigeonVar_channelName = 'dev.flutter.pigeon.messages.ChatsApi.senderRules$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -3241,6 +3290,25 @@ class ChatsApi {
     )
     ;
     return pigeonVar_replyValue! as LibraryCounts;
+  }
+
+  /// Chats with a draft, the newest draft first. `messageId` is 0 when the chat has no message yet.
+  Future<List<ChatRow>> drafts() async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.messages.ChatsApi.drafts$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return (pigeonVar_replyValue! as List<Object?>).cast<ChatRow>();
   }
 
   /// `bucket` is `day`, `week` or `month`.
@@ -3571,6 +3639,44 @@ class ThreadApi {
     )
     ;
     return (pigeonVar_replyValue! as List<Object?>).cast<ContactHit>();
+  }
+
+  /// The whole phone book by name, one row for a number. Empty without the permission.
+  Future<List<ContactHit>> contacts() async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.messages.ThreadApi.contacts$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return (pigeonVar_replyValue! as List<Object?>).cast<ContactHit>();
+  }
+
+  /// The picture behind a `photoUri`, [large] for more than a small circle.
+  Future<Uint8List?> contactPhoto(String uri, bool large) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.messages.ThreadApi.contactPhoto$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[uri, large]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+    return pigeonVar_replyValue as Uint8List?;
   }
 
   Future<FoundPage> starred(String? cursor, int limit) async {

@@ -128,6 +128,7 @@ class LibraryTest {
 
         library.setBlocked(listOf(chatOf(a)), true)
         assertEquals(fx.clock + 60_000, scheduled.nextAt())
+        assertEquals("what the profile sheet says", 1L, library.counts().scheduled)
 
         val done = library.deleteChats(listOf(chatOf(a)), 0)
         assertNull(scheduled.nextAt())
@@ -298,6 +299,41 @@ class LibraryTest {
         assertEquals(listOf("1"), done.args)
         library.undoMarkRead(done.id!!)
         assertFalse(message(a)!!.read)
+    }
+
+    @Test fun thePhoneBookIsByNameOnceANumberWithItsStars() {
+        fx.people.people += mapOf("+919000000118" to "Amma", "090000 00118" to "Amma", "+919000000155" to "meera", "+919000000146" to "Asha")
+        fx.people.starred += "+919000000155"
+        val book = library.phoneBook()
+        assertEquals(listOf("Amma", "Asha", "meera"), book.map { it.name }.distinct())
+        assertEquals(listOf("meera"), book.filter { it.favourite }.map { it.name })
+        // The chat's own colour, however the number is written in the phone book.
+        assertEquals("+919000000155".hashCode().toLong(), book.single { it.name == "meera" }.colorSeed)
+        assertEquals(listOf("meera"), library.searchContacts("MEE").map { it.name })
+        assertEquals(listOf("Asha"), library.searchContacts("00146").map { it.name })
+    }
+
+    @Test fun someoneBlockedWithoutAChatCanBeUnblocked() = runBlocking {
+        fx.db.state().put(com.grs.sms.data.SenderFlagEntity("+919000000177", blocked = true, changedAt = 1))
+        assertEquals(1L, library.counts().blocked)
+        assertEquals(0L, library.counts().spam)
+        assertEquals(0L, library.blockedSenders().single().chatId)
+        assertTrue(library.unblock("+919000000177").ok)
+        assertEquals(0L, library.counts().blocked)
+    }
+
+    @Test fun anExportSaysWhatItWouldHoldAndAReportHidesWhoAndHowMuch() = runBlocking {
+        add("VM-NRWYBK-S" to "Rs.2,450.00 debited from A/c XX4821 to Blue Lotus Cafe", "VM-NRWYBK-S" to "482913 is your OTP. Do not share it.", date = 5000)
+        add("+919000000118" to "Reached home", date = 9000)
+        val info = com.grs.sms.safety.exportInfo(fx.db, fx.store)
+        assertEquals(listOf(2L, 1L, 5000L, 9000L), listOf(info.messages, info.otp, info.oldestMs, info.newestMs))
+
+        val bank = fx.db.chats().all().first { it.address == "VM-NRWYBK-S" }.id
+        assertEquals("Sender: VM-NRWYBK-S\n###### is your OTP. Do not share it.", com.grs.sms.safety.maskedMessage(fx.db, bank))
+        val person = fx.db.chats().all().first { it.address == "+919000000118" }
+        assertEquals("Sender: a phone number\nReached home", com.grs.sms.safety.maskedMessage(fx.db, person.id))
+        fx.db.chats().update(person.copy(contactName = "Amma"))
+        assertNull(com.grs.sms.safety.maskedMessage(fx.db, person.id))
     }
 
     @Test fun searchMatchesPrefixesFiltersAndPages() = runBlocking {

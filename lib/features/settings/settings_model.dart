@@ -16,7 +16,7 @@ class PageInfo {
 const settingsIndex = <String, Map<String, PageInfo>>{
   '_app': {
     'Appearance': PageInfo(Icons.palette_outlined, 'Theme, header, text size, motion'),
-    'Home and chats': PageInfo(Icons.chat_outlined, 'Chips, swipes, search history'),
+    'Home and chats': PageInfo(Icons.chat_outlined, 'Categories, swipes, search history'),
     'Notifications': PageInfo(Icons.notifications_none_rounded, 'What notifies you, rules, lock screen'),
   },
   'What Messages sorts': {
@@ -31,17 +31,22 @@ const settingsIndex = <String, Map<String, PageInfo>>{
   },
   'Safety and data': {
     'Privacy and security': PageInfo(Icons.shield_outlined, 'App lock, screenshots, links'),
-    'Blocked and clean-up': PageInfo(Icons.auto_delete_outlined, 'Blocked senders, recycle bin'),
-    'Backup': PageInfo(Icons.save_outlined, 'Export, restore, import'),
+    'Blocked and clean-up': PageInfo(Icons.auto_delete_outlined, 'Blocked contacts, recycle bin'),
+    'Backup': PageInfo(Icons.save_outlined, 'Export and restore'),
+  },
+  'Help': {
+    tourPage: PageInfo(Icons.slideshow_outlined, 'Watch what Messages can do, again'),
   },
 };
 
 const themePage = 'Appearance › Theme';
-const chipsPage = 'Home and chats › Chips';
+const chipsPage = 'Home and chats › Categories';
+const exportPage = 'Backup › Export';
+const tourPage = 'Welcome tour';
 const swipePage = 'Home and chats › Swipe actions';
 
 /// Rows that open a settings page built by hand.
-const builtScreens = {'appearance.theme': themePage, 'home.swipeActions': swipePage};
+const builtScreens = {'backup.export': exportPage, 'appearance.theme': themePage, 'home.swipeActions': swipePage, 'help.tour': tourPage};
 
 /// The note under a page's last card, from its board.
 const pageNotes = <String, String>{
@@ -131,10 +136,10 @@ const rowIcons = <String, IconData>{
   'cleanup.oldBlocked': Icons.auto_delete_outlined,
   'backup.export': Icons.file_upload_outlined,
   'backup.restore': Icons.settings_backup_restore_rounded,
-  'backup.import': Icons.save_alt_rounded,
   'backup.otp': Icons.password_rounded,
   'backup.media': Icons.image_outlined,
   'backup.settings': Icons.tune_rounded,
+  'help.tour': Icons.slideshow_outlined,
 };
 
 /// The chips, their icons in the reorder list.

@@ -10,15 +10,16 @@ import '../../app/transitions.dart';
 import '../../core/channel/api.g.dart';
 import '../../core/channel/compose.g.dart';
 import '../../core/data/apis.dart';
+import '../../core/data/contact_photo.dart';
 import '../../core/data/events.dart';
 import '../../core/errors/error_table.dart';
 import '../../core/format/format.dart';
 import '../../core/motion/motion.dart';
 import '../../core/settings/settings_store.dart';
 import '../../core/theme/app_theme.dart';
-import '../../shared/widgets/msg_menu.dart';
-import '../../shared/widgets/msg_bottom_sheet.dart';
 import '../../shared/widgets/app_icon_button.dart';
+import '../../shared/widgets/msg_bottom_sheet.dart';
+import '../../shared/widgets/msg_menu.dart';
 import '../../shared/widgets/timed_snackbar.dart';
 import '../compose/compose_api.dart';
 import '../compose/schedule_sheet.dart';
@@ -96,6 +97,9 @@ class _ChatPageState extends ConsumerState<ChatPage> with WidgetsBindingObserver
   /// The draft the engine has.
   String _saved = '';
   bool _draftLoaded = false;
+
+  /// The draft the chat opened with, while it is untouched: its text and when it was saved.
+  ({String text, int ms})? _draftAsSaved;
 
   List<Sim> _sims = [];
 
@@ -193,6 +197,7 @@ class _ChatPageState extends ConsumerState<ChatPage> with WidgetsBindingObserver
     if (info != null && !_draftLoaded) {
       _draftLoaded = true;
       _saved = info.draft ?? '';
+      if (_saved.isNotEmpty) _draftAsSaved = (text: _saved, ms: info.draftMs);
       // A draft is never written over: the new text goes below it.
       final text = [_saved, widget.text ?? ''].where((t) => t.isNotEmpty).join('\n');
       if (_field.text.isEmpty && text.isNotEmpty) {
@@ -270,6 +275,7 @@ class _ChatPageState extends ConsumerState<ChatPage> with WidgetsBindingObserver
   // ── Draft and counter ──
 
   void _typed() {
+    if (_draftAsSaved != null && _field.text != _draftAsSaved!.text) setState(() => _draftAsSaved = null);
     if (_field.text != _saved) {
       _draft?.cancel();
       _draft = Timer(draftDelay, _saveDraft);
@@ -289,7 +295,34 @@ class _ChatPageState extends ConsumerState<ChatPage> with WidgetsBindingObserver
     _thread.saveDraft(widget.chatId, _saved);
   }
 
-  String? get _counter {
+  Widget _draftLine(({String text, int ms}) draft) {
+    final today = DateUtils.isSameDay(now(), DateTime.fromMillisecondsSinceEpoch(draft.ms));
+    final when = today ? formatClock(draft.ms, h24: _h24) : formatDate(draft.ms, now: now(), h24: _h24);
+    return DraftLine(saved: 'Draft saved, $when', onDelete: _deleteDraft);
+  }
+
+  void _deleteDraft() {
+    final draft = _draftAsSaved;
+    if (draft == null) return;
+    final chatId = widget.chatId;
+    _draft?.cancel();
+    _saved = '';
+    _field.clear();
+    _thread.saveDraft(chatId, '');
+    showMsgSnackBar(
+      context,
+      'Draft deleted',
+      actionLabel: 'Undo',
+      onAction: () {
+        if (!mounted) return unawaited(_thread.saveDraft(chatId, draft.text));
+        _restore(draft.text);
+        _saveDraft();
+        if (_field.text == draft.text) setState(() => _draftAsSaved = draft);
+      },
+    );
+  }
+
+  ({String left, String? parts})? get _counter {
     final p = _parts;
     if (p == null || _field.text.isEmpty) return null;
     final show = switch (ref.watch(settingProvider('send.counter'))) {
@@ -298,7 +331,7 @@ class _ChatPageState extends ConsumerState<ChatPage> with WidgetsBindingObserver
       _ => p.parts > 1 || p.left <= ChatSize.nearLimit,
     };
     if (!show) return null;
-    return p.parts > 1 ? '${p.left} left, ${p.parts} parts' : '${p.left} left';
+    return (left: '${p.left} left', parts: p.parts > 1 ? '${p.parts} SMS' : null);
   }
 
   // ── SIM ──
@@ -678,7 +711,7 @@ class _ChatPageState extends ConsumerState<ChatPage> with WidgetsBindingObserver
         final move = await showMsgSheet<bool>(context, builder: (_) => MessageInfoSheet(row: row, from: other, parts: parts, h24: _h24));
         if (move == true && mounted) await _moveMessage(row);
       case MessageChoice.report:
-        context.push(Routes.report);
+        context.push(Routes.reportFrom(widget.chatId));
       case MessageChoice.retry:
         await _retry(row);
       case MessageChoice.delete:
@@ -849,7 +882,7 @@ class _ChatPageState extends ConsumerState<ChatPage> with WidgetsBindingObserver
         _report(await _chats.setBlocked([i.chatId], !i.blocked));
         await _list.loadInfo();
       case ChatMenu.report:
-        context.push(Routes.report);
+        context.push(Routes.reportFrom(widget.chatId));
       case ChatMenu.delete:
         final yes = await showMsgSheet<bool>(
           context,
@@ -1124,7 +1157,7 @@ class _ChatPageState extends ConsumerState<ChatPage> with WidgetsBindingObserver
                         )
                       : _search != null
                       ? _SearchHeader(field: _search!, starred: _starredOnly, onChanged: _runSearch, onClose: _closeSearch)
-                      : ChatHeader(info: info, chip: _chip, scam: scam != null, onDial: () => _system.dial(info!.address), onMenu: _menu),
+                      : ChatHeader(info: info, photo: contactPhoto(ref, info?.photoUri, ChatSize.avatar), chip: _chip, scam: scam != null, onDial: () => _system.dial(info!.address), onMenu: _menu),
                 ),
               ),
               MsgReveal(
@@ -1243,9 +1276,14 @@ class _ChatPageState extends ConsumerState<ChatPage> with WidgetsBindingObserver
       enterSends: ref.watch(settingProvider('send.enterSends')) == true,
       canSend: _canSend,
       onSend: _sendText,
-      maxFieldHeight: height * 0.3,
+      maxFieldHeight: height / 3,
       counter: _counter,
-      simLine: _sims.length < 2 ? null : SimLine(lead: lead, slot: slot, onTap: _chooseSim),
+      // A SIM still to be chosen wins: sending needs it.
+      simLine: _draftAsSaved != null && (_sims.length < 2 || slot != null)
+          ? _draftLine(_draftAsSaved!)
+          : _sims.length < 2
+          ? null
+          : SimLine(lead: lead, slot: slot, onTap: _chooseSim),
       hasFiles: _compose.files.isNotEmpty,
       onAttach: _attach,
       onSchedule: _compose.files.isEmpty ? _schedule : null,
@@ -1384,6 +1422,7 @@ class _SelectionHeader extends StatelessWidget {
                   onPressed: () async {
                     final star = await showMsgMenu<bool>(
                       context: anchor,
+                      buttonIcon: Icons.more_vert_rounded,
                       entries: [
                         MsgMenuEntry(value: true, label: starred ? 'Unstar' : 'Star', icon: starred ? Icons.star_rounded : Icons.star_border_rounded),
                       ],

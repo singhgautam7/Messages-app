@@ -86,6 +86,7 @@ ChatInfo chat({
   bool ask = false,
   String? simError,
   bool? isContact,
+  int draftMs = 0,
 }) => ChatInfo(
   chatId: 1,
   title: title,
@@ -100,6 +101,7 @@ ChatInfo chat({
   mutedUntilMs: 0,
   blocked: blocked,
   draft: draft,
+  draftMs: draftMs,
   sim: SimChoice(subId: sub, slot: sub, locked: locked, lastReceivedSlot: last, ask: ask, errorId: simError),
 );
 
@@ -184,6 +186,15 @@ Future<void> pumpChat(
     ),
   );
   if (settle) await settleChat(t);
+}
+
+/// The draft as if just typed: the SIM line is back in place of "Draft saved".
+Future<void> typeDraft(WidgetTester t) async {
+  final c = t.widget<TextField>(find.byType(TextField)).controller!;
+  final v = c.value;
+  c.text = '';
+  c.value = v;
+  await settleChat(t);
 }
 
 /// The page, the SIMs, the counter and the first layout.

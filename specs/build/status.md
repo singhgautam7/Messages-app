@@ -3,7 +3,7 @@
 Updated 24 Dec 2026. Pick the work up from here.
 
 ## State
-Every phase of the plan is built and on main. Tests: 832 Flutter, 221 app, 144 engine (2 of them skipped), none fail. Release APK 11.7 MB, permissions match `permissions-release.txt`, no INTERNET.
+Every phase of the plan is built and on main. Tests: 925 Flutter, 226 app, 147 engine (2 of them skipped), none fail. Release APK 11.8 MB, permissions match `permissions-release.txt`, no INTERNET.
 Reviewed twice by somebody who wrote none of the code. All 15 findings are fixed.
 
 | Part | Result on texts nobody had seen | Target |
@@ -33,8 +33,12 @@ More tuning on examples has stopped helping either. The two misses are the owner
 - Updating over the last version on Android 16 with 21,000 texts: they sort themselves again and Bills appears. Banks lists no biller. The menu, its keyboard and the emoji icon behave.
 - Importing a file of 482 texts on Android 16, with 21,000 already there: about 12 s, was 31 s. Texts now go to Android in batches.
 
+## The new design of 24 Dec 2026
+All 35 changes are built and were set beside their boards, light and dark: `design-update.md` has the list, the differences kept and why, and what was fixed on the way.
+Seen on Android 16 in the release build: the tour from the profile sheet, the sheet opening, growing and folding, drafts, New message with a contact photo, the chat menu, a masked report, feedback, rate, export with real numbers, and motion at Expressive, Subtle and Off.
+
 ## Different from the boards on purpose
-- The composer, the New message icon and the welcome animation: asked for by the owner (D43).
+- See `design-update.md`, and D43, D45 and D46 for what the owner asked to keep.
 - Nothing to show it with: "They will try again tomorrow", food orders, a parcel's time of day, the logos of Kuber and Mull.
 - Scam reasons are worded for any sender, not only couriers. The recording panel has no waveform. "Save without a password" is a link.
 

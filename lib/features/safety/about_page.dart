@@ -40,13 +40,6 @@ class AboutPage extends ConsumerWidget {
     final version = ref.watch(appInfoProvider).valueOrNull?.version ?? '';
     Widget link(IconData icon, String label, String line, VoidCallback onTap) =>
         RowShell(icon: icon, label: label, line: line, trailing: const Icon(Icons.chevron_right_rounded), onTap: onTap);
-    Widget away(IconData icon, String label, String line, String url) => RowShell(
-      icon: icon,
-      label: label,
-      line: line,
-      trailing: const Icon(Icons.open_in_new_rounded),
-      onTap: () => ref.read(systemApiProvider).openLink(url),
-    );
     return SafetyFrame(
       title: 'About',
       children: [
@@ -65,18 +58,13 @@ class AboutPage extends ConsumerWidget {
             link(Icons.shield_outlined, 'Privacy policy', 'What stays on this phone', () => context.push(privacyPath)),
             link(Icons.gavel_rounded, 'Terms of use', 'The rules for using the app', () => context.push(termsPath)),
             link(Icons.code_rounded, 'Licences', 'Open source parts we use', () => context.push(Routes.licences)),
-            link(Icons.flag_outlined, 'Report a problem', 'Send a report by email', () => context.push(Routes.report)),
-          ],
-        ),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const MsgSectionHeader(title: 'More from Gautam'),
-            MsgGroup(
-              children: [
-                away(Icons.account_balance_wallet_outlined, 'Kuber', 'Money tracker', 'https://kuber.pages.dev'),
-                away(Icons.menu_book_outlined, 'Mull', 'Dictionary', 'https://play.google.com/store/apps/details?id=com.grs.dictionary'),
-              ],
+            link(Icons.flag_outlined, 'Report a problem', 'Send a masked report by email', () => context.push(Routes.report)),
+            RowShell(
+              icon: Icons.apps_rounded,
+              label: 'More apps from me',
+              line: 'Opens Google Play',
+              trailing: const Icon(Icons.open_in_new_rounded),
+              onTap: () => ref.read(systemApiProvider).openLink('https://play.google.com/store/apps/developer?id=Gautam+Rajeev+Singh'),
             ),
           ],
         ),
@@ -89,7 +77,7 @@ const whatsNew = [
   'Sorts chats, bank alerts, codes, deliveries and offers on the phone.',
   'Delivery cards and transactions from your bank texts.',
   'Rules for notifications, and scheduled messages.',
-  'Backup, restore, and import from SMS Backup & Restore.',
+  'Backup and restore, also from SMS Backup & Restore files.',
   'App lock.',
 ];
 

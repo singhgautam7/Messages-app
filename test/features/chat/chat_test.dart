@@ -179,7 +179,7 @@ void main() {
       for (final (setting, parts, left, shown) in [
         ('near', 1, 150, null),
         ('near', 1, 12, '12 left'),
-        ('near', 2, 131, '131 left, 2 parts'),
+        ('near', 2, 131, '131 left'),
         ('always', 1, 150, '150 left'),
         ('never', 2, 131, null),
       ]) {
@@ -191,6 +191,7 @@ void main() {
         await _type(t, 'words');
         await settleChat(t);
         expect(find.textContaining(' left'), shown == null ? findsNothing : findsOneWidget, reason: '$setting $parts $left');
+        expect(find.text('$parts SMS'), shown != null && parts > 1 ? findsOneWidget : findsNothing, reason: '$setting $parts $left');
         if (shown != null) expect(find.text(shown), findsOneWidget);
       }
       await _done(t);

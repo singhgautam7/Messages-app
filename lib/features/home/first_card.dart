@@ -60,7 +60,7 @@ class FirstCard extends ConsumerWidget {
               ],
             ),
             Text(
-              'The chips above hold each kind of message. If one lands in the wrong place, hold the chat and choose '
+              'The categories above hold each kind of message. If one lands in the wrong place, hold the chat and choose '
               'Move to.',
               style: theme.textTheme.bodyMedium!.copyWith(color: cs.onSurfaceVariant),
             ),

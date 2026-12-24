@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/material.dart' hide Chip;
 
@@ -25,7 +24,7 @@ class ChatTile extends StatelessWidget {
     required this.errorText,
     this.compact = false,
     this.previewLines = 1,
-    this.photos = true,
+    this.photo,
     this.rowCopy = true,
     this.warnScam = true,
     this.h24 = false,
@@ -34,6 +33,7 @@ class ChatTile extends StatelessWidget {
     this.onTap,
     this.onLongPress,
     this.onCopy,
+    this.note,
   });
 
   final ChatRow row;
@@ -41,7 +41,7 @@ class ChatTile extends StatelessWidget {
   final String Function(String id) errorText;
   final bool compact;
   final int previewLines;
-  final bool photos;
+  final ImageProvider? photo;
   final bool rowCopy;
 
   /// "Scam warnings": off draws a flagged row like any other.
@@ -54,6 +54,9 @@ class ChatTile extends StatelessWidget {
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
   final void Function(String code)? onCopy;
+
+  /// A small line under the preview (board Drafts: a draft without a chat).
+  final String? note;
 
   bool get _unread => row.unread > 0;
 
@@ -107,6 +110,18 @@ class ChatTile extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodySmall!.copyWith(fontSize: 12, height: 16 / 12, color: quiet),
                 ),
+              ),
+            ],
+          );
+
+    final noteLine = note == null
+        ? null
+        : Row(
+            children: [
+              Icon(Icons.add_comment_outlined, size: 14, color: quiet),
+              const SizedBox(width: MsgSpace.xs),
+              Flexible(
+                child: Text(note!, style: theme.textTheme.bodySmall!.copyWith(fontSize: 12, height: 16 / 12, color: quiet)),
               ),
             ],
           );
@@ -181,6 +196,7 @@ class ChatTile extends StatelessWidget {
                     ],
                   ),
                   ?scheduled,
+                  ?noteLine,
                 ],
               ),
             ),
@@ -209,6 +225,7 @@ class ChatTile extends StatelessWidget {
                 : KeyedSubtree(key: const ValueKey('line'), child: previewRow()),
           ),
           if (scheduled != null) ...[const SizedBox(height: 2), scheduled],
+          if (noteLine != null) ...[const SizedBox(height: 2), noteLine],
         ],
       );
       final base = Padding(
@@ -272,10 +289,6 @@ class ChatTile extends StatelessWidget {
   }
 
   Widget _avatar(double size) {
-    final uri = row.photoUri;
-    final file = photos && uri != null && (uri.startsWith('/') || uri.startsWith('file:'))
-        ? File(uri.startsWith('/') ? uri : Uri.parse(uri).toFilePath())
-        : null;
     return senderAvatar(
       title: row.title,
       kind: row.kind,
@@ -285,7 +298,7 @@ class ChatTile extends StatelessWidget {
       chip: row.chip,
       businessIcon: icon,
       scam: row.scam && warnScam,
-      photo: file == null ? null : ResizeImage(FileImage(file), width: (size * 3).round()),
+      photo: photo,
     );
   }
 
@@ -308,10 +321,8 @@ class ChatTile extends StatelessWidget {
     final error = row.errorId;
     final span = draft != null
         ? TextSpan(
-            children: [
-              accent('Draft', cs.primary),
-              TextSpan(text: '  $draft', style: TextStyle(color: quiet, fontWeight: FontWeight.w400)),
-            ],
+            text: draft,
+            style: TextStyle(color: quiet, fontWeight: FontWeight.w400, fontVariations: const [FontVariation('wght', 400)]),
           )
         : error != null
         ? accent(errorText(error), cs.error)
@@ -329,10 +340,43 @@ class ChatTile extends StatelessWidget {
       if (row.muted) mark(Icons.notifications_off_rounded, 'Muted', quiet),
       if (error != null && draft == null) mark(Icons.error_rounded, 'Failed', cs.error),
       if (warn) mark(Icons.gpp_maybe_rounded, 'Warning', context.msg.scam, size: 18),
+      if (draft != null) const Padding(padding: EdgeInsets.only(right: MsgSpace.sm), child: _DraftTag()),
       Expanded(
         child: Text.rich(span, maxLines: lines, overflow: TextOverflow.ellipsis, style: base),
       ),
     ];
+  }
+}
+
+/// The mark of a chat with something typed and not sent (board RowStates).
+class _DraftTag extends StatelessWidget {
+  const _DraftTag();
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      constraints: const BoxConstraints(minHeight: 20),
+      padding: const EdgeInsets.fromLTRB(6, 0, 8, 0),
+      decoration: BoxDecoration(color: cs.primaryContainer, borderRadius: MsgShape.fullR),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 3,
+        children: [
+          Icon(Icons.edit_rounded, size: 12, color: cs.onPrimaryContainer),
+          Text(
+            'Draft',
+            style: Theme.of(context).textTheme.labelSmall!.copyWith(
+              fontSize: 12,
+              height: 20 / 12,
+              color: cs.onPrimaryContainer,
+              fontWeight: FontWeight.w700,
+              fontVariations: const [FontVariation('wght', 700)],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 

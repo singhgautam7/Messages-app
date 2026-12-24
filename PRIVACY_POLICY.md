@@ -13,7 +13,7 @@ Messages (listed on Google Play as Sorted SMS) is an SMS and MMS app that works 
 Your messages stay in Android's own message store. Beside them, in its private storage, Messages keeps:
 
 - An index for the lists and search: a copy of message text, sender names and numbers, categories, and the amounts, transactions and delivery details worked out from the text
-- What you decided: stars, pins, rules, blocked senders, corrections and settings
+- What you decided: stars, pins, rules, blocked contacts, corrections and settings
 - Drafts, messages scheduled for later and your recent searches (search history can be turned off)
 - The recycle bin. A message you delete is moved out of Android's message store into the app, with its pictures and files, until the time you set
 
@@ -40,7 +40,9 @@ All of this is left out of Android's cloud backup and of copying from one phone 
 - **Picture and group messages (MMS)** are downloaded through your carrier. Automatic download is on by default and can be turned off.
 - **Dictation** (tapping the microphone) uses your phone's speech recognition. Where your phone cannot do it on the device, the speech service on your phone may send the audio to its provider, under that provider's policy. A recorded voice message stays on your phone until you send it.
 - **Backup** writes a file where you choose. With a password it is encrypted. Without one, anyone who has the file can read it.
-- **Report a problem** opens your email app with the app version, your phone model, your Android version and what you typed. No message is added. You send it yourself.
+- **Report a problem** opens your email app with the app version, your phone model, your Android version and what you typed. If you report from a chat with a business or an unknown number, its last message can be added with names, numbers and links hidden. You can switch that off, and you see and can edit all of it first. You send it yourself.
+- **Feedback** opens your email app with the app version, your phone model, your Android version and what you typed. No message is added.
+- **Rate the app** and **More apps from me** open Google Play.
 - **Links, sharing, calling and Add to Kuber** open another app with only what you chose. Messages never opens a link by itself.
 - **Copy code** puts the code on the clipboard. It can also do this by itself if you turn that on.
 - **Share sheet and app shortcuts** show your recent personal chats to Android on your phone. You can turn this off.

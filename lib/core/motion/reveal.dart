@@ -49,7 +49,8 @@ class MsgReveal extends StatelessWidget {
             for (final p in previous)
               Positioned(
                 key: p.key,
-                top: alignment.y <= 0 ? 0 : null,
+                // In the middle, the stack's own alignment keeps it there.
+                top: alignment.y < 0 ? 0 : null,
                 bottom: alignment.y > 0 ? 0 : null,
                 left: vertical || alignment.x <= 0 ? 0 : null,
                 right: vertical || alignment.x > 0 ? 0 : null,

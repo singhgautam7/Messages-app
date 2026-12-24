@@ -35,9 +35,12 @@ Future<void> writeSetting(BuildContext context, WidgetRef ref, String key, Objec
 
 /// One setting, whatever its type. Watches its own key and the one it depends on.
 class SettingRow extends ConsumerWidget {
-  const SettingRow(this.def, {super.key, this.apply});
+  const SettingRow(this.def, {super.key, this.apply, this.sub});
 
   final SettingDef def;
+
+  /// Replaces the table's second line (the export page says how many).
+  final String? sub;
 
   /// Replaces the plain write (the theme page reveals the change).
   final void Function(Object value)? apply;
@@ -51,7 +54,7 @@ class SettingRow extends ConsumerWidget {
 
     void write(Object v) => apply != null ? apply!(v) : writeSetting(context, ref, key, v);
 
-    var line = def.sub;
+    var line = sub ?? def.sub;
     var shown = switch (def.type) {
       SettingType.choice || SettingType.time || SettingType.slider || SettingType.text => def.display(value),
       _ => null,
