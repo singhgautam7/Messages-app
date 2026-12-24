@@ -207,6 +207,8 @@ class _HomePageState extends ConsumerState<HomePage> with SingleTickerProviderSt
       line = CountLine(
         text: !list.loaded || count == null
             ? 'Loading chats'
+            : count.unreadChats == 0
+            ? null
             : '${formatCount(count.unreadChats)} unread out of ${formatCount(count.totalChats)} total',
         unreadOnly: unreadOnly,
         onUnreadOnly: _home.setUnreadOnly,

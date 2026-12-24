@@ -250,6 +250,17 @@ void main() {
     expect(find.text('Amma'), findsNothing);
   });
 
+  testWidgets('the unread line says nothing once every chat is read', (t) async {
+    final e = sampleEngine();
+    await pumpApp(t, e);
+    expect(find.textContaining('unread out of'), findsOneWidget);
+    when(e.chats.counts).thenAnswer((_) async => [for (final c in Chip.values) ChipCount(chip: c, unreadChats: 0, totalChats: 5)]);
+    e.emit(ChatsEvent(chatIds: [], chips: []));
+    await settle(t);
+    expect(find.textContaining('unread out of'), findsNothing);
+    expect(find.text('Unread only'), findsOneWidget);
+  });
+
   testWidgets('Government is hidden while it has no chats', (t) async {
     await pumpApp(t, FakeEngine());
     await t.tap(find.bySemanticsLabel(RegExp('^All categories')));
@@ -329,6 +340,21 @@ void main() {
       await settle(t);
       expect(back, greaterThan(x(t, 'Ravi Kumar') + 4));
       expect(t.binding.hasScheduledFrame, isFalse);
+    });
+
+    testWidgets('the category row glides to the one picked', (t) async {
+      await pumpApp(t, sampleEngine(), prefs: moving);
+      final start = x(t, 'Transactions');
+      await t.tap(find.text('Transactions'));
+      await t.pump();
+      await t.pump();
+      expect(x(t, 'Transactions'), closeTo(start, 1));
+      await t.pump(const Duration(milliseconds: 60));
+      final mid = x(t, 'Transactions');
+      await settle(t);
+      final end = x(t, 'Transactions');
+      expect(mid, lessThan(start - 1));
+      expect(mid, greaterThan(end + 1));
     });
 
     Future<FakeEngine> reorder(WidgetTester t, String motion) async {

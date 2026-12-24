@@ -4,6 +4,7 @@ Newest first. This file wins over every other spec. "User" means decided in chat
 
 | # | Decision | By | Notes |
 |---|---|---|---|
+| D60 | Picking a category glides its row to it (230 ms, 150 ms at Subtle, at once at Off). "0 unread out of 5 total" is not shown: with every chat read the line keeps only Unread only | **Owner, 24 Dec 2026** | At normal text sizes the line keeps its height, so the list does not move between categories |
 | D59 | Floating header opens Kuber's sheet: a switch, and a card each for Always, When scrolling up and When scrolling stops with a small page that scrolls by itself under the real header. It stays open while choosing | **Owner, 24 Dec 2026** | Still pictures when the phone's Remove animations is on |
 | D58 | A swipe on a chat acts past 40% of its width, or past 25% with a quick flick. Flicking back cancels it | **Owner, 24 Dec 2026** (it went off too easily) | Any quick flick counted before, however short |
 | D57 | The header is Normal by default. Tall is One UI's: 0.39 of the screen with the status bar (0.25 from 960 dp, none below 480), the app icon and the name in the middle of the empty part, shrinking to the normal header and then the pill. It never rests half way, its empty part can be dragged, and a selection keeps the height | **Owner, 24 Dec 2026** | Replaces the 184 dp header and "tall by default" of HANDOFF 2.3. 0.39 is the default in Samsung's `AppBarLayout` and what Google Messages measures on a Galaxy. The setting "Category on opening" is now "Category on app open" |

@@ -92,7 +92,7 @@ class _ChipBarState extends State<ChipBar> {
   @override
   void initState() {
     super.initState();
-    _show(widget.selected);
+    _show(widget.selected, jump: true);
   }
 
   @override
@@ -102,7 +102,9 @@ class _ChipBarState extends State<ChipBar> {
     final firstCounts = old.counts.isEmpty && widget.counts.isNotEmpty;
     // Fresh chips: the badges of the first read are just there, and the row is scrolled with their width.
     if (firstCounts) _keys = _newKeys();
-    if (old.selected != widget.selected || old.chips.length != widget.chips.length || firstCounts) _show(widget.selected);
+    if (old.selected != widget.selected || old.chips.length != widget.chips.length || firstCounts) {
+      _show(widget.selected, jump: firstCounts);
+    }
   }
 
   @override
@@ -111,11 +113,23 @@ class _ChipBarState extends State<ChipBar> {
     super.dispose();
   }
 
-  /// Scrolls the row only, never the list under it.
-  void _show(Chip c) => WidgetsBinding.instance.addPostFrameCallback((_) {
+  /// Scrolls the row only, never the list under it. It glides, except to where the row starts out ([jump]).
+  void _show(Chip c, {required bool jump}) => WidgetsBinding.instance.addPostFrameCallback((_) {
     if (!mounted) return;
     final box = _keys[c]!.currentContext?.findRenderObject();
-    if (box != null && _scroll.hasClients) _scroll.position.ensureVisible(box, alignment: 0.3);
+    if (box == null || !_scroll.hasClients) return;
+    _scroll.position.ensureVisible(
+      box,
+      alignment: 0.3,
+      duration: jump
+          ? Duration.zero
+          : switch (MsgMotion.levelOf(context)) {
+              MotionLevel.off => Duration.zero,
+              MotionLevel.subtle => MsgMotion.fast,
+              MotionLevel.expressive => MsgMotion.reflow,
+            },
+      curve: MsgMotion.curveEffects,
+    );
   });
 
   Future<void> _sheet() async {
@@ -294,11 +308,12 @@ class CategorySheet extends StatelessWidget {
   }
 }
 
-/// "2 unread out of 5 total" with Unread only; the sorting line while older messages
+/// "2 unread out of 5 total" (nothing when all are read) with Unread only; the sorting line while older messages
 /// are sorted.
 class CountLine extends StatelessWidget {
-  const CountLine({super.key, required this.text, this.unreadOnly, this.onUnreadOnly, this.progress});
-  final String text;
+  const CountLine({super.key, this.text, this.unreadOnly, this.onUnreadOnly, this.progress});
+  /// Null when there is nothing to say: every chat is read.
+  final String? text;
 
   /// Null hides the filter.
   final bool? unreadOnly;
@@ -314,11 +329,13 @@ class CountLine extends StatelessWidget {
     // The words cross-fade when they change; the sorting line's number just counts up.
     final words = MsgReveal(
       alignment: AlignmentDirectional.centerStart.resolve(Directionality.of(context)),
-      child: Text(
-        text,
-        key: ValueKey(progress == null ? text : 'sorting'),
-        style: theme.textTheme.bodyMedium!.copyWith(fontSize: 14, height: 20 / 14, color: cs.onSurfaceVariant),
-      ),
+      child: text == null
+          ? null
+          : Text(
+              text!,
+              key: ValueKey(progress == null ? text : 'sorting'),
+              style: theme.textTheme.bodyMedium!.copyWith(fontSize: 14, height: 20 / 14, color: cs.onSurfaceVariant),
+            ),
     );
     final filter = unreadOnly == null
         ? null
@@ -341,7 +358,7 @@ class CountLine extends StatelessWidget {
                 child: Wrap(
                   spacing: MsgSpace.sm,
                   crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [words, if (filter != null) _Quiet(child: filter)],
+                  children: [if (text != null) words, if (filter != null) _Quiet(child: filter)],
                 ),
               )
             : Row(
