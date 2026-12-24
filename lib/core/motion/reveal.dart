@@ -12,13 +12,16 @@ import 'motion_level.dart';
 /// at rest. For long lists use [MsgAnimatedRows]; for a kept child that folds,
 /// ExpandCollapse.
 class MsgReveal extends StatelessWidget {
-  const MsgReveal({required this.child, this.alignment = Alignment.topCenter, this.axis = Axis.vertical, super.key});
+  const MsgReveal({required this.child, this.alignment = Alignment.topCenter, this.axis = Axis.vertical, this.transition, super.key});
 
   final Widget? child;
   final Alignment alignment;
 
   /// Horizontal: a button or badge that comes and goes inside a row.
   final Axis axis;
+
+  /// In place of the plain cross-fade, for a change that has a direction.
+  final AnimatedSwitcherTransitionBuilder? transition;
 
   @override
   Widget build(BuildContext context) {
@@ -36,6 +39,7 @@ class MsgReveal extends StatelessWidget {
         reverseDuration: off ? Duration.zero : MsgMotion.instant,
         switchInCurve: MsgMotion.curveEffects,
         switchOutCurve: MsgMotion.curveEffects,
+        transitionBuilder: transition ?? AnimatedSwitcher.defaultTransitionBuilder,
         layoutBuilder: (current, previous) => Stack(
           alignment: alignment,
           fit: StackFit.passthrough,

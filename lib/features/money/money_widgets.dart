@@ -88,7 +88,11 @@ class MoneyMonthHeader extends StatelessWidget {
         spacing: MsgSpace.sm,
         children: [
           Semantics(header: true, child: Text(monthName(month), style: theme.textTheme.titleMedium)),
-          Text(outInText(totals), style: theme.textTheme.bodySmall!.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+          AnimatedValueText(
+            value: totals.fold<num>(0, (a, t) => a + t.out + t.inn).toDouble(),
+            text: outInText(totals),
+            style: theme.textTheme.bodySmall!.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          ),
         ],
       ),
     );
@@ -128,40 +132,60 @@ press: PressKind.row,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: MsgSpace.lg, vertical: 10),
           child: Row(
-            spacing: MsgSpace.md,
             children: [
-              if (picked != null)
-                Semantics(
-                  checked: picked,
-                  child: Icon(picked! ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded, color: cs.primary),
-                ),
-              Semantics(
-                label: row.incoming ? 'In' : 'Out',
-                child: MsgIconTile(
-                  icon: row.incoming ? Icons.south_west_rounded : Icons.north_east_rounded,
-                  tone: grey ? MsgTone.neutral : (row.incoming ? MsgTone.moneyIn : MsgTone.moneyOut),
-                  color: grey ? cs.surfaceContainerHighest : null,
+              // "Fix wrong items": the ticks slide in, and each one turns.
+              MsgReveal(
+                axis: Axis.horizontal,
+                alignment: Alignment.centerLeft,
+                child: picked == null
+                    ? null
+                    : Padding(
+                        key: ValueKey(picked),
+                        padding: const EdgeInsets.only(right: MsgSpace.md),
+                        child: Semantics(
+                          checked: picked,
+                          child: Icon(picked! ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded, color: cs.primary),
+                        ),
+                      ),
+              ),
+              MsgReveal(
+                axis: Axis.horizontal,
+                child: Semantics(
+                  key: ValueKey((row.incoming, grey)),
+                  label: row.incoming ? 'In' : 'Out',
+                  child: MsgIconTile(
+                    icon: row.incoming ? Icons.south_west_rounded : Icons.north_east_rounded,
+                    tone: grey ? MsgTone.neutral : (row.incoming ? MsgTone.moneyIn : MsgTone.moneyOut),
+                    color: grey ? cs.surfaceContainerHighest : null,
+                  ),
                 ),
               ),
+              const SizedBox(width: MsgSpace.md),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 2,
-                  children: [
-                    Text(rowTitle(row), style: strong, maxLines: 2, overflow: TextOverflow.ellipsis),
-                    Wrap(
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 6,
-                      runSpacing: 2,
-                      children: [
-                        Text(when, style: theme.textTheme.bodySmall!.copyWith(color: cs.onSurfaceVariant)),
-                        for (final l in labels) MoneyPill(l),
-                      ],
-                    ),
-                  ],
+                // Edited, excluded or linked: the words turn into the new ones.
+                child: MsgReveal(
+                  alignment: Alignment.topLeft,
+                  child: Column(
+                    key: ValueKey('${rowTitle(row)}|$when|${labels.join()}|$grey'),
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 2,
+                    children: [
+                      Text(rowTitle(row), style: strong, maxLines: 2, overflow: TextOverflow.ellipsis),
+                      Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 6,
+                        runSpacing: 2,
+                        children: [
+                          Text(when, style: theme.textTheme.bodySmall!.copyWith(color: cs.onSurfaceVariant)),
+                          for (final l in labels) MoneyPill(l),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
-              Text(signedMoney(row.amount, row.currency, row.incoming), style: strong),
+              const SizedBox(width: MsgSpace.md),
+              AnimatedValueText(value: (row.amount ?? 0).toDouble(), text: signedMoney(row.amount, row.currency, row.incoming), style: strong),
             ],
           ),
         ),
@@ -185,21 +209,39 @@ class MoneyPill extends StatelessWidget {
   }
 }
 
-/// A grouped card whose rows are built only when scrolled to.
-class MoneyCardSliver extends StatelessWidget {
-  const MoneyCardSliver({super.key, required this.count, required this.builder});
-  final int count;
-  final Widget Function(BuildContext, int) builder;
+/// A grouped card whose rows are built only when scrolled to. A row that is
+/// added grows in and one taken out shrinks away; rows paged in are just there.
+class MoneyCardSliver<T> extends StatelessWidget {
+  const MoneyCardSliver({super.key, required this.rows, required this.id, required this.row, this.entrance, this.token = 0});
+  final List<T> rows;
+  final Object Function(T row) id;
+  final Widget Function(T row, int i) row;
+
+  /// Set, the rows of the first frame of [token] rise in one after another.
+  final EntranceOnce? entrance;
+  final Object token;
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return DecoratedSliver(
       decoration: BoxDecoration(color: cs.surfaceContainer, borderRadius: MsgShape.cardR, border: Border.all(color: cs.outlineVariant)),
-      sliver: SliverList.separated(
-        itemCount: count,
-        itemBuilder: builder,
-        separatorBuilder: (_, _) => Divider(height: 1, thickness: 1, color: cs.outlineVariant),
+      sliver: MsgAnimatedRows<T>(
+        rows: rows,
+        id: id,
+        animateAppends: false,
+        empty: const SliverToBoxAdapter(),
+        row: (r, i, _) => StaggeredEntrance(
+          index: i,
+          animate: entrance?.fresh(token) ?? false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (i > 0) Divider(height: 1, thickness: 1, color: cs.outlineVariant) else const SizedBox.shrink(),
+              row(r, i),
+            ],
+          ),
+        ),
       ),
     );
   }

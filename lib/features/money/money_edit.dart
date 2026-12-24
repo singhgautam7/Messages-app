@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/channel/money.g.dart';
+import '../../core/motion/motion.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/app_button.dart';
 import '../../shared/widgets/msg_app_bar.dart';
@@ -24,7 +25,7 @@ class MoneyEditPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final d = ref.watch(moneyDetailProvider(id)).valueOrNull;
-    return d == null ? const Scaffold() : _Form(d);
+    return d == null ? const Scaffold() : StaggeredEntrance(index: 0, child: _Form(d));
   }
 }
 
@@ -119,7 +120,12 @@ class _FormState extends ConsumerState<_Form> {
                 padding: const EdgeInsets.symmetric(horizontal: MsgSpace.lg),
                 child: Row(
                   children: [
-                    Expanded(child: Text(value, style: theme.textTheme.bodyLarge)),
+                    Expanded(
+                      child: MsgReveal(
+                        alignment: Alignment.centerLeft,
+                        child: SizedBox(key: ValueKey(value), width: double.infinity, child: Text(value, style: theme.textTheme.bodyLarge)),
+                      ),
+                    ),
                     const Icon(Icons.expand_more_rounded),
                   ],
                 ),

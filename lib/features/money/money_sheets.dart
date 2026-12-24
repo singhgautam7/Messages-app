@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../app/routes.dart';
 import '../../core/channel/money.g.dart';
 import '../../core/data/apis.dart';
+import '../../core/motion/motion.dart';
 import '../../core/settings/settings_store.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/app_button.dart';
@@ -28,14 +29,18 @@ AppButton _button(String label, VoidCallback onPressed, {IconData? icon, AppButt
     AppButton(label: label, icon: icon, type: type, fullWidth: true, height: 48, onPressed: onPressed);
 
 /// A sheet with its buttons stacked, the main one lowest.
-Widget _sheet({String? title, required List<Widget> children, required List<Widget> buttons}) => MsgBottomSheet(
+Widget _sheet({String? title, bool entrance = false, required List<Widget> children, required List<Widget> buttons}) => MsgBottomSheet(
   title: title,
   showClose: false,
   actions: Padding(
     padding: const EdgeInsets.fromLTRB(MsgSpace.screenMargin, MsgSpace.sm, MsgSpace.screenMargin, MsgSpace.xl),
     child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, spacing: MsgSpace.sm, children: buttons),
   ),
-  child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, spacing: MsgSpace.md, children: children),
+  child: StaggeredEntrance(
+    index: 0,
+    animate: entrance,
+    child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, spacing: MsgSpace.md, children: children),
+  ),
 );
 
 /// "Status ... Paid", one fact to a line.
@@ -55,10 +60,17 @@ class MoneyFact extends StatelessWidget {
           children: [
             Text(name, style: theme.textTheme.bodyMedium!.copyWith(color: theme.colorScheme.onSurfaceVariant)),
             Expanded(
-              child: Text(
-                value,
-                textAlign: TextAlign.end,
-                style: theme.textTheme.bodyMedium!.copyWith(fontWeight: FontWeight.w500, fontFeatures: const [FontFeature.tabularFigures()]),
+              child: MsgReveal(
+                alignment: Alignment.topRight,
+                child: SizedBox(
+                  key: ValueKey(value),
+                  width: double.infinity,
+                  child: Text(
+                    value,
+                    textAlign: TextAlign.end,
+                    style: theme.textTheme.bodyMedium!.copyWith(fontWeight: FontWeight.w500, fontFeatures: const [FontFeature.tabularFigures()]),
+                  ),
+                ),
               ),
             ),
           ],
@@ -137,7 +149,14 @@ class _TxSheet extends ConsumerWidget {
       page.push(route);
     }
 
+    // A button under another that comes and goes, with the column's gap over it.
+    Widget under(Widget? child) => MsgReveal(
+      child: child == null ? null : Padding(key: child.key, padding: const EdgeInsets.only(top: MsgSpace.sm), child: child),
+    );
+    Widget keyed(String key, Widget child) => KeyedSubtree(key: ValueKey(key), child: child);
+
     return _sheet(
+      entrance: true,
       children: [
         Row(
           spacing: MsgSpace.md,
@@ -164,19 +183,33 @@ class _TxSheet extends ConsumerWidget {
           ],
         ),
         Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            MoneyFact('Status', statusWord(r.status, r.incoming)),
-            MoneyFact('Account', account),
-            if (r.means != null) MoneyFact('Paid by', r.means!),
-            MoneyFact('Date', dayTimeText(r.day, r.timeMs, year: true)),
-            if (d.reference != null) MoneyFact('Reference', d.reference!),
-            MoneyFact('Sender', d.simSlot == null ? d.sender : '${d.sender}, SIM ${d.simSlot}'),
+            Column(
+              children: [
+                MoneyFact('Status', statusWord(r.status, r.incoming)),
+                MoneyFact('Account', account),
+                if (r.means != null) MoneyFact('Paid by', r.means!),
+                MoneyFact('Date', dayTimeText(r.day, r.timeMs, year: true)),
+                if (d.reference != null) MoneyFact('Reference', d.reference!),
+                MoneyFact('Sender', d.simSlot == null ? d.sender : '${d.sender}, SIM ${d.simSlot}'),
+              ],
+            ),
+            MsgReveal(
+              child: why == null
+                  ? null
+                  : Padding(
+                      key: ValueKey(why),
+                      padding: const EdgeInsets.only(top: MsgSpace.md),
+                      child: MsgInfoLine(text: why),
+                    ),
+            ),
           ],
         ),
-        if (why != null) MsgInfoLine(text: why),
         if (d.body != null) MsgCard(child: Text(d.body!)),
         if (d.links.isNotEmpty)
-          MsgGroup(
+          MsgReveal(child: MsgGroup(
+            key: ValueKey([for (final l in d.links) l.unlinked].join()),
             children: [
               for (final l in d.links)
                 MsgListRow(
@@ -193,10 +226,9 @@ class _TxSheet extends ConsumerWidget {
                   onTap: l.chatId == 0 ? null : () => go(Routes.chat(l.chatId, messageId: l.messageId)),
                 ),
             ],
-          ),
+          )),
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: MsgSpace.sm,
           children: [
             AppButton(
               label: 'Report a problem',
@@ -206,20 +238,26 @@ class _TxSheet extends ConsumerWidget {
               height: 40,
               onPressed: () => go(Routes.report),
             ),
+            const SizedBox(height: MsgSpace.sm),
             _button('Edit', () => go('/money/edit/$id'), icon: Icons.edit_rounded),
-            if (r.edited) _button('Undo edits', () => change(() => api.undoEdits(id), 'Edits undone'), icon: Icons.undo_rounded),
-            if (r.reason == MoneyReason.counted)
-              _button(
-                'Exclude',
-                () => change(() => api.setExcluded(id, true), 'Left out of totals', close: true),
-                icon: Icons.remove_circle_outline_rounded,
-              )
-            else if (_countable.contains(r.reason))
-              _button('Count it', () => change(() => api.setExcluded(id, false), 'Counted'), icon: Icons.add_circle_outline_rounded),
-            notTx
-                ? _button('Restore', () => change(() => api.setNotTransaction(id, false), 'Restored'), icon: Icons.restore_rounded)
-                : _button('Not a transaction', () => change(() => api.setNotTransaction(id, true), 'Removed from transactions', close: true)),
-            if (kuber) _button('Add to Kuber', () => _toKuber(context, ref, d), icon: Icons.account_balance_wallet_outlined),
+            under(r.edited ? _button('Undo edits', () => change(() => api.undoEdits(id), 'Edits undone'), icon: Icons.undo_rounded) : null),
+            under(
+              r.reason == MoneyReason.counted
+                  ? keyed('exclude', _button(
+                      'Exclude',
+                      () => change(() => api.setExcluded(id, true), 'Left out of totals', close: true),
+                      icon: Icons.remove_circle_outline_rounded,
+                    ))
+                  : _countable.contains(r.reason)
+                  ? keyed('count', _button('Count it', () => change(() => api.setExcluded(id, false), 'Counted'), icon: Icons.add_circle_outline_rounded))
+                  : null,
+            ),
+            under(
+              notTx
+                  ? keyed('restore', _button('Restore', () => change(() => api.setNotTransaction(id, false), 'Restored'), icon: Icons.restore_rounded))
+                  : keyed('notTx', _button('Not a transaction', () => change(() => api.setNotTransaction(id, true), 'Removed from transactions', close: true))),
+            ),
+            under(kuber ? _button('Add to Kuber', () => _toKuber(context, ref, d), icon: Icons.account_balance_wallet_outlined) : null),
           ],
         ),
       ],
@@ -420,7 +458,7 @@ class _DueEditState extends State<_DueEdit> {
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         decoration: const InputDecoration(labelText: 'Amount'),
       ),
-      _button('Due ${dayText(_day, year: true)}', () async {
+      MsgReveal(child: KeyedSubtree(key: ValueKey(_day), child: _button('Due ${dayText(_day, year: true)}', () async {
         final picked = await showDatePicker(
           context: context,
           initialDate: dayDate(_day),
@@ -428,7 +466,7 @@ class _DueEditState extends State<_DueEdit> {
           lastDate: dayDate(widget.due.dueDay + 366),
         );
         if (picked != null) setState(() => _day = epochDay(picked));
-      }, icon: Icons.event_rounded),
+      }, icon: Icons.event_rounded))),
     ],
     buttons: [
       _button('Save', () {
@@ -482,9 +520,13 @@ class _SetBankState extends State<_SetBank> {
       inMutuallyExclusiveGroup: true,
       checked: _chosen == value,
       child: MsgListRow(
-        leading: Icon(
-          _chosen == value ? Icons.radio_button_checked_rounded : Icons.radio_button_unchecked_rounded,
-          color: _chosen == value ? cs.primary : cs.outline,
+        leading: MsgReveal(
+          axis: Axis.horizontal,
+          child: Icon(
+            key: ValueKey(_chosen == value),
+            _chosen == value ? Icons.radio_button_checked_rounded : Icons.radio_button_unchecked_rounded,
+            color: _chosen == value ? cs.primary : cs.outline,
+          ),
         ),
         title: title,
         subtitle: sub,
@@ -496,13 +538,25 @@ class _SetBankState extends State<_SetBank> {
       children: [
         if (widget.bank.hint != null)
           Text('A message mentions ${widget.bank.hint}.', style: Theme.of(context).textTheme.bodyMedium!.copyWith(color: cs.onSurfaceVariant)),
-        MsgGroup(
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (final n in widget.names) option(n, n, sub: n == widget.bank.hint ? 'Suggested' : null),
-            option('Another bank', null),
+            MsgGroup(
+              children: [
+                for (final n in widget.names) option(n, n, sub: n == widget.bank.hint ? 'Suggested' : null),
+                option('Another bank', null),
+              ],
+            ),
+            MsgReveal(
+              child: _chosen != null
+                  ? null
+                  : Padding(
+                      padding: const EdgeInsets.only(top: MsgSpace.md),
+                      child: TextField(controller: _other, decoration: const InputDecoration(labelText: 'Bank name')),
+                    ),
+            ),
           ],
         ),
-        if (_chosen == null) TextField(controller: _other, decoration: const InputDecoration(labelText: 'Bank name')),
       ],
       buttons: [
         AppButton(

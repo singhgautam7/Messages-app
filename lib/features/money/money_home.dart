@@ -8,6 +8,7 @@ import '../../core/channel/money.g.dart';
 import '../../core/format/format.dart';
 import '../../core/motion/motion.dart';
 import '../../core/theme/app_theme.dart';
+import '../../shared/widgets/animated_amount.dart';
 import '../../shared/widgets/msg_bottom_sheet.dart';
 import '../../shared/widgets/msg_empty_state.dart';
 import '../../shared/widgets/msg_list.dart';
@@ -54,6 +55,9 @@ class MoneyGroupSwitch extends ConsumerWidget {
 }
 
 /// The banks view that takes the place of the chats.
+/// Whether the banks view has just come, for the rows to rise in once.
+final _entranceProvider = Provider.autoDispose((ref) => EntranceOnce());
+
 class MoneyHomeSliver extends ConsumerWidget {
   const MoneyHomeSliver({super.key});
 
@@ -74,12 +78,15 @@ class MoneyHomeSliver extends ConsumerWidget {
     if (home.empty && home.hidden == 0 && home.readingTotal == null) {
       return SliverFillRemaining(
         hasScrollBody: false,
-        child: MsgEmptyState(
-          icon: Icons.account_balance_rounded,
-          title: 'No bank messages found yet',
-          description: 'When your bank texts you, its accounts show here.',
-          actionLabel: 'Show messages',
-          onAction: () => ref.read(moneyGroupProvider.notifier).set(false),
+        child: StaggeredEntrance(
+          index: 0,
+          child: MsgEmptyState(
+            icon: Icons.account_balance_rounded,
+            title: 'No bank messages found yet',
+            description: 'When your bank texts you, its accounts show here.',
+            actionLabel: 'Show messages',
+            onAction: () => ref.read(moneyGroupProvider.notifier).set(false),
+          ),
         ),
       );
     }
@@ -93,45 +100,104 @@ class MoneyHomeSliver extends ConsumerWidget {
       children: [MsgSectionHeader(title: title, trailing: action, padding: action == null ? const EdgeInsets.only(bottom: MsgSpace.sectionHeaderGap) : EdgeInsets.zero), card],
     );
     Widget banksCard(List<MoneyBank> list) => MsgGroup(
-      children: [for (final b in list) _BankRow(b, key: ValueKey('${home.month} ${b.name}'), soFar: soFar)],
+      children: [for (final b in list) _BankRow(b, key: ValueKey(b.name), soFar: soFar)],
     );
+    // A part under the card, with the page's gap over it, so that it takes the gap along when it goes.
+    Widget gapped(Widget child) => Padding(padding: const EdgeInsets.only(top: MsgSpace.screenMargin), child: child);
+    // Every place is always there, so that each keeps its state and can animate out.
     final children = <Widget>[
-      if (soFar) _Reading(home) else _MonthCard(home),
-      if (home.upcoming.isNotEmpty)
-        section(
-          'Upcoming',
-          MsgGroup(children: [for (final d in home.upcoming) DueRow(d, onTap: () => showDueSheet(context, d))]),
-          action: MsgSectionAction(label: 'See all', onTap: () => context.push('/money/upcoming')),
-        ),
-      if (banks.isNotEmpty) section('Banks', banksCard(banks)),
-      if (wallets.isNotEmpty) section('Wallets and payment senders', banksCard(wallets)),
-      if (unknown.isNotEmpty) section('Unknown senders', banksCard(unknown)),
-      if (home.notUnderstood > 0 || home.hidden > 0)
-        MsgGroup(
+      MsgReveal(child: soFar ? _Reading(home) : _MonthCard(home)),
+      MsgReveal(
+        child: home.upcoming.isEmpty
+            ? null
+            : gapped(section(
+                'Upcoming',
+                MsgReveal(
+                  child: MsgGroup(
+                    key: ValueKey([for (final d in home.upcoming) '${d.id} ${d.state} ${d.amount}'].join()),
+                    children: [for (final d in home.upcoming) DueRow(d, onTap: () => showDueSheet(context, d))],
+                  ),
+                ),
+                action: MsgSectionAction(label: 'See all', onTap: () => context.push('/money/upcoming')),
+              )),
+      ),
+      MonthShift(
+        month: home.month,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (home.notUnderstood > 0)
-              MsgListRow(
-                title: 'Not understood (${home.notUnderstood})',
-                trailing: const MsgChevron(),
-                onTap: () => context.push('/money/unread'),
-              ),
-            if (home.hidden > 0)
-              MsgListRow(
-                title: 'Hidden accounts (${home.hidden})',
-                trailing: const MsgChevron(),
-                onTap: () => context.push(Routes.hiddenMoney),
-              ),
+            if (banks.isNotEmpty) gapped(section('Banks', banksCard(banks))),
+            if (wallets.isNotEmpty) gapped(section('Wallets and payment senders', banksCard(wallets))),
+            if (unknown.isNotEmpty) gapped(section('Unknown senders', banksCard(unknown))),
           ],
         ),
-      if (soFar) const _FromSms(),
+      ),
+      MsgReveal(
+        child: home.notUnderstood == 0 && home.hidden == 0
+            ? null
+            : gapped(MsgGroup(
+                children: [
+                  if (home.notUnderstood > 0)
+                    MsgListRow(
+                      title: 'Not understood (${home.notUnderstood})',
+                      trailing: const MsgChevron(),
+                      onTap: () => context.push('/money/unread'),
+                    ),
+                  if (home.hidden > 0)
+                    MsgListRow(
+                      title: 'Hidden accounts (${home.hidden})',
+                      trailing: const MsgChevron(),
+                      onTap: () => context.push(Routes.hiddenMoney),
+                    ),
+                ],
+              )),
+      ),
+      MsgReveal(child: soFar ? gapped(const _FromSms()) : null),
     ];
+    final entrance = ref.watch(_entranceProvider);
     return SliverPadding(
       padding: const EdgeInsets.fromLTRB(MsgSpace.screenMargin, 0, MsgSpace.screenMargin, MsgSpace.md),
-      sliver: SliverList.separated(
+      sliver: SliverList.builder(
         itemCount: children.length,
-        itemBuilder: (_, i) => children[i],
-        separatorBuilder: (_, _) => const SizedBox(height: MsgSpace.screenMargin),
+        itemBuilder: (_, i) => StaggeredEntrance(index: i, animate: entrance.fresh(), child: children[i]),
       ),
+    );
+  }
+}
+
+/// The banks of another month come from the side that month is on.
+class MonthShift extends StatefulWidget {
+  const MonthShift({super.key, required this.month, required this.child});
+  final int month;
+  final Widget child;
+
+  @override
+  State<MonthShift> createState() => _MonthShiftState();
+}
+
+class _MonthShiftState extends State<MonthShift> {
+  var _direction = 1.0;
+
+  @override
+  void didUpdateWidget(MonthShift old) {
+    super.didUpdateWidget(old);
+    if (old.month != widget.month) _direction = widget.month > old.month ? 1 : -1;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final slide = MsgMotion.levelOf(context) == MotionLevel.expressive ? .08 : 0.0;
+    final now = ValueKey(widget.month);
+    return MsgReveal(
+      transition: (child, a) => FadeTransition(
+        opacity: a,
+        child: SlideTransition(
+          // The new month comes in from its side, the old one leaves by the other.
+          position: Tween(begin: Offset(slide * _direction * (child.key == now ? 1 : -1), 0), end: Offset.zero).animate(a),
+          child: child,
+        ),
+      ),
+      child: KeyedSubtree(key: now, child: widget.child),
     );
   }
 }
@@ -191,7 +257,11 @@ class _MonthCard extends ConsumerWidget {
                     mainAxisSize: MainAxisSize.min,
                     spacing: 2,
                     children: [
-                      Text(monthName(home.month), style: theme.textTheme.titleSmall),
+                      MsgReveal(
+                        axis: Axis.horizontal,
+                        alignment: Alignment.centerLeft,
+                        child: Text(key: ValueKey(home.month), monthName(home.month), style: theme.textTheme.titleSmall),
+                      ),
                       const Icon(Icons.expand_more_rounded, size: 18),
                     ],
                   ),
@@ -240,12 +310,21 @@ class _Reading extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: MsgSpace.md,
         children: [
-          Text('Reading messages ${formatCount(done)} of ${formatCount(total)}', style: theme.textTheme.titleSmall),
-          LinearProgressIndicator(
-            value: total == 0 ? 0 : done / total,
-            minHeight: 4,
-            borderRadius: MsgShape.fullR,
-            backgroundColor: theme.colorScheme.surfaceContainerHighest,
+          AnimatedValueText(
+            value: done.toDouble(),
+            text: 'Reading messages ${formatCount(done)} of ${formatCount(total)}',
+            style: theme.textTheme.titleSmall,
+          ),
+          TweenAnimationBuilder<double>(
+            tween: Tween(end: total == 0 ? 0 : done / total),
+            duration: MsgMotion.levelOf(context) == MotionLevel.off ? Duration.zero : MsgMotion.reflow,
+            curve: MsgMotion.curveEffects,
+            builder: (context, value, _) => LinearProgressIndicator(
+              value: value,
+              minHeight: 4,
+              borderRadius: MsgShape.fullR,
+              backgroundColor: theme.colorScheme.surfaceContainerHighest,
+            ),
           ),
           MoneyTotalsBlock(home.totals, soFar: true),
         ],

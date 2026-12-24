@@ -147,12 +147,15 @@ class _ItemState extends State<MsgAnimatedListItem>
 /// taken out shrinks away ([MsgAnimatedListItem]). The first rows are just there.
 /// [empty] (a sliver) shows once nothing is left.
 class MsgAnimatedRows<T> extends StatefulWidget {
-  const MsgAnimatedRows({super.key, required this.rows, required this.id, required this.row, required this.empty});
+  const MsgAnimatedRows({super.key, required this.rows, required this.id, required this.row, required this.empty, this.animateAppends = true});
 
   final List<T> rows;
   final Object Function(T row) id;
   final Widget Function(T row, int i, int count) row;
   final Widget empty;
+
+  /// False for a paged list: rows put after the last one are just there, as they arrive by scrolling.
+  final bool animateAppends;
 
   @override
   State<MsgAnimatedRows<T>> createState() => _RowsState<T>();
@@ -175,7 +178,12 @@ class _RowsState<T> extends State<MsgAnimatedRows<T>> {
       _added.add(k);
     }
     _leaving.removeAll(now);
-    _added.addAll(now.difference(before));
+    var appended = const <Object>{};
+    if (!widget.animateAppends) {
+      final last = widget.rows.lastIndexWhere((r) => before.contains(widget.id(r)));
+      appended = {for (final r in widget.rows.skip(last + 1)) widget.id(r)};
+    }
+    _added.addAll(now.difference(before).difference(appended));
     final next = [...widget.rows];
     for (var i = 0; i < _shown.length; i++) {
       final k = widget.id(_shown[i]);
@@ -217,6 +225,22 @@ class _RowsState<T> extends State<MsgAnimatedRows<T>> {
         );
       },
     );
+  }
+}
+
+/// Says whether a row being built belongs to the first frame of [token]'s data,
+/// for [StaggeredEntrance.animate]: rows built later by scrolling don't move.
+class EntranceOnce {
+  Object? _token;
+  var _open = false;
+
+  bool fresh([Object token = 0]) {
+    if (token != _token) {
+      _token = token;
+      _open = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _open = false);
+    }
+    return _open;
   }
 }
 

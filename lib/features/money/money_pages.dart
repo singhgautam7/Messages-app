@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../app/routes.dart';
 import '../../core/channel/money.g.dart';
 import '../../core/format/format.dart';
+import '../../core/motion/motion.dart';
 import '../../core/settings/settings_store.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/breakpoints.dart';
@@ -52,58 +53,100 @@ class MoneyPageFrame extends StatelessWidget {
               ],
             ),
           ),
-          if (bottom != null)
-            Padding(
-              padding: _side.copyWith(top: MsgSpace.sm, bottom: MsgSpace.md + systemNavBarInset(context)),
-              child: bottom,
-            ),
+          MsgReveal(
+            alignment: Alignment.bottomCenter,
+            child: bottom == null
+                ? null
+                : Padding(
+                    padding: _side.copyWith(top: MsgSpace.sm, bottom: MsgSpace.md + systemNavBarInset(context)),
+                    child: bottom,
+                  ),
+          ),
         ],
       ),
     ),
   );
 }
 
-Widget _box(Widget child, {double top = 0, double bottom = MsgSpace.screenMargin}) => SliverPadding(
+Widget _box(Widget child, {Key? key, double top = 0, double bottom = MsgSpace.screenMargin}) => SliverPadding(
+  key: key,
   padding: _side.copyWith(top: top, bottom: bottom),
   sliver: SliverToBoxAdapter(child: child),
 );
 
+/// What a page remembers between builds: the rows on screen while a filter reads, and whether they are new.
+class _Memo {
+  final entrance = EntranceOnce();
+  MoneyRowsKey? key;
+  MoneyPage? page;
+}
+
+final _memoProvider = Provider.autoDispose.family<_Memo, String>((ref, page) => _Memo());
+
 /// The rows of one bank or account, a card per month, cut where money moved without an SMS.
 List<Widget> _rowSlivers(BuildContext context, WidgetRef ref, MoneyRowsKey key, {Set<String> cards = const {}, Set<int>? picked}) {
-  final page = ref.watch(moneyRowsProvider(key)).valueOrNull;
+  final memo = ref.watch(_memoProvider('${key.bank} ${key.ending} ${key.one}'));
+  var page = ref.watch(moneyRowsProvider(key)).valueOrNull;
+  if (page != null) {
+    memo
+      ..key = key
+      ..page = page;
+  } else if (memo.page != null) {
+    // The old rows stay until the new filter's are read.
+    page = memo.page;
+    key = memo.key!;
+  }
   if (page == null) return const [];
+  final entrance = memo.entrance, filter = key.filter;
   if (page.rows.isEmpty) {
     return [
       SliverToBoxAdapter(
-        child: MsgEmptyState(
-          icon: Icons.search_off_rounded,
-          title: 'No matches',
-          description: 'Nothing here with this filter.',
-          actionLabel: 'Clear',
-          onAction: () => ref.read(moneyFilterProvider.notifier).state = MoneyFilter.all,
+        child: StaggeredEntrance(
+          index: 0,
+          child: MsgEmptyState(
+            icon: Icons.search_off_rounded,
+            title: 'No matches',
+            description: 'Nothing here with this filter.',
+            actionLabel: 'Clear',
+            onAction: () => ref.read(moneyFilterProvider.notifier).state = MoneyFilter.all,
+          ),
         ),
       ),
     ];
   }
   final out = <Widget>[];
-  var start = 0;
+  var start = 0, segment = 0;
   final rows = page.rows;
   for (var i = 0; i < rows.length; i++) {
     final gap = rows[i].gap;
     final monthEnds = i == rows.length - 1 || rows[i + 1].month != rows[i].month;
     if (!monthEnds && gap == null) continue;
     final from = start;
+    segment = from == 0 || rows[from - 1].month != rows[from].month ? 0 : segment + 1;
+    final place = '$filter ${rows[from].month} $segment';
     if (rows[from].monthTotals.isNotEmpty || from == 0 || rows[from - 1].month != rows[from].month) {
-      out.add(_box(MoneyMonthHeader(rows[from].month, rows[from].monthTotals), bottom: 0));
+      out.add(_box(
+        key: ValueKey('head $place'),
+        StaggeredEntrance(
+          index: from,
+          animate: entrance.fresh(filter),
+          child: MoneyMonthHeader(rows[from].month, rows[from].monthTotals),
+        ),
+        bottom: 0,
+      ));
     }
+    final last = i == rows.length - 1;
     out.add(
       SliverPadding(
+        key: ValueKey('card $place'),
         padding: _side.copyWith(bottom: gap == null ? MsgSpace.md : 0),
-        sliver: MoneyCardSliver(
-          count: i - from + 1,
-          builder: (context, j) {
-            final row = rows[from + j];
-            if (from + j == rows.length - 1) Future.microtask(() => ref.read(moneyRowsProvider(key).notifier).more());
+        sliver: MoneyCardSliver<MoneyRow>(
+          rows: rows.sublist(from, i + 1),
+          id: (row) => row.id,
+          entrance: entrance,
+          token: filter,
+          row: (row, j) {
+            if (last && from + j == rows.length - 1) Future.microtask(() => ref.read(moneyRowsProvider(key).notifier).more());
             return MoneyRowTile(
               row,
               key: ValueKey(row.id),
@@ -117,11 +160,12 @@ List<Widget> _rowSlivers(BuildContext context, WidgetRef ref, MoneyRowsKey key, 
         ),
       ),
     );
-    if (gap != null) out.add(_box(_GapLine(gap, rows[i].currency), bottom: 0));
+    if (gap != null) out.add(_box(_GapLine(gap, rows[i].currency), key: ValueKey('gap $place'), bottom: 0));
     start = i + 1;
   }
   out.add(
     _box(
+      key: const ValueKey('from sms'),
       Text(
         'From bank SMS',
         style: Theme.of(context).textTheme.labelMedium!.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
@@ -187,7 +231,10 @@ class MoneyBankPage extends ConsumerWidget {
       slivers: [
         if (bank != null)
           _box(
-            Column(
+            key: const ValueKey('accounts'),
+            // An account merged, hidden or renamed: the cards turn into the new ones.
+            StaggeredEntrance(index: 0, child: MsgReveal(child: Column(
+              key: ValueKey([for (final a in bank.accounts) '${a.ending}${a.name}${a.kind}'].join()),
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: MsgSpace.sm,
               children: [
@@ -211,15 +258,16 @@ class MoneyBankPage extends ConsumerWidget {
                           padding: const EdgeInsets.only(top: MsgSpace.sm),
                           child: Text(a.name ?? accountTitle(a.kind, a.ending), style: theme.textTheme.titleSmall),
                         ),
-                        Text(
-                          a.totals.isEmpty ? 'Nothing this month' : outInText(a.totals),
+                        AnimatedValueText(
+                          value: a.totals.fold<num>(0, (s, t) => s + t.out + t.inn).toDouble(),
+                          text: a.totals.isEmpty ? 'Nothing this month' : outInText(a.totals),
                           style: theme.textTheme.bodySmall!.copyWith(color: theme.colorScheme.onSurfaceVariant),
                         ),
                       ],
                     ),
                   ),
               ],
-            ),
+            ))),
           ),
         ..._rowSlivers(context, ref, (bank: name, ending: null, one: false, filter: MoneyFilter.all), cards: {
           for (final a in bank?.accounts ?? const <MoneyAccount>[])
@@ -353,8 +401,20 @@ class MoneyAccountPage extends ConsumerWidget {
               ),
             ],
       slivers: [
-        if (stated != null) _box(_BalanceCard(stated, card ? 'Available limit' : 'Balance')),
         _box(
+          key: const ValueKey('balance'),
+          bottom: 0,
+          MsgReveal(
+            child: stated == null
+                ? null
+                : Padding(
+                    padding: const EdgeInsets.only(bottom: MsgSpace.screenMargin),
+                    child: _BalanceCard(stated, card ? 'Available limit' : 'Balance'),
+                  ),
+          ),
+        ),
+        _box(
+          key: const ValueKey('filters'),
           Wrap(
             spacing: MsgSpace.sm,
             children: [
@@ -509,34 +569,61 @@ class MoneyUpcomingPage extends ConsumerWidget {
       ('Later', open.where((d) => d.dueDay > today + 7).toList()),
       ('Past', (all ?? const <MoneyDue>[]).where((d) => d.state != 1).toList().reversed.toList()),
     ];
+    final entrance = ref.watch(_memoProvider('upcoming')).entrance;
     return MoneyPageFrame(
       title: 'Upcoming',
       slivers: [
         if (all != null && all.isEmpty)
           const SliverToBoxAdapter(
-            child: MsgEmptyState(
-              icon: Icons.event_available_rounded,
-              title: 'Nothing upcoming',
-              description: 'Bills and debits your bank texts about show here.',
-            ),
-          ),
-        for (final (title, list) in sections)
-          if (list.isNotEmpty) ...[
-            _box(MsgSectionHeader(title: title), bottom: 0),
-            SliverPadding(
-              padding: _side.copyWith(bottom: MsgSpace.screenMargin),
-              sliver: MoneyCardSliver(
-                count: list.length,
-                builder: (context, i) => DueRow(list[i], onTap: () => showDueSheet(context, list[i])),
+            child: StaggeredEntrance(
+              index: 0,
+              child: MsgEmptyState(
+                icon: Icons.event_available_rounded,
+                title: 'Nothing upcoming',
+                description: 'Bills and debits your bank texts about show here.',
               ),
             ),
-          ],
+          ),
+        if (all != null)
+          for (final (title, list) in sections)
+            ..._section<MoneyDue>(
+              title,
+              list,
+              entrance: entrance,
+              id: (d) => d.id,
+              row: (d, _) => DueRow(d, onTap: () => showDueSheet(context, d)),
+            ),
         if (all != null && all.isNotEmpty)
           _box(const MsgInfoLine(text: 'A reminder comes the day before. Upcoming items are never in your totals.')),
       ],
     );
   }
 }
+
+/// A heading over a card of rows. Kept when empty, so that the last row can leave and take both with it.
+List<Widget> _section<T>(
+  String title,
+  List<T> rows, {
+  required EntranceOnce entrance,
+  required Object Function(T) id,
+  required Widget Function(T, int) row,
+}) => [
+  _box(
+    key: ValueKey('head $title'),
+    bottom: 0,
+    MsgReveal(child: rows.isEmpty ? null : MsgSectionHeader(title: title)),
+  ),
+  SliverPadding(
+    key: ValueKey('rows $title'),
+    padding: _side,
+    sliver: MoneyCardSliver<T>(rows: rows, id: id, row: row, entrance: entrance),
+  ),
+  _box(
+    key: ValueKey('gap $title'),
+    bottom: 0,
+    MsgReveal(child: rows.isEmpty ? null : const SizedBox(width: double.infinity, height: MsgSpace.screenMargin)),
+  ),
+];
 
 class MoneyUnreadPage extends ConsumerWidget {
   const MoneyUnreadPage({super.key});
@@ -550,7 +637,10 @@ class MoneyUnreadPage extends ConsumerWidget {
       slivers: [
         if (list != null && list.isEmpty)
           const SliverToBoxAdapter(
-            child: MsgEmptyState(icon: Icons.check_circle_outline_rounded, title: 'All read', description: 'Every money message was understood.'),
+            child: StaggeredEntrance(
+              index: 0,
+              child: MsgEmptyState(icon: Icons.check_circle_outline_rounded, title: 'All read', description: 'Every money message was understood.'),
+            ),
           ),
         if (list != null && list.isNotEmpty) ...[
           _box(
@@ -560,16 +650,18 @@ class MoneyUnreadPage extends ConsumerWidget {
           ),
           SliverPadding(
             padding: _side,
-            sliver: MoneyCardSliver(
-              count: list.length,
-              builder: (context, i) => Material(
+            sliver: MoneyCardSliver<MoneyUnread>(
+              rows: list,
+              id: (u) => u.id,
+              entrance: ref.watch(_memoProvider('unread')).entrance,
+              row: (u, _) => Material(
                 type: MaterialType.transparency,
                 child: MsgListRow(
                   leading: const MsgIconTile(icon: Icons.help_outline_rounded, tone: MsgTone.primary),
-                  title: list[i].sender,
-                  subtitle: list[i].text.split('\n').first,
-                  trailing: Text(formatRowDate(list[i].timeMs, now: now)),
-                  onTap: () => showUnread(context, list[i]),
+                  title: u.sender,
+                  subtitle: u.text.split('\n').first,
+                  trailing: Text(formatRowDate(u.timeMs, now: now)),
+                  onTap: () => showUnread(context, u),
                 ),
               ),
             ),
@@ -595,6 +687,7 @@ class MoneyHiddenPage extends ConsumerWidget {
 
     Widget action(String label, VoidCallback onTap) => TextButton(onPressed: onTap, child: Text(label));
     Widget row(MoneyRow r, String label, VoidCallback onTap) => MsgListRow(
+      key: ValueKey(r.id),
       title: '${signedMoney(r.amount, r.currency, r.incoming)}, ${rowTitle(r)}',
       subtitle: dayText(r.day, year: true),
       trailing: action(label, onTap),
@@ -617,6 +710,7 @@ class MoneyHiddenPage extends ConsumerWidget {
               [
                 for (final a in h.accounts)
                   MsgListRow(
+                    key: ValueKey('${a.bank} ${a.ending}'),
                     title: a.name ?? accountTitle(a.kind, a.ending),
                     subtitle: a.bank,
                     trailing: action('Unhide', () => back(() => api.hideAccount(a.bank, a.ending, false), 'Shown again')),
@@ -627,7 +721,7 @@ class MoneyHiddenPage extends ConsumerWidget {
               'Renamed',
               [
                 for (final m in h.renames)
-                  MsgListRow(title: m.to, subtitle: 'Was ${m.from}', trailing: action('Remove', () => back(() => api.removeRename(m.from), 'Name removed'))),
+                  MsgListRow(key: ValueKey(m.from), title: m.to, subtitle: 'Was ${m.from}', trailing: action('Remove', () => back(() => api.removeRename(m.from), 'Name removed'))),
               ],
             ),
           ];
@@ -636,16 +730,19 @@ class MoneyHiddenPage extends ConsumerWidget {
       slivers: [
         if (h != null && sections.every((s) => s.$2.isEmpty))
           const SliverToBoxAdapter(
-            child: MsgEmptyState(icon: Icons.visibility_outlined, title: 'Nothing hidden', description: 'What you leave out shows here.'),
+            child: StaggeredEntrance(
+              index: 0,
+              child: MsgEmptyState(icon: Icons.visibility_outlined, title: 'Nothing hidden', description: 'What you leave out shows here.'),
+            ),
           ),
         for (final (title, rows) in sections)
-          if (rows.isNotEmpty) ...[
-            _box(MsgSectionHeader(title: title), bottom: 0),
-            SliverPadding(
-              padding: _side.copyWith(bottom: MsgSpace.screenMargin),
-              sliver: MoneyCardSliver(count: rows.length, builder: (_, i) => Material(type: MaterialType.transparency, child: rows[i])),
-            ),
-          ],
+          ..._section<Widget>(
+            title,
+            rows,
+            entrance: ref.watch(_memoProvider('hidden')).entrance,
+            id: (w) => w.key!,
+            row: (w, _) => Material(type: MaterialType.transparency, child: w),
+          ),
       ],
     );
   }
