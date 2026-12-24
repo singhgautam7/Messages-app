@@ -59,6 +59,9 @@ class MessageList extends StatefulWidget {
 class _MessageListState extends State<MessageList> {
   static const _centre = ValueKey('older');
 
+  /// Between the newest message and the composer.
+  static const _gap = MsgSpace.md;
+
   /// Tiles are reused while their layout holds, so a list change does not rebuild them.
   final _tiles = <ValueNotifier<MessageRow>, (Object, Widget)>{};
   final _target = GlobalKey();
@@ -218,25 +221,52 @@ class _MessageListState extends State<MessageList> {
       ),
     );
 
-    // The boards' gap under the newest message. Outside the list: what comes before
-    // the centre starts below the screen, so a gap in there is not seen on opening.
-    return Padding(
-      padding: const EdgeInsets.only(bottom: ChatSize.padV),
-      child: CustomScrollView(
-        controller: widget.scroll,
-        reverse: true,
-        center: _centre,
-        // At the newest message the list stays there, so that what grows at the bottom pushes the rest up.
-        physics: widget.scrollable ? _PinNewest(() => c.newerCursor == null) : const NeverScrollableScrollPhysics(),
-        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.manual,
-        slivers: [
-          SliverToBoxAdapter(child: widget.footer),
-          // Before the centre: grows towards the bottom, index 0 at the centre.
-          sliver(count: newerCount, index: (i) => newerCount - 1 - i, childOf: (i) => i < newerCount ? newerCount - 1 - i : null),
-          sliver(key: _centre, count: c.older.length, index: (i) => newerCount + i, childOf: (i) => i >= newerCount ? i - newerCount : null),
-          if (widget.header != null && c.olderCursor == null) SliverToBoxAdapter(child: widget.header),
-        ],
-      ),
+    final slivers = [
+      const SliverToBoxAdapter(child: SizedBox(height: _gap)),
+      SliverToBoxAdapter(child: widget.footer),
+      // Before the centre: grows towards the bottom, index 0 at the centre.
+      sliver(count: newerCount, index: (i) => newerCount - 1 - i, childOf: (i) => i < newerCount ? newerCount - 1 - i : null),
+      sliver(key: _centre, count: c.older.length, index: (i) => newerCount + i, childOf: (i) => i >= newerCount ? i - newerCount : null),
+      if (widget.header != null && c.olderCursor == null) SliverToBoxAdapter(child: widget.header),
+    ];
+    final surface = Theme.of(context).colorScheme.surface;
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: LayoutBuilder(
+            builder: (context, box) => CustomScrollView(
+              controller: widget.scroll,
+              reverse: true,
+              center: _centre,
+              // What comes before the centre starts below the screen. This lifts it by the gap, so the gap is seen on opening.
+              anchor: box.maxHeight <= _gap ? 0 : _gap / box.maxHeight,
+              // At the newest message the list stays there, so that what grows at the bottom pushes the rest up.
+              physics: widget.scrollable ? _PinNewest(() => c.newerCursor == null) : const NeverScrollableScrollPhysics(),
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.manual,
+              slivers: slivers,
+            ),
+          ),
+        ),
+        // Messages melt into the composer, as under the save button of a form.
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          height: MsgSpace.xl,
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  // Slow at first: the newest message rests in the upper half and stays readable.
+                  colors: [for (final a in const [0.0, 0.06, 0.25, 0.56, 1.0]) surface.withValues(alpha: a)],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

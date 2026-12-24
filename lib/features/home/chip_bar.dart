@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart' hide Chip;
 import 'package:go_router/go_router.dart';
 
@@ -56,8 +54,10 @@ List<Chip> visibleChips(List<String> order, Map<Chip, ChipCount> counts, Chip cu
       if (c != Chip.government || (counts[c]?.totalChats ?? (current == c ? 1 : 0)) > 0) c,
 ];
 
-/// The right end where chips fade under the category button. The last chip can scroll clear of it.
-const _fade = 112.0;
+/// The right end of the row: the category button, and a short soft fade before its disc.
+/// The last chip can scroll clear of it.
+const _disc = MsgSpace.md + (MsgSpace.tapTarget + 40) / 2;
+const _fade = _disc + MsgSpace.lg;
 
 /// The chip row with its fade and the category button (boards Home, ChipSheet).
 class ChipBar extends StatefulWidget {
@@ -146,28 +146,15 @@ class _ChipBarState extends State<ChipBar> {
           bottom: 0,
           width: _fade,
           child: IgnorePointer(
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  left: 28,
-                  child: ClipRect(
-                    child: BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: 2.5, sigmaY: 2.5),
-                      child: const SizedBox.expand(),
-                    ),
-                  ),
+            // No blur filter: its edge is a hard line through the letters.
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  // Slow at both ends, so neither end of the fade shows as a line.
+                  colors: [for (final a in const [0.0, 0.16, 0.5, 0.84, 1.0]) cs.surface.withValues(alpha: a)],
+                  stops: [for (final t in const [0.0, 0.25, 0.5, 0.75, 1.0]) t * (_fade - _disc) / _fade],
                 ),
-                Positioned.fill(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [cs.surface.withValues(alpha: 0), cs.surface],
-                        stops: const [0, 0.56],
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ),

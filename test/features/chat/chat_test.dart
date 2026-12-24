@@ -284,6 +284,32 @@ void main() {
       await _done(t);
     });
 
+    testWidgets('no SIM: the card can be closed, and is back when a chat is opened again', (t) async {
+      const card = 'No SIM. You can read messages but not send.';
+      usePhone(t);
+      final e = engineWith([msg(1, 'hello')], info: chat(sub: null, simError: 'E-12'), sims: []);
+      await pumpChat(t, e);
+      await t.tap(find.byIcon(Icons.close_rounded));
+      await settleChat(t);
+      expect(find.text(card), findsNothing);
+      await _done(t);
+      await pumpChat(t, e);
+      expect(find.text(card), findsOneWidget);
+      await _done(t);
+    });
+
+    testWidgets('the newest message rests 12 dp above the field', (t) async {
+      usePhone(t);
+      final e = engineWith([for (var i = 1; i < 30; i++) msg(i, 'text $i')]);
+      await pumpChat(t, e);
+      final scroll = t.state<ScrollableState>(find.descendant(of: find.byType(CustomScrollView), matching: find.byType(Scrollable)).first).position;
+      expect(scroll.pixels, scroll.minScrollExtent);
+      final list = t.getRect(find.byType(CustomScrollView)).bottom;
+      double lowest() => [for (final r in t.renderObjectList<RenderBox>(find.descendant(of: find.byType(CustomScrollView), matching: find.byType(MsgAnimatedListItem)))) r.localToGlobal(r.size.bottomLeft(Offset.zero)).dy].reduce((a, b) => a > b ? a : b);
+      expect(list - lowest(), closeTo(12, 0.5));
+      await _done(t);
+    });
+
     testWidgets('ask each time: the sheet comes first, and dismissing it keeps the text', (t) async {
       usePhone(t);
       final e = engineWith([], info: chat(sub: null, ask: true, last: null));

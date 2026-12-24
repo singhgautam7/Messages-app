@@ -161,7 +161,7 @@ class Composer extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             MsgReveal(alignment: Alignment.bottomCenter, child: above),
-            MsgReveal(alignment: Alignment.bottomCenter, child: simLine ?? const SizedBox(key: ValueKey('nosim'), height: MsgSpace.sm)),
+            MsgReveal(alignment: Alignment.bottomCenter, child: simLine ?? (above == null ? null : const SizedBox(key: ValueKey('nosim'), height: MsgSpace.sm))),
             MsgReveal(
               child: counter == null
                   ? null

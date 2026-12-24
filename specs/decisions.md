@@ -4,6 +4,7 @@ Newest first. This file wins over every other spec. "User" means decided in chat
 
 | # | Decision | By | Notes |
 |---|---|---|---|
+| D45 | The chips fade out over 16 dp beside the category button, into the background and without a blur | **Owner, 24 Dec 2026** | Replaces the board's blurred fade, whose straight edge looked like a fault |
 | D44 | Every change in the UI is animated with Kuber's motion kit. `MsgReveal` is the widget for a part that comes, goes or turns into something else. The welcome plays once: category tiles fly into the icon | **Owner, 24 Dec 2026** | Off and Subtle are obeyed everywhere |
 | D43 | The composer has one round button, as Google Messages: a microphone while there is nothing to send, Send as soon as there is. The plus is a plain icon, the hint is "Message" | **Owner, 24 Dec 2026** | Replaces the board's microphone inside the field |
 | D42 | "Sender only" cannot be forced on Android's lock screen: Android's own switch decides. The app says so and opens that switch. Hiding the text in the notification itself while locked was not done: from Android 14 a sleeping app isn't told about the unlock, so texts would stay hidden in the shade afterwards | Claude, **owner to confirm** | Seen on Android 16 with a PIN |

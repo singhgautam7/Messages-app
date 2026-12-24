@@ -994,6 +994,9 @@ class _ChatPageState extends ConsumerState<ChatPage> with WidgetsBindingObserver
     onBlock: blocked ? null : () => _scam(row, choice: ScamChoice.block),
   );
 
+  /// The no SIM card was closed. It is back the next time a chat is opened.
+  bool _noSimClosed = false;
+
   /// The card's one line, read once for each message.
   final _scamLines = <int, Future<String>>{};
 
@@ -1080,6 +1083,7 @@ class _ChatPageState extends ConsumerState<ChatPage> with WidgetsBindingObserver
     final banner = status != null && !status.isDefault
         ? errorFor('E-02')
         : switch (info?.sim.errorId) {
+            'E-12' when _noSimClosed => null,
             final id? => errorFor(id, id == 'E-17' ? ['SIM ${info!.sim.slot ?? _slotOf(info.sim.subId) ?? 2}'] : null),
             _ => null,
           };
@@ -1131,7 +1135,11 @@ class _ChatPageState extends ConsumerState<ChatPage> with WidgetsBindingObserver
                         constraints: BoxConstraints(maxHeight: box.maxHeight / 4),
                         child: SingleChildScrollView(
                           padding: const EdgeInsets.fromLTRB(20, 0, 20, MsgSpace.sm),
-                          child: ProblemCard(error: banner, onAction: () => _fix(banner.fix)),
+                          child: ProblemCard(
+                            error: banner,
+                            onAction: () => _fix(banner.fix),
+                            onDismiss: status?.isDefault != false && info?.sim.errorId == 'E-12' ? () => setState(() => _noSimClosed = true) : null,
+                          ),
                         ),
                       ),
               ),
