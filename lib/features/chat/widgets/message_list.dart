@@ -184,20 +184,24 @@ class _MessageListState extends State<MessageList> {
       ),
     );
 
-    return CustomScrollView(
-      controller: widget.scroll,
-      reverse: true,
-      center: _centre,
-      physics: widget.scrollable ? null : const NeverScrollableScrollPhysics(),
-      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.manual,
-      slivers: [
-        const SliverToBoxAdapter(child: SizedBox(height: ChatSize.padV)),
-        SliverToBoxAdapter(child: widget.footer),
-        // Before the centre: grows towards the bottom, index 0 at the centre.
-        sliver(count: newerCount, index: (i) => newerCount - 1 - i, childOf: (i) => i < newerCount ? newerCount - 1 - i : null),
-        sliver(key: _centre, count: c.older.length, index: (i) => newerCount + i, childOf: (i) => i >= newerCount ? i - newerCount : null),
-        if (widget.header != null && c.olderCursor == null) SliverToBoxAdapter(child: widget.header),
-      ],
+    // The boards' gap under the newest message. Outside the list: what comes before
+    // the centre starts below the screen, so a gap in there is not seen on opening.
+    return Padding(
+      padding: const EdgeInsets.only(bottom: ChatSize.padV),
+      child: CustomScrollView(
+        controller: widget.scroll,
+        reverse: true,
+        center: _centre,
+        physics: widget.scrollable ? null : const NeverScrollableScrollPhysics(),
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.manual,
+        slivers: [
+          SliverToBoxAdapter(child: widget.footer),
+          // Before the centre: grows towards the bottom, index 0 at the centre.
+          sliver(count: newerCount, index: (i) => newerCount - 1 - i, childOf: (i) => i < newerCount ? newerCount - 1 - i : null),
+          sliver(key: _centre, count: c.older.length, index: (i) => newerCount + i, childOf: (i) => i >= newerCount ? i - newerCount : null),
+          if (widget.header != null && c.olderCursor == null) SliverToBoxAdapter(child: widget.header),
+        ],
+      ),
     );
   }
 }
