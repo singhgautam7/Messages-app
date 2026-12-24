@@ -18,7 +18,19 @@ import 'parcels_data.dart';
 /// Steps done, the one it is at (a truck), and those to come. All lit and ticked once delivered.
 /// A step forward or back is travelled: the line fills and the truck moves to its new place.
 class StepLine extends StatefulWidget {
-  const StepLine({required this.done, required this.steps, this.delivered = false, this.landing = false, super.key});
+  const StepLine({
+    required this.done,
+    required this.steps,
+    this.delivered = false,
+    this.landing = false,
+    this.icon = Icons.local_shipping_rounded,
+    this.trouble = false,
+    super.key,
+  });
+
+  /// What the step it is at shows, and whether something is wrong there (board CardStates).
+  final IconData icon;
+  final bool trouble;
   final int done;
   final int steps;
   final bool delivered;
@@ -40,7 +52,7 @@ class _StepLineState extends State<StepLine> {
     final t = context.msg;
     final delivered = widget.delivered;
     final steps = widget.steps;
-    final color = delivered ? t.moneyIn : t.delivery;
+    final color = delivered ? t.moneyIn : (widget.trouble ? t.problem : t.delivery);
     final last = delivered ? steps : widget.done;
     final level = MsgMotion.levelOf(context);
     final off = level == MotionLevel.off;
@@ -79,7 +91,7 @@ class _StepLineState extends State<StepLine> {
               ? null
               : delivered
               ? land(Icon(Icons.check_rounded, size: 18, color: cs.surface))
-              : Icon(Icons.local_shipping_rounded, size: 18, color: cs.surface),
+              : Icon(widget.icon, size: 18, color: cs.surface),
         );
       }
 
@@ -121,7 +133,7 @@ class _StepLineState extends State<StepLine> {
               PositionedDirectional(
                 start: (p - 1) * (12 + 2 * MsgSpace.xs + link),
                 top: 0,
-                child: circle(32, true, Icon(Icons.local_shipping_rounded, size: 18, color: cs.surface)),
+                child: circle(32, true, Icon(widget.icon, size: 18, color: cs.surface)),
               ),
             ],
           );
@@ -186,24 +198,36 @@ class DeliveryCard extends ConsumerWidget {
     final asking = card.state == ParcelsState.asking && !closing;
     final delivered = closing || card.status == ParcelStatusId.delivered;
     final leaving = ref.watch(leavingParcelProvider.select((id) => id == card.id));
-    final trouble = card.status == ParcelStatusId.failed || card.status == ParcelStatusId.returning;
+    final trouble = const {ParcelStatusId.failed, ParcelStatusId.returning, ParcelStatusId.delayed}.contains(card.status);
     final small = tt.bodySmall!.copyWith(color: cs.onSurfaceVariant);
     final days = at.difference(DateTime.fromMillisecondsSinceEpoch(card.lastMs)).inDays;
     final expected = closing ? null : expectedLine(card, now: at, h24: h24);
     final subtitle = asking ? 'No update for $days days' : card.subtitle;
 
-    // The time drops under the status when the two don't fit (board LargeDelivery).
-    Widget status(String text, Color color, String side) => Wrap(
-      alignment: WrapAlignment.spaceBetween,
-      crossAxisAlignment: WrapCrossAlignment.end,
-      spacing: MsgSpace.sm,
-      children: [
-        Text(text, style: tt.titleMedium!.copyWith(color: color, fontWeight: FontWeight.w700)),
-        Text(side, style: small),
-      ],
-    );
     // Side by side, or under each other at the large font sizes.
     final large = largeText(context);
+    // The time drops under the status when the two don't fit, and at large text under what is expected
+    // too (board LargeDelivery).
+    Widget status(String text, Color color, String side, [String? expected]) {
+      final title = Text(text, style: tt.titleMedium!.copyWith(color: color, fontWeight: FontWeight.w700));
+      final time = Text(side, style: small);
+      final under = expected == null ? null : Text(expected, style: tt.bodyMedium);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: large
+            ? [title, ?under, time]
+            : [
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.end,
+                  spacing: MsgSpace.sm,
+                  children: [title, time],
+                ),
+                ?under,
+              ],
+      );
+    }
+
     Widget beside(List<Widget> parts, {Widget? end}) => large
         ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: MsgSpace.sm, children: [...parts, if (end != null) Align(alignment: Alignment.centerRight, child: end)])
         : Row(spacing: MsgSpace.sm, children: [for (final p in parts) Expanded(child: p), ?end]);
@@ -247,6 +271,7 @@ class DeliveryCard extends ConsumerWidget {
 
     final tracking = card.tracking;
     final order = card.order;
+    final copied = tracking ?? order;
     final code = card.code;
     final cash = card.cashMinor;
     final surface = ParcelSurface(
@@ -278,8 +303,7 @@ press: PressKind.card,
                       ],
                     ),
                   ),
-                  if (actions)
-                    Transform.translate(
+                  Transform.translate(
                       offset: const Offset(MsgSpace.sm, -MsgSpace.xs),
                       child: AppIconButton(
                         icon: Icons.more_vert_rounded,
@@ -293,23 +317,31 @@ press: PressKind.card,
               part(
                 'steps',
                 !card.food && !asking && (closing || !_stopped.contains(card.status))
-                    ? StepLine(done: card.done, steps: card.steps, delivered: delivered, landing: closing)
+                    ? StepLine(
+                        done: card.done,
+                        steps: card.steps,
+                        delivered: delivered,
+                        landing: closing,
+                        trouble: trouble,
+                        icon: switch (card.status) {
+                          ParcelStatusId.delayed => Icons.schedule_rounded,
+                          ParcelStatusId.failed => Icons.priority_high_rounded,
+                          ParcelStatusId.readyForPickup => Icons.storefront_rounded,
+                          ParcelStatusId.pickupBooked => Icons.assignment_return_rounded,
+                          _ => Icons.local_shipping_rounded,
+                        },
+                      )
                     : null,
               ),
               part(
                 'status',
                 asking
                     ? status('Did this arrive?', t.problem, 'Last text ${weekDate(card.lastMs)}')
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          status(
-                            closing ? 'Delivered' : card.statusText,
-                            delivered ? t.moneyIn : (trouble ? t.problem : t.delivery),
-                            'As of ${statusTime(card.statusMs, now: at, h24: h24)}',
-                          ),
-                          if (expected != null) Text(expected, style: tt.bodyMedium),
-                        ],
+                    : status(
+                        closing ? 'Delivered' : card.statusText,
+                        delivered ? t.moneyIn : (trouble ? t.problem : t.delivery),
+                        'As of ${statusTime(card.statusMs, now: at, h24: h24)}',
+                        expected,
                       ),
                 (asking, closing, card.statusText, card.statusMs, expected),
               ),
@@ -385,13 +417,13 @@ press: PressKind.card,
                 !asking && !card.food && card.maybeId == null && (tracking != null || order != null)
                     ? beside(
                         [if (tracking != null) key('Tracking ID', tracking), if (order != null) key('Order', order)],
-                        end: tracking == null
+                        end: copied == null
                             ? null
                             : AppIconButton(
                                 icon: Icons.content_copy_rounded,
-                                semanticLabel: 'Copy tracking ID',
+                                semanticLabel: tracking == null ? 'Copy order ID' : 'Copy tracking ID',
                                 size: 36,
-                                onPressed: () => copyTracking(context, ref, tracking),
+                                onPressed: () => copyTracking(context, ref, copied, what: tracking == null ? 'Order ID' : 'Tracking ID'),
                               ),
                       )
                     : null,

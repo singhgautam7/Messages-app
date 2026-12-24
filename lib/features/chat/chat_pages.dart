@@ -5,85 +5,167 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/channel/api.g.dart';
 import '../../core/data/apis.dart';
+import '../../core/format/format.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/msg_app_bar.dart';
+import '../../shared/widgets/msg_choice.dart';
+import '../../shared/widgets/msg_list.dart';
 import '../../shared/widgets/msg_empty_state.dart';
 import '../../shared/widgets/person_avatar.dart';
 import '../compose/compose_api.dart';
 import 'widgets/chat_tokens.dart';
 import 'widgets/links.dart';
+import 'widgets/sender_avatar.dart';
+import 'widgets/sheets.dart' show chipNames;
 
 /// What a row of Chat details asks for. The chat page carries it out.
 enum DetailsChoice { call, contact, search, pin, notifications, sim, move, media, starred, block, delete }
 
 /// Board ChatDetails.
-class ChatDetailsPage extends StatelessWidget {
+class ChatDetailsPage extends ConsumerStatefulWidget {
   const ChatDetailsPage({required this.info, required this.category, super.key});
   final ChatInfo info;
-  final String category;
+
+  /// Of the newest received message. Null: nothing received.
+  final Chip? category;
+
+  @override
+  ConsumerState<ChatDetailsPage> createState() => _ChatDetailsPageState();
+}
+
+class _ChatDetailsPageState extends ConsumerState<ChatDetailsPage> {
+  late final _media = _count(starred: false);
+  late final _starred = _count(starred: true);
+
+  /// What the row leads to holds, or null when that is more than one read tells.
+  Future<int?> _count({required bool starred}) async {
+    Future<FoundPage> ask({bool links = false}) => ref.read(threadApiProvider).search(
+      SearchQuery(text: '', chatId: widget.info.chatId, unread: false, starred: starred, hasLink: links, hasAttachment: !starred && !links),
+      null,
+      100,
+    );
+    try {
+      if (starred) {
+        final page = await ask();
+        return page.total ?? (page.cursor == null ? page.rows.length : null);
+      }
+      var n = 0;
+      for (final links in [false, true]) {
+        final page = await ask(links: links);
+        if (page.cursor != null) return null;
+        for (final tab in MediaTab.values) {
+          if ((tab == MediaTab.links) == links) n += page.rows.fold(0, (sum, f) => sum + mediaOf(f.message, tab).length);
+        }
+      }
+      return n;
+    } catch (_) {
+      return null;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final info = widget.info;
+    final category = widget.category;
     void pick(DetailsChoice c) => Navigator.of(context).pop(c);
     final number = info.kind == SenderKind.number;
     final group = info.kind == SenderKind.group;
-    Widget row(IconData icon, String title, String? sub, DetailsChoice c, {Color? color}) => ListTile(
-      minTileHeight: 56,
-      contentPadding: const EdgeInsets.symmetric(horizontal: MsgSpace.screenMargin),
-      leading: Icon(icon, color: color ?? cs.onSurfaceVariant),
-      title: Text(title, style: theme.textTheme.titleMedium!.copyWith(color: color)),
-      subtitle: sub == null ? null : Text(sub),
+    final quiet = theme.textTheme.bodyMedium!.copyWith(color: cs.onSurfaceVariant);
+    Widget row(IconData icon, String title, DetailsChoice c, {String? sub, Widget? trailing}) => MsgListRow(
+      leading: MsgIconTile(icon: icon, tone: MsgTone.primary),
+      title: title,
+      titleLines: 2,
+      subtitle: sub,
+      subtitleLines: 3,
+      trailing: trailing,
+      minHeight: 64,
       onTap: () => pick(c),
     );
+    Widget counted(Future<int?> count) => FutureBuilder<int?>(
+      future: count,
+      builder: (context, snap) => Text(snap.data == null ? '' : formatCount(snap.data!), style: quiet.copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
+    );
+    final tiles = [
+      if (number) (Icons.call_outlined, 'Call', DetailsChoice.call),
+      if (number) (Icons.contacts_outlined, 'Contact', DetailsChoice.contact),
+      (Icons.search_rounded, 'Search', DetailsChoice.search),
+      (Icons.push_pin_outlined, info.pinned ? 'Unpin' : 'Pin', DetailsChoice.pin),
+    ];
     return Scaffold(
       backgroundColor: cs.surface,
       body: MsgHeaderPage(
-        header: MsgAppBar(showBack: true, title: 'Chat details'),
+        // The name under the avatar is the title.
+        header: MsgAppBar(showBack: true, title: ''),
         body: ListView(
-          padding: EdgeInsets.only(bottom: MsgSpace.xl + MediaQuery.paddingOf(context).bottom),
+          padding: EdgeInsets.fromLTRB(MsgSpace.screenMargin, 0, MsgSpace.screenMargin, MsgSpace.xl + MediaQuery.paddingOf(context).bottom),
           children: [
             MsgHeaderPage.gap(),
-            Center(child: PersonAvatar.sender(title: info.title, kind: info.kind, colorSeed: info.colorSeed, isContact: info.isContact, size: 72)),
-            const SizedBox(height: MsgSpace.md),
-            Text(info.title, textAlign: TextAlign.center, style: theme.textTheme.titleLarge),
-            if (!group && info.title != info.address) Text(info.address, textAlign: TextAlign.center, style: theme.textTheme.bodyMedium!.copyWith(color: cs.onSurfaceVariant)),
-            const SizedBox(height: MsgSpace.lg),
-            Wrap(
-              alignment: WrapAlignment.center,
-              spacing: MsgSpace.sm,
-              runSpacing: MsgSpace.sm,
+            Center(child: senderAvatar(title: info.title, kind: info.kind, colorSeed: info.colorSeed, isContact: info.isContact, chip: category, size: 88)),
+            const SizedBox(height: MsgSpace.sm),
+            Semantics(header: true, child: Text(info.title, textAlign: TextAlign.center, style: theme.textTheme.titleLarge!.copyWith(fontSize: 22, fontWeight: FontWeight.w700))),
+            if (!group && info.title != info.address) Text(info.address, textAlign: TextAlign.center, style: quiet),
+            const SizedBox(height: 20),
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: MsgSpace.sm,
+                children: [
+                  for (final (icon, label, c) in tiles)
+                    Expanded(
+                      child: MsgCard(
+                        padding: const EdgeInsets.symmetric(horizontal: MsgSpace.xs, vertical: 10),
+                        onTap: () => pick(c),
+                        child: Column(
+                          spacing: MsgSpace.xs,
+                          children: [
+                            Icon(icon, size: 22),
+                            FittedBox(fit: BoxFit.scaleDown, child: Text(label, style: theme.textTheme.labelMedium!.copyWith(fontWeight: FontWeight.w600))),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            if (group) ...[
+              const SizedBox(height: 20),
+              MsgGroup(
+                children: [
+                  for (final name in info.members)
+                    MsgListRow(leading: PersonAvatar(senderKey: name, name: name, size: ChatSize.avatar), title: name, minHeight: 64),
+                ],
+              ),
+            ],
+            const SizedBox(height: 20),
+            MsgGroup(
               children: [
-                for (final (icon, label, c) in [
-                  if (number) (Icons.call_outlined, 'Call', DetailsChoice.call),
-                  if (number) (Icons.person_outline_rounded, 'Contact', DetailsChoice.contact),
-                  (Icons.search_rounded, 'Search', DetailsChoice.search),
-                  (Icons.push_pin_outlined, info.pinned ? 'Unpin' : 'Pin', DetailsChoice.pin),
-                ])
-                  FilledButton.tonalIcon(
-                    onPressed: () => pick(c),
-                    icon: Icon(icon, size: 18),
-                    label: Text(label),
-                    style: FilledButton.styleFrom(minimumSize: const Size(MsgSpace.tapTarget, MsgSpace.tapTarget)),
-                  ),
+                row(Icons.notifications_outlined, 'Notifications', DetailsChoice.notifications, sub: 'Sound, vibration, pop-up'),
+                if (info.canReply)
+                  row(Icons.sim_card_outlined, 'SIM for this chat', DetailsChoice.sim,
+                      sub: 'Always send from one SIM', trailing: Text(info.sim.locked ? 'SIM ${info.sim.slot ?? ''}' : 'Not set', style: quiet)),
+                if (!group)
+                  row(Icons.category_outlined, 'Category', DetailsChoice.move,
+                      sub: info.isContact && category == Chip.personal ? 'Saved contacts go to Personal' : null,
+                      trailing: Text(chipNames[category] ?? 'Not set', style: quiet)),
               ],
             ),
-            if (group)
-              for (final name in info.members)
-                ListTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: MsgSpace.screenMargin),
-                  leading: PersonAvatar(senderKey: name, name: name, size: ChatSize.avatar),
-                  title: Text(name, style: theme.textTheme.titleMedium),
-                ),
-            const SizedBox(height: MsgSpace.md),
-            row(Icons.notifications_outlined, 'Notifications', 'Sound, vibration, pop-up', DetailsChoice.notifications),
-            if (info.canReply) row(Icons.sim_card_outlined, 'SIM for this chat', info.sim.locked ? 'SIM ${info.sim.slot ?? ''}' : 'Not set', DetailsChoice.sim),
-            if (!group) row(Icons.drive_file_move_outline, 'Category', category, DetailsChoice.move),
-            row(Icons.perm_media_outlined, 'Media and links', null, DetailsChoice.media),
-            row(Icons.star_border_rounded, 'Starred', null, DetailsChoice.starred),
-            row(Icons.block_rounded, info.blocked ? 'Unblock' : 'Block', info.blocked ? null : 'No notifications from ${info.title}', DetailsChoice.block),
-            row(Icons.delete_outline_rounded, 'Delete chat', 'Goes to the recycle bin', DetailsChoice.delete, color: cs.error),
+            const SizedBox(height: 20),
+            MsgGroup(
+              children: [
+                row(Icons.perm_media_outlined, 'Media and links', DetailsChoice.media, trailing: counted(_media)),
+                row(Icons.star_border_rounded, 'Starred', DetailsChoice.starred, trailing: counted(_starred)),
+              ],
+            ),
+            const SizedBox(height: 20),
+            MsgGroup(
+              children: [
+                row(Icons.block_rounded, info.blocked ? 'Unblock' : 'Block', DetailsChoice.block,
+                    sub: info.blocked ? null : 'No notifications from ${info.title}', trailing: const MsgChevron()),
+                row(Icons.delete_outlined, 'Delete chat', DetailsChoice.delete, sub: 'Goes to the recycle bin', trailing: const MsgChevron()),
+              ],
+            ),
           ],
         ),
       ),
@@ -202,12 +284,12 @@ class _MediaLinksPageState extends ConsumerState<MediaLinksPage> {
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: MsgSpace.screenMargin),
-                  child: Wrap(
-                    spacing: MsgSpace.sm,
-                    children: [
-                      for (final (tab, label) in const [(MediaTab.pictures, 'Pictures'), (MediaTab.audio, 'Audio'), (MediaTab.files, 'Files'), (MediaTab.links, 'Links')])
-                        ChoiceChip(label: Text(label), selected: _tab == tab, showCheckmark: false, onSelected: (_) => _choose(tab)),
-                    ],
+                  child: MsgChoice<MediaTab>(
+                    options: const [(MediaTab.pictures, 'Pictures'), (MediaTab.audio, 'Audio'), (MediaTab.files, 'Files'), (MediaTab.links, 'Links')],
+                    selected: _tab,
+                    onChanged: (tab) {
+                      if (tab != _tab) _choose(tab);
+                    },
                   ),
                 ),
               ),
@@ -224,7 +306,7 @@ class _MediaLinksPageState extends ConsumerState<MediaLinksPage> {
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(MsgSpace.screenMargin, MsgSpace.lg, MsgSpace.screenMargin, MsgSpace.sm),
-                    child: Text(month, style: theme.textTheme.labelMedium!.copyWith(color: cs.onSurfaceVariant)),
+                    child: Text(month, style: theme.textTheme.titleSmall!.copyWith(fontWeight: FontWeight.w700)),
                   ),
                 ),
                 if (_tab == MediaTab.pictures)

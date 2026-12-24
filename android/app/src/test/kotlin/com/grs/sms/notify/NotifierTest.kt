@@ -182,4 +182,51 @@ class NotifierTest {
             OnScreen.foreground = false
         }
     }
+
+    @Test fun anExpandedCodeSaysUntilWhenOnlyWhenTheTextSaysHowLong() {
+        fun sub(text: String): String {
+            h.notifier.post(Post(Category.OTP, "VM-BLUKRT-S", "VM-BLUKRT-S", text, 0, ref = 2, isOtp = true))
+            val view = h.only.bigContentView.apply(h.context, FrameLayout(h.context))
+            h.notifier.withdraw(h.shown.single().tag)
+            return view.findViewById<TextView>(R.id.sub).text.toString()
+        }
+        val time = android.text.format.DateFormat.getTimeFormat(h.context).format(java.util.Date(600_000))
+        assertEquals("From VM-BLUKRT-S. Works until $time", sub("482913 is your OTP. Valid for 10 minutes."))
+        assertEquals("From VM-BLUKRT-S. Works until $time", sub("482913 is your OTP, expires in 10 min."))
+        assertEquals("From VM-BLUKRT-S", sub("482913 is your OTP. Do not share it."))
+        assertEquals("From VM-BLUKRT-S", sub("482913 is your OTP, valid for 10 minutes. The link expires in 30 minutes."))
+    }
+
+    @Test fun theReplyBoxNamesTheSimOnlyWithTwo() {
+        fun hint(sims: Int, lock: Int? = null): String {
+            val notifier = Notifier(
+                h.context, h.settings,
+                sims = { (1..sims).map { com.grs.sms.sim.SimInfo(it, it, "SIM $it") } }, simLock = { lock }, later = { it() },
+            )
+            notifier.post(Post(Category.PERSONAL, "Asha", "+919800000001", "hi", 1, ref = 2, chatId = 3, subId = 2))
+            return h.only.actions[0].remoteInputs.single().label.toString().also { notifier.withdraw(h.shown.single().tag) }
+        }
+        assertEquals("Reply", hint(1))
+        assertEquals("Reply from SIM 2", hint(2))
+        assertEquals("Reply from SIM 1", hint(2, lock = 1))
+    }
+
+    @Test fun promotionsAreOneLineWithNoHeading() {
+        h.notifier.post(Post(Category.PROMOTIONAL, "VM-SHOPPY", "VM-SHOPPY", "sale", 1, ref = 6, chatId = 4))
+        assertEquals(null, h.only.extras.getCharSequence(Notification.EXTRA_TITLE))
+    }
+
+    @Test fun aParcelsPlainTextStartsWithACapital() {
+        h.notifier.parcel(1, ParcelLine(1, "Desk lamp", "Out for delivery", null, "today before 8 PM", 5, code = "7314"), silent = false)
+        assertEquals("Today before 8 PM. Code 7314", h.text(h.only))
+    }
+
+    @Test fun theLockedFullScreenAlertKeepsTheBankNameOff() {
+        com.grs.sms.Graph.settings.set("notify.lockScreen", "sender")
+        shadowOf(h.context.getSystemService(android.app.KeyguardManager::class.java)).setKeyguardLocked(true)
+        val post = Post(Category.TRANSACTIONS, "Northway Bank", "Northway Bank", "Rs 500 debited", 1)
+        val alert = org.robolectric.Robolectric.buildActivity(AlertActivity::class.java, AlertActivity.intent(h.context, post, "t", "−₹500")).setup().get()
+        fun text(id: Int) = alert.findViewById<TextView>(id).text.toString()
+        assertEquals(listOf("Messages", "New bank message", "Unlock to see it"), listOf(R.id.sender, R.id.amount, R.id.body).map(::text))
+    }
 }

@@ -16,12 +16,13 @@ import '../../core/format/format.dart';
 import '../../core/motion/motion.dart';
 import '../../core/settings/settings_store.dart';
 import '../../core/theme/app_theme.dart';
-import '../../shared/widgets/error_banner.dart';
+import '../../shared/widgets/msg_menu.dart';
 import '../../shared/widgets/msg_bottom_sheet.dart';
 import '../../shared/widgets/app_icon_button.dart';
 import '../../shared/widgets/timed_snackbar.dart';
 import '../compose/compose_api.dart';
 import '../compose/schedule_sheet.dart';
+import '../library/actions.dart' show moveTo;
 import 'chat_pages.dart';
 import 'widgets/attachments.dart';
 import 'widgets/chat_sheets.dart';
@@ -33,6 +34,7 @@ import 'widgets/composer.dart';
 import 'widgets/links.dart';
 import 'widgets/message_bubble.dart';
 import 'widgets/message_list.dart';
+import 'widgets/problem_card.dart';
 import 'widgets/select_text_page.dart';
 import 'widgets/sheets.dart';
 import 'widgets/thread_controller.dart';
@@ -582,8 +584,11 @@ class _ChatPageState extends ConsumerState<ChatPage> with WidgetsBindingObserver
   }
 
   Future<void> _selectText(MessageRow row) => Navigator.of(context).push(
-    msgRoute<void>(SelectTextPage(text: row.text, onCopy: (part) => _system.copy(part, row.otpCode != null))),
+    msgRoute<void>(SelectTextPage(text: row.text, onCopy: (part) => _system.copy(part, row.otpCode != null), onShare: _media.shareText)),
   );
+
+  @override
+  Future<void> remove(MessageRow row) => _delete([row.id]);
 
   @override
   ComposeController get audio => _compose;
@@ -665,20 +670,13 @@ class _ChatPageState extends ConsumerState<ChatPage> with WidgetsBindingObserver
         FocusManager.instance.primaryFocus?.unfocus();
         setState(() => _selected = {row.id});
       case MessageChoice.move:
-        final move = await showMsgSheet<MoveChoice>(
-          context,
-          builder: (_) => MoveSheet(number: info?.kind == SenderKind.number, current: row.chip, askScope: true),
-        );
-        if (move == null || !mounted) return;
-        final r = await _thread.moveMessage(row.id, move.chip, move.always);
-        if (!r.ok) return _report(r);
-        _undoable('Moved to ${chipNames[move.chip]}', r.id, (id) => _chats.undoMove(id));
-        await _list.changed([row.id]);
+        await _moveMessage(row);
       case MessageChoice.info:
         final parts = row.mms || row.text.isEmpty ? null : (await _send.count(row.text)).parts;
         if (!mounted || info == null) return;
         final other = info.title == info.address ? info.address : '${row.senderName ?? info.title}, ${info.address}';
-        await showMsgSheet<void>(context, builder: (_) => MessageInfoSheet(row: row, from: other, parts: parts, h24: _h24));
+        final move = await showMsgSheet<bool>(context, builder: (_) => MessageInfoSheet(row: row, from: other, parts: parts, h24: _h24));
+        if (move == true && mounted) await _moveMessage(row);
       case MessageChoice.report:
         context.push(Routes.report);
       case MessageChoice.retry:
@@ -696,6 +694,11 @@ class _ChatPageState extends ConsumerState<ChatPage> with WidgetsBindingObserver
   }
 
   // ── Delete, forward, move ──
+
+  Future<void> _moveMessage(MessageRow row) async {
+    final number = _list.info?.kind == SenderKind.number;
+    if (await moveTo(context, ref, messageId: row.id, mobile: number, current: row.chip)) await _list.changed([row.id]);
+  }
 
   void _undoable(String message, int? token, Future<Result> Function(int) undo) {
     if (!mounted) return;
@@ -815,6 +818,9 @@ class _ChatPageState extends ConsumerState<ChatPage> with WidgetsBindingObserver
 
   // ── Chat menu ──
 
+  /// Category of the newest received message.
+  Chip? get _chip => _list.all.where((n) => n.value.incoming).firstOrNull?.value.chip;
+
   Future<void> _menu(ChatMenu choice) async {
     final i = _list.info;
     if (i == null) return;
@@ -827,20 +833,10 @@ class _ChatPageState extends ConsumerState<ChatPage> with WidgetsBindingObserver
         final id = await Navigator.of(context).push(msgRoute<int>(MediaLinksPage(chatId: i.chatId, title: i.title)));
         if (id != null) await _jumpTo(id);
       case ChatMenu.details:
-        final chip = _list.all.where((n) => n.value.incoming).firstOrNull?.value.chip;
-        final pick = await Navigator.of(context).push(
-          msgRoute<DetailsChoice>(ChatDetailsPage(info: i, category: chipNames[chip] ?? 'Not set')),
-        );
+        final pick = await Navigator.of(context).push(msgRoute<DetailsChoice>(ChatDetailsPage(info: i, category: _chip)));
         if (pick != null && mounted) await _details(pick);
       case ChatMenu.move:
-        final move = await showMsgSheet<MoveChoice>(
-          context,
-          builder: (_) => MoveSheet(number: i.kind == SenderKind.number, current: null, askScope: false),
-        );
-        if (move == null) return;
-        final r = await _chats.moveChats([i.chatId], move.chip);
-        if (!r.ok) return _report(r);
-        _undoable('Moved to ${chipNames[move.chip]}', r.id, (id) => _chats.undoMove(id));
+        await moveTo(context, ref, chatIds: [i.chatId], mobile: i.kind == SenderKind.number, current: _chip);
       case ChatMenu.pin:
         await _chats.setPinned([i.chatId], !i.pinned);
       case ChatMenu.mute:
@@ -991,6 +987,16 @@ class _ChatPageState extends ConsumerState<ChatPage> with WidgetsBindingObserver
     await _loadScheduled();
   }
 
+  Widget? _scamBox(MessageRow row, bool blocked) => _ScamBox(
+    reason: _scamLines[row.id] ??= _thread.scamReasons(row.id).then(scamLine, onError: (Object _) => ''),
+    onWhy: () => _scam(row),
+    onNotSpam: () => _scam(row, choice: ScamChoice.notSpam),
+    onBlock: blocked ? null : () => _scam(row, choice: ScamChoice.block),
+  );
+
+  /// The card's one line, read once for each message.
+  final _scamLines = <int, Future<String>>{};
+
   Widget? _scheduledRows() {
     if (_scheduled.isEmpty || _list.newerCursor != null) return null;
     return Column(
@@ -1107,13 +1113,14 @@ class _ChatPageState extends ConsumerState<ChatPage> with WidgetsBindingObserver
                   child: selecting
                       ? _SelectionHeader(
                           count: _selected!.length,
+                          starred: _chosen.every((m) => m.starred),
                           onClose: () => setState(() => _selected = null),
                           onStar: () => _selection(MessageChoice.star),
                           onDelete: () => _selection(MessageChoice.delete),
                         )
                       : _search != null
                       ? _SearchHeader(field: _search!, starred: _starredOnly, onChanged: _runSearch, onClose: _closeSearch)
-                      : ChatHeader(info: info, onDial: () => _system.dial(info!.address), onMenu: _menu),
+                      : ChatHeader(info: info, chip: _chip, scam: scam != null, onDial: () => _system.dial(info!.address), onMenu: _menu),
                 ),
               ),
               MsgReveal(
@@ -1124,11 +1131,7 @@ class _ChatPageState extends ConsumerState<ChatPage> with WidgetsBindingObserver
                         constraints: BoxConstraints(maxHeight: box.maxHeight / 4),
                         child: SingleChildScrollView(
                           padding: const EdgeInsets.fromLTRB(20, 0, 20, MsgSpace.sm),
-                          child: ErrorBanner(
-                            message: banner.message,
-                            tone: ErrorBannerTone.warning,
-                            actions: [if (banner.button != null) ErrorBannerAction(banner.button!, () => _fix(banner.fix))],
-                          ),
+                          child: ProblemCard(error: banner, onAction: () => _fix(banner.fix)),
                         ),
                       ),
               ),
@@ -1141,7 +1144,7 @@ class _ChatPageState extends ConsumerState<ChatPage> with WidgetsBindingObserver
                       onPointerUp: _pointer,
                       onPointerCancel: _pointer,
                       // Its own context: only the list follows the keyboard's frames.
-                      child: Builder(builder: (context) => MediaQuery(
+                      child: SearchWords(words: _search?.text.trim() ?? '', child: Builder(builder: (context) => MediaQuery(
                         data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(MediaQuery.textScalerOf(context).scale(16) / 16 * size / 100)),
                         child: !_list.loaded
                             ? const SizedBox.expand()
@@ -1162,16 +1165,10 @@ class _ChatPageState extends ConsumerState<ChatPage> with WidgetsBindingObserver
                                 },
                                 scrollable: _pointers.length < 2,
                                 header: MsgReveal(
-                                  child: scam == null
-                                      ? null
-                                      : _ScamBox(
-                                          onWhy: () => _scam(scam),
-                                          onNotSpam: () => _scam(scam, choice: ScamChoice.notSpam),
-                                          onBlock: info?.blocked == true ? null : () => _scam(scam, choice: ScamChoice.block),
-                                        ),
+                                  child: scam == null ? null : _scamBox(scam, info?.blocked == true),
                                 ),
                               ),
-                      )),
+                      ))),
                     ),
                     // The first page, and a jump to a hit, fade in from the page's colour.
                     if (_list.loaded) Positioned.fill(key: ValueKey(('veil', _highlight)), child: const _Veil()),
@@ -1250,9 +1247,8 @@ class _ChatPageState extends ConsumerState<ChatPage> with WidgetsBindingObserver
       onSlideMic: _compose.slide,
       onReleaseMic: _compose.releaseRecording,
       replace: _compose.recordingSince == null ? null : RecordingBar(compose: _compose),
-      above: _compose.voice != null
-          ? ReviewBar(compose: _compose, onSend: () => _sendPictures('', voice: _compose.voice))
-          : _compose.dictating
+      panel: _compose.voice == null ? null : ReviewBar(compose: _compose, onSend: () => _sendPictures('', voice: _compose.voice)),
+      above: _compose.dictating
           ? DictatingBar(onDone: _media.stopDictation)
           : _compose.files.isNotEmpty || _compose.error != null
           ? AttachTray(compose: _compose, onChooseAgain: _attach)
@@ -1282,7 +1278,8 @@ class _Veil extends StatelessWidget {
 
 /// Board ChatScam.
 class _ScamBox extends StatelessWidget {
-  const _ScamBox({required this.onWhy, required this.onNotSpam, required this.onBlock});
+  const _ScamBox({required this.reason, required this.onWhy, required this.onNotSpam, required this.onBlock});
+  final Future<String> reason;
   final VoidCallback onWhy;
   final VoidCallback onNotSpam;
 
@@ -1298,26 +1295,42 @@ class _ScamBox extends StatelessWidget {
       margin: const EdgeInsets.fromLTRB(MsgSpace.lg, MsgSpace.sm, MsgSpace.lg, MsgSpace.xs),
       padding: const EdgeInsets.fromLTRB(MsgSpace.lg, ChatSize.padH, MsgSpace.sm, MsgSpace.xs),
       decoration: BoxDecoration(color: t.scamContainer, borderRadius: MsgShape.cardR),
-      child: Column(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: ChatSize.padV,
         children: [
-          Row(
-            spacing: ChatSize.padV,
-            children: [
-              Icon(Icons.gpp_maybe_outlined, color: t.onScamContainer),
-              Expanded(child: Text('Looks like a scam', style: theme.textTheme.titleMedium!.copyWith(color: t.onScamContainer, fontWeight: FontWeight.w700))),
-            ],
-          ),
-          Wrap(
-            children: [
-              TextButton(onPressed: onWhy, style: button, child: const Text('Why')),
-              TextButton(onPressed: onNotSpam, style: button, child: const Text('Not spam')),
-              MsgReveal(
-                axis: Axis.horizontal,
-                alignment: Alignment.centerLeft,
-                child: onBlock == null ? null : TextButton(onPressed: onBlock, style: button, child: const Text('Block')),
-              ),
-            ],
+          Icon(Icons.gpp_maybe_rounded, color: t.onScamContainer),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Looks like a scam', style: theme.textTheme.titleMedium!.copyWith(color: t.onScamContainer, fontWeight: FontWeight.w700)),
+                FutureBuilder(
+                  future: reason,
+                  builder: (context, snap) => MsgReveal(
+                    alignment: Alignment.topLeft,
+                    child: (snap.data ?? '').isEmpty
+                        ? null
+                        : Text(snap.data!, style: theme.textTheme.bodyMedium!.copyWith(color: t.onScamContainer)),
+                  ),
+                ),
+                // The first button's words line up with the title.
+                Transform.translate(
+                  offset: const Offset(-MsgSpace.md, 0),
+                  child: Wrap(
+                    children: [
+                      TextButton(onPressed: onWhy, style: button, child: const Text('Why')),
+                      TextButton(onPressed: onNotSpam, style: button, child: const Text('Not spam')),
+                      MsgReveal(
+                        axis: Axis.horizontal,
+                        alignment: Alignment.centerLeft,
+                        child: onBlock == null ? null : TextButton(onPressed: onBlock, style: button, child: const Text('Block')),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -1327,8 +1340,11 @@ class _ScamBox extends StatelessWidget {
 
 /// Board SelectMessages.
 class _SelectionHeader extends StatelessWidget {
-  const _SelectionHeader({required this.count, required this.onClose, required this.onStar, required this.onDelete});
+  const _SelectionHeader({required this.count, required this.starred, required this.onClose, required this.onStar, required this.onDelete});
   final int count;
+
+  /// Every ticked message is starred, so the menu takes the stars off.
+  final bool starred;
   final VoidCallback onClose;
   final VoidCallback onStar;
   final VoidCallback onDelete;
@@ -1352,8 +1368,22 @@ class _SelectionHeader extends StatelessWidget {
                   child: Text('$count selected', key: ValueKey(count), style: theme.textTheme.titleLarge),
                 ),
               ),
-              AppIconButton(icon: Icons.star_border_rounded, semanticLabel: 'Star', onPressed: onStar),
-              AppIconButton(icon: Icons.delete_outline_rounded, semanticLabel: 'Delete', onPressed: onDelete),
+              AppIconButton(icon: Icons.delete_outlined, semanticLabel: 'Delete', kind: AppIconButtonKind.danger, onPressed: onDelete),
+              Builder(
+                builder: (anchor) => AppIconButton(
+                  icon: Icons.more_vert_rounded,
+                  semanticLabel: 'More',
+                  onPressed: () async {
+                    final star = await showMsgMenu<bool>(
+                      context: anchor,
+                      entries: [
+                        MsgMenuEntry(value: true, label: starred ? 'Unstar' : 'Star', icon: starred ? Icons.star_rounded : Icons.star_border_rounded),
+                      ],
+                    );
+                    if (star == true) onStar();
+                  },
+                ),
+              ),
             ],
           ),
         ),
@@ -1374,34 +1404,42 @@ class _SelectionBar extends StatelessWidget {
       minimum: const EdgeInsets.only(bottom: MsgSpace.lg),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: MsgSpace.lg),
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 56),
-          width: double.infinity,
-          decoration: BoxDecoration(color: cs.inverseSurface, borderRadius: MsgShape.cardR),
-          // Wraps at a large font instead of running off the side.
-          child: Wrap(
-            alignment: WrapAlignment.spaceEvenly,
-            runAlignment: WrapAlignment.center,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              for (final (icon, label, c) in const [
-                (Icons.content_copy_rounded, 'Copy', MessageChoice.copy),
-                (Icons.shortcut_rounded, 'Forward', MessageChoice.forward),
-                (Icons.share_outlined, 'Share', MessageChoice.share),
-              ])
-                TextButton.icon(
-                  onPressed: () => onPick(c),
-                  icon: Icon(icon, size: 20),
-                  label: Text(label),
-                  style: TextButton.styleFrom(foregroundColor: cs.onInverseSurface, minimumSize: const Size(MsgSpace.tapTarget, MsgSpace.tapTarget)),
+        child: Center(
+          heightFactor: 1,
+          child: DecoratedBox(
+            decoration: BoxDecoration(borderRadius: MsgShape.fullR, boxShadow: MsgElevation.float(cs)),
+            child: Material(
+              color: cs.inverseSurface,
+              borderRadius: MsgShape.fullR,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: MsgSpace.sm, vertical: MsgSpace.xs),
+                // Wraps at a large font instead of running off the side.
+                child: Wrap(
+                  alignment: WrapAlignment.center,
+                  children: [
+                    for (final (icon, label, c) in const [
+                      (Icons.content_copy_rounded, 'Copy', MessageChoice.copy),
+                      (Icons.shortcut_rounded, 'Forward', MessageChoice.forward),
+                      (Icons.share_outlined, 'Share', MessageChoice.share),
+                    ])
+                      TextButton.icon(
+                        onPressed: () => onPick(c),
+                        icon: Icon(icon, size: 20),
+                        label: Text(label),
+                        style: TextButton.styleFrom(foregroundColor: cs.onInverseSurface, minimumSize: const Size(MsgSpace.tapTarget, MsgSpace.tapTarget)),
+                      ),
+                  ],
                 ),
-            ],
+              ),
+            ),
           ),
         ),
       ),
     );
   }
 }
+
+const _pill = OutlineInputBorder(borderRadius: MsgShape.fullR, borderSide: BorderSide.none);
 
 /// Board ChatSearch.
 class _SearchHeader extends StatelessWidget {
@@ -1426,7 +1464,26 @@ class _SearchHeader extends StatelessWidget {
                   autofocus: true,
                   textInputAction: TextInputAction.search,
                   onChanged: onChanged,
-                  decoration: const InputDecoration(hintText: 'Search in chat'),
+                  decoration: InputDecoration(
+                    hintText: 'Search in chat',
+                    // A pill, as on the board.
+                    border: _pill,
+                    enabledBorder: _pill,
+                    focusedBorder: _pill,
+                    suffixIcon: ValueListenableBuilder(
+                      valueListenable: field,
+                      builder: (context, value, _) => value.text.isEmpty
+                          ? const SizedBox.shrink()
+                          : IconButton(
+                              tooltip: 'Clear',
+                              icon: const Icon(Icons.close_rounded),
+                              onPressed: () {
+                                field.clear();
+                                onChanged('');
+                              },
+                            ),
+                    ),
+                  ),
                 ),
         ),
       ],
@@ -1443,7 +1500,10 @@ class _SearchBar extends StatelessWidget {
   final void Function(int by) onStep;
 
   @override
-  Widget build(BuildContext context) => SafeArea(
+  Widget build(BuildContext context) => Container(
+    decoration: BoxDecoration(border: Border(top: BorderSide(color: Theme.of(context).colorScheme.outlineVariant))),
+    padding: const EdgeInsets.only(top: MsgSpace.md),
+    child: SafeArea(
     top: false,
     minimum: const EdgeInsets.only(bottom: MsgSpace.lg),
     child: Padding(
@@ -1466,6 +1526,7 @@ class _SearchBar extends StatelessWidget {
           AppIconButton(icon: Icons.keyboard_arrow_down_rounded, semanticLabel: 'Newer match', onPressed: () => onStep(-1)),
         ],
       ),
+    ),
     ),
   );
 }

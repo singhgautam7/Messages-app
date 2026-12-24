@@ -1,23 +1,29 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Chip;
 import 'package:go_router/go_router.dart';
 
 import '../../../core/channel/api.g.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/app_icon_button.dart';
 import '../../../shared/widgets/msg_menu.dart';
-import '../../../shared/widgets/person_avatar.dart';
 import 'chat_tokens.dart';
+import 'sender_avatar.dart';
 
 enum ChatMenu { search, starred, media, details, move, pin, mute, archive, addContact, block, report, delete }
 
 /// Back, who, Call and the overflow.
 class ChatHeader extends StatelessWidget {
-  const ChatHeader({required this.info, required this.onMenu, required this.onDial, super.key});
+  const ChatHeader({required this.info, required this.onMenu, required this.onDial, this.chip, this.scam = false, super.key});
 
   /// Null until it arrives.
   final ChatInfo? info;
   final void Function(ChatMenu) onMenu;
   final VoidCallback onDial;
+
+  /// Of the newest received message.
+  final Chip? chip;
+
+  /// A message here looks like a scam.
+  final bool scam;
 
   Future<void> _menu(BuildContext context, ChatInfo i) async {
     final muted = i.mutedUntilMs != 0;
@@ -65,7 +71,7 @@ class ChatHeader extends StatelessWidget {
             if (i == null)
               const Spacer()
             else ...[
-              _Avatar(i),
+              senderAvatar(title: i.title, kind: i.kind, colorSeed: i.colorSeed, isContact: i.isContact, size: ChatSize.avatar, chip: chip, scam: scam),
               const SizedBox(width: ChatSize.tail),
               Expanded(
                 child: InkWell(
@@ -110,18 +116,4 @@ class ChatHeader extends StatelessWidget {
       ),
     );
   }
-}
-
-class _Avatar extends StatelessWidget {
-  const _Avatar(this.info);
-  final ChatInfo info;
-
-  @override
-  Widget build(BuildContext context) => PersonAvatar.sender(
-    title: info.title,
-    kind: info.kind,
-    colorSeed: info.colorSeed,
-    isContact: info.isContact,
-    size: ChatSize.avatar,
-  );
 }

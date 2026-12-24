@@ -20,10 +20,15 @@ List<MessageRow> meeraChat() => [
   msg(2, _meera[1], time: at(7, 20, 21)),
   msg(3, 'Did you eat something?', time: at(8, 13, 48), mine: true, state: MessageState.delivered),
   msg(4, 'Tell me once you reach', time: at(8, 13, 48), mine: true, state: MessageState.delivered),
-  msg(5, 'Yes, had lunch before leaving', time: at(8, 18, 32)),
-  msg(6, 'Reached! Call you after dinner', time: at(8, 18, 32)),
+  msg(5, 'Yes, had lunch before leaving', time: at(8, 18, 32), rule: 4),
+  msg(6, 'Reached! Call you after dinner', time: at(8, 18, 32), rule: 4),
   msg(7, 'Happy birthday!', time: at(8, 18, 33), mine: true, state: MessageState.queued, sendAt: at(9, 9)),
 ];
+
+FakeEngine _why(FakeEngine e) {
+  when(() => e.thread.scamReasons(any())).thenAnswer((_) async => [ScamReason(id: 'number'), ScamReason(id: 'link')]);
+  return e;
+}
 
 FakeEngine _bank() => engineWith(
   [
@@ -38,7 +43,7 @@ final _boards = <String, FakeEngine Function()>{
   'chat': () => engineWith(meeraChat(), info: chat(draft: 'Okay, eat well')),
   'chat_same_sim': () => engineWith(meeraChat(), info: chat(draft: 'Okay, eat well', sub: 1)),
   'chat_otp': () => engineWith(
-    [msg(1, '482913 is your OTP to pay Rs.1,299 at BlueKart. Valid for 10 minutes. Do not share it with anyone.', time: at(8, 18, 38), otp: '482913', chip: Chip.otp)],
+    [msg(1, '482913 is your OTP to pay Rs.1,299 at BlueKart. Valid for 10 minutes. Do not share it with anyone.', time: at(8, 18, 38), otp: '482913', otpFor: '₹1,299 at BlueKart', chip: Chip.otp)],
     info: chat(title: 'VM-BLUKRT-S', address: 'VM-BLUKRT-S', kind: SenderKind.letters, canReply: false),
   ),
   'chat_bank': _bank,
@@ -49,10 +54,10 @@ final _boards = <String, FakeEngine Function()>{
     ],
     info: chat(title: 'VM-SWFTEX-S', address: 'VM-SWFTEX-S', kind: SenderKind.letters, canReply: false),
   ),
-  'chat_scam': () => engineWith(
+  'chat_scam': () => _why(engineWith(
     [msg(1, 'SwiftEx: delivery failed. Pay Rs.25 to reschedule: http://swiftex-help.example.net', time: at(8, 11, 42), sim: 2, scam: true)],
-    info: chat(title: '+91 90000 00113', address: '+91 90000 00113', last: 2),
-  ),
+    info: chat(title: '+91 90000 00113', address: '+91 90000 00113', last: 2, isContact: false),
+  )),
   'chat_group': () => engineWith(
     [
       msg(1, 'I will drive', time: at(8, 12, 40), sender: 'Ravi Kumar'),

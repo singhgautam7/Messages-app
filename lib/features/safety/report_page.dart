@@ -3,7 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/app_button.dart';
-import '../../shared/widgets/msg_chips.dart';
+import '../../core/utils/locale_font.dart';
+import '../../shared/widgets/msg_choice.dart';
 import '../../shared/widgets/msg_list.dart';
 import '../../shared/widgets/timed_snackbar.dart';
 import 'page_frame.dart';
@@ -52,9 +53,11 @@ class _ReportPageState extends ConsumerState<ReportPage> {
     }
     return SafetyFrame(
       title: 'Report a problem',
+      closeIcon: true,
       bottom: [
         AppButton(
           label: 'Open email',
+          icon: Icons.open_in_new_rounded,
           type: AppButtonType.primary,
           fullWidth: true,
           onPressed: info == null
@@ -68,21 +71,13 @@ class _ReportPageState extends ConsumerState<ReportPage> {
         ),
       ],
       children: [
-        Wrap(
-          spacing: MsgSpace.sm,
-          children: [
-            for (final kind in reportKinds)
-              MsgChip(
-                label: kind,
-                selected: kind == _kind,
-                emphasis: true,
-                showCheck: false,
-                onTap: () => setState(() {
-                  _kind = kind;
-                  _edited = false;
-                }),
-              ),
-          ],
+        MsgChoice<String>(
+          options: [for (final kind in reportKinds) (kind, kind)],
+          selected: _kind,
+          onChanged: (kind) => setState(() {
+            _kind = kind;
+            _edited = false;
+          }),
         ),
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -98,12 +93,32 @@ class _ReportPageState extends ConsumerState<ReportPage> {
             ),
           ],
         ),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: MsgSpace.sm,
+        MsgGroup(
           children: [
-            Text('This is what gets sent. You can edit it.', style: tt.bodySmall!.copyWith(color: cs.onSurfaceVariant)),
-            TextField(controller: _body, maxLines: null, style: tt.bodyMedium, onChanged: (_) => _edited = true),
+            Padding(
+              padding: const EdgeInsets.all(MsgSpace.lg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: MsgSpace.sm,
+                children: [
+                  Text('This is what gets sent. You can edit it.', style: tt.bodySmall!.copyWith(color: cs.onSurfaceVariant)),
+                  TextField(
+                    controller: _body,
+                    maxLines: null,
+                    style: monoFont(fontSize: tt.bodySmall!.fontSize! + 1, height: 20 / 13, color: cs.onSurface),
+                    decoration: const InputDecoration(
+                      isDense: true,
+                      filled: false,
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                    onChanged: (_) => _edited = true,
+                  ),
+                ],
+              ),
+            ),
           ],
         ),
         const MsgInfoLine(icon: Icons.mail_outline_rounded, text: 'Opens your email app. You send it yourself.'),

@@ -42,7 +42,7 @@ class MoneyGroupSwitch extends ConsumerWidget {
             child: Row(
               spacing: MsgSpace.md,
               children: [
-                Icon(Icons.account_balance_rounded, color: theme.colorScheme.onSurfaceVariant),
+                Icon(Icons.account_balance_outlined, color: theme.colorScheme.onSurfaceVariant),
                 Expanded(child: Text('Group by bank', style: theme.textTheme.titleMedium)),
                 Switch(value: on, onChanged: flip),
               ],
@@ -65,27 +65,36 @@ class MoneyHomeSliver extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(moneyHomeProvider);
     final home = async.valueOrNull;
+    // Skeleton, error and content are one place, so that each turns into the next.
+    Widget page(Widget child) => SliverPadding(
+      padding: const EdgeInsets.fromLTRB(MsgSpace.screenMargin, 0, MsgSpace.screenMargin, MsgSpace.md),
+      sliver: SliverToBoxAdapter(child: MsgReveal(child: child)),
+    );
     if (home == null) {
-      return SliverToBoxAdapter(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: MsgSpace.screenMargin),
-          child: async.hasError
-              ? const Text("Couldn't read your bank messages.")
-              : const Column(spacing: MsgSpace.md, children: [MsgSkeleton(height: 120), MsgSkeleton(height: 72), MsgSkeleton(height: 72)]),
-        ),
+      return page(
+        async.hasError
+            ? const SizedBox(key: ValueKey('error'), width: double.infinity, child: Text("Couldn't read your bank messages."))
+            : const Column(
+                key: ValueKey('loading'),
+                spacing: MsgSpace.md,
+                children: [MsgSkeleton(height: 120), MsgSkeleton(height: 72), MsgSkeleton(height: 72)],
+              ),
       );
     }
     if (home.empty && home.hidden == 0 && home.readingTotal == null) {
-      return SliverFillRemaining(
-        hasScrollBody: false,
-        child: StaggeredEntrance(
-          index: 0,
-          child: MsgEmptyState(
-            icon: Icons.account_balance_rounded,
-            title: 'No bank messages found yet',
-            description: 'When your bank texts you, its accounts show here.',
-            actionLabel: 'Show messages',
-            onAction: () => ref.read(moneyGroupProvider.notifier).set(false),
+      return SliverPadding(
+        padding: const EdgeInsets.only(top: MsgSpace.xl),
+        sliver: SliverToBoxAdapter(
+          child: StaggeredEntrance(
+            index: 0,
+            child: MsgEmptyState(
+              icon: Icons.account_balance_outlined,
+              title: 'No bank messages found yet',
+              description: 'When your bank texts you, its accounts show here.',
+              actionLabel: 'Show messages',
+              actionIcon: null,
+              onAction: () => ref.read(moneyGroupProvider.notifier).set(false),
+            ),
           ),
         ),
       );
@@ -126,7 +135,8 @@ class MoneyHomeSliver extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (banks.isNotEmpty) gapped(section('Banks', banksCard(banks))),
+            // While the messages are read, the banks stand under the progress with no heading (board TxParsing).
+            if (banks.isNotEmpty) gapped(soFar ? banksCard(banks) : section('Banks', banksCard(banks))),
             if (wallets.isNotEmpty) gapped(section('Wallets and payment senders', banksCard(wallets))),
             if (unknown.isNotEmpty) gapped(section('Unknown senders', banksCard(unknown))),
           ],
@@ -155,11 +165,11 @@ class MoneyHomeSliver extends ConsumerWidget {
       MsgReveal(child: soFar ? gapped(const _FromSms()) : null),
     ];
     final entrance = ref.watch(_entranceProvider);
-    return SliverPadding(
-      padding: const EdgeInsets.fromLTRB(MsgSpace.screenMargin, 0, MsgSpace.screenMargin, MsgSpace.md),
-      sliver: SliverList.builder(
-        itemCount: children.length,
-        itemBuilder: (_, i) => StaggeredEntrance(index: i, animate: entrance.fresh(), child: children[i]),
+    return page(
+      Column(
+        key: const ValueKey('content'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [for (final (i, c) in children.indexed) StaggeredEntrance(index: i, animate: entrance.fresh(), child: c)],
       ),
     );
   }
@@ -245,7 +255,9 @@ class _MonthCard extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Wrap(
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
             alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
@@ -288,7 +300,7 @@ class _MonthCard extends ConsumerWidget {
                 ),
               ),
             ],
-          ),
+          )),
           // Another month's figures roll into place.
           MoneyTotalsBlock(home.totals),
         ],
@@ -322,6 +334,8 @@ class _Reading extends StatelessWidget {
             builder: (context, value, _) => LinearProgressIndicator(
               value: value,
               minHeight: 4,
+              trackGap: 0,
+              stopIndicatorRadius: 0,
               borderRadius: MsgShape.fullR,
               backgroundColor: theme.colorScheme.surfaceContainerHighest,
             ),
@@ -439,7 +453,7 @@ press: PressKind.row,
             spacing: MsgSpace.md,
             children: [
               if (past)
-                MsgIconTile(icon: due.state == 2 ? Icons.check_rounded : Icons.help_outline_rounded, tone: MsgTone.primary)
+                MsgIconTile(icon: due.state == 2 ? Icons.check_circle_outline_rounded : Icons.help_outline_rounded, tone: MsgTone.primary)
               else
                 Container(
                   constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
@@ -471,7 +485,8 @@ press: PressKind.row,
               ),
               Text(
                 moneyText(due.amount, due.currency),
-                style: theme.textTheme.titleSmall!.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+                style: (past ? theme.textTheme.bodyMedium!.copyWith(color: cs.onSurfaceVariant) : theme.textTheme.titleSmall!)
+                    .copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
               ),
             ],
           ),

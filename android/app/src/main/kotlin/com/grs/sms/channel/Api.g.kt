@@ -590,7 +590,9 @@ data class ChatRow (
   val scheduledMs: Long? = null,
   val otpCode: String? = null,
   /** The message the row shows. Opening the chat scrolls to it. */
-  val messageId: Long
+  val messageId: Long,
+  /** Category of the newest message, for a business sender's icon. */
+  val chip: Chip? = null
 )
  {
   override fun toString() = "ChatRow"
@@ -615,7 +617,8 @@ data class ChatRow (
       val scheduledMs = pigeonVar_list[16] as Long?
       val otpCode = pigeonVar_list[17] as String?
       val messageId = pigeonVar_list[18] as Long
-      return ChatRow(chatId, title, kind, colorSeed, photoUri, isContact, preview, previewSender, draft, timeMs, unread, simSlots, pinned, muted, scam, errorId, scheduledMs, otpCode, messageId)
+      val chip = pigeonVar_list[19] as Chip?
+      return ChatRow(chatId, title, kind, colorSeed, photoUri, isContact, preview, previewSender, draft, timeMs, unread, simSlots, pinned, muted, scam, errorId, scheduledMs, otpCode, messageId, chip)
     }
   }
   fun toList(): List<Any?> {
@@ -639,6 +642,7 @@ data class ChatRow (
       scheduledMs,
       otpCode,
       messageId,
+      chip,
     )
   }
   override fun equals(other: Any?): Boolean {
@@ -649,7 +653,7 @@ data class ChatRow (
       return true
     }
     val other = other as ChatRow
-    return ApiPigeonUtils.deepEquals(this.chatId, other.chatId) && ApiPigeonUtils.deepEquals(this.title, other.title) && ApiPigeonUtils.deepEquals(this.kind, other.kind) && ApiPigeonUtils.deepEquals(this.colorSeed, other.colorSeed) && ApiPigeonUtils.deepEquals(this.photoUri, other.photoUri) && ApiPigeonUtils.deepEquals(this.isContact, other.isContact) && ApiPigeonUtils.deepEquals(this.preview, other.preview) && ApiPigeonUtils.deepEquals(this.previewSender, other.previewSender) && ApiPigeonUtils.deepEquals(this.draft, other.draft) && ApiPigeonUtils.deepEquals(this.timeMs, other.timeMs) && ApiPigeonUtils.deepEquals(this.unread, other.unread) && ApiPigeonUtils.deepEquals(this.simSlots, other.simSlots) && ApiPigeonUtils.deepEquals(this.pinned, other.pinned) && ApiPigeonUtils.deepEquals(this.muted, other.muted) && ApiPigeonUtils.deepEquals(this.scam, other.scam) && ApiPigeonUtils.deepEquals(this.errorId, other.errorId) && ApiPigeonUtils.deepEquals(this.scheduledMs, other.scheduledMs) && ApiPigeonUtils.deepEquals(this.otpCode, other.otpCode) && ApiPigeonUtils.deepEquals(this.messageId, other.messageId)
+    return ApiPigeonUtils.deepEquals(this.chatId, other.chatId) && ApiPigeonUtils.deepEquals(this.title, other.title) && ApiPigeonUtils.deepEquals(this.kind, other.kind) && ApiPigeonUtils.deepEquals(this.colorSeed, other.colorSeed) && ApiPigeonUtils.deepEquals(this.photoUri, other.photoUri) && ApiPigeonUtils.deepEquals(this.isContact, other.isContact) && ApiPigeonUtils.deepEquals(this.preview, other.preview) && ApiPigeonUtils.deepEquals(this.previewSender, other.previewSender) && ApiPigeonUtils.deepEquals(this.draft, other.draft) && ApiPigeonUtils.deepEquals(this.timeMs, other.timeMs) && ApiPigeonUtils.deepEquals(this.unread, other.unread) && ApiPigeonUtils.deepEquals(this.simSlots, other.simSlots) && ApiPigeonUtils.deepEquals(this.pinned, other.pinned) && ApiPigeonUtils.deepEquals(this.muted, other.muted) && ApiPigeonUtils.deepEquals(this.scam, other.scam) && ApiPigeonUtils.deepEquals(this.errorId, other.errorId) && ApiPigeonUtils.deepEquals(this.scheduledMs, other.scheduledMs) && ApiPigeonUtils.deepEquals(this.otpCode, other.otpCode) && ApiPigeonUtils.deepEquals(this.messageId, other.messageId) && ApiPigeonUtils.deepEquals(this.chip, other.chip)
   }
 
   override fun hashCode(): Int {
@@ -673,6 +677,7 @@ data class ChatRow (
     result = 31 * result + ApiPigeonUtils.deepHash(this.scheduledMs)
     result = 31 * result + ApiPigeonUtils.deepHash(this.otpCode)
     result = 31 * result + ApiPigeonUtils.deepHash(this.messageId)
+    result = 31 * result + ApiPigeonUtils.deepHash(this.chip)
     return result
   }
 }
@@ -1488,7 +1493,11 @@ data class MessageRow (
   val expiresMs: Long? = null,
   val attachments: List<Attachment>,
   /** While the send delay runs. */
-  val sendAtMs: Long? = null
+  val sendAtMs: Long? = null,
+  /** Which row of specs/engine.md, "Sorting order", chose the category. Received messages only. */
+  val rule: Long? = null,
+  /** "₹1,299 at BlueKart", under a code that pays for something. */
+  val otpFor: String? = null
 )
  {
   override fun toString() = "MessageRow"
@@ -1513,7 +1522,9 @@ data class MessageRow (
       val expiresMs = pigeonVar_list[16] as Long?
       val attachments = pigeonVar_list[17] as List<Attachment>
       val sendAtMs = pigeonVar_list[18] as Long?
-      return MessageRow(id, incoming, text, timeMs, sentMs, chip, state, errorId, simSlot, senderName, starred, scam, otpCode, mms, picture, pictureBytes, expiresMs, attachments, sendAtMs)
+      val rule = pigeonVar_list[19] as Long?
+      val otpFor = pigeonVar_list[20] as String?
+      return MessageRow(id, incoming, text, timeMs, sentMs, chip, state, errorId, simSlot, senderName, starred, scam, otpCode, mms, picture, pictureBytes, expiresMs, attachments, sendAtMs, rule, otpFor)
     }
   }
   fun toList(): List<Any?> {
@@ -1537,6 +1548,8 @@ data class MessageRow (
       expiresMs,
       attachments,
       sendAtMs,
+      rule,
+      otpFor,
     )
   }
   override fun equals(other: Any?): Boolean {
@@ -1547,7 +1560,7 @@ data class MessageRow (
       return true
     }
     val other = other as MessageRow
-    return ApiPigeonUtils.deepEquals(this.id, other.id) && ApiPigeonUtils.deepEquals(this.incoming, other.incoming) && ApiPigeonUtils.deepEquals(this.text, other.text) && ApiPigeonUtils.deepEquals(this.timeMs, other.timeMs) && ApiPigeonUtils.deepEquals(this.sentMs, other.sentMs) && ApiPigeonUtils.deepEquals(this.chip, other.chip) && ApiPigeonUtils.deepEquals(this.state, other.state) && ApiPigeonUtils.deepEquals(this.errorId, other.errorId) && ApiPigeonUtils.deepEquals(this.simSlot, other.simSlot) && ApiPigeonUtils.deepEquals(this.senderName, other.senderName) && ApiPigeonUtils.deepEquals(this.starred, other.starred) && ApiPigeonUtils.deepEquals(this.scam, other.scam) && ApiPigeonUtils.deepEquals(this.otpCode, other.otpCode) && ApiPigeonUtils.deepEquals(this.mms, other.mms) && ApiPigeonUtils.deepEquals(this.picture, other.picture) && ApiPigeonUtils.deepEquals(this.pictureBytes, other.pictureBytes) && ApiPigeonUtils.deepEquals(this.expiresMs, other.expiresMs) && ApiPigeonUtils.deepEquals(this.attachments, other.attachments) && ApiPigeonUtils.deepEquals(this.sendAtMs, other.sendAtMs)
+    return ApiPigeonUtils.deepEquals(this.id, other.id) && ApiPigeonUtils.deepEquals(this.incoming, other.incoming) && ApiPigeonUtils.deepEquals(this.text, other.text) && ApiPigeonUtils.deepEquals(this.timeMs, other.timeMs) && ApiPigeonUtils.deepEquals(this.sentMs, other.sentMs) && ApiPigeonUtils.deepEquals(this.chip, other.chip) && ApiPigeonUtils.deepEquals(this.state, other.state) && ApiPigeonUtils.deepEquals(this.errorId, other.errorId) && ApiPigeonUtils.deepEquals(this.simSlot, other.simSlot) && ApiPigeonUtils.deepEquals(this.senderName, other.senderName) && ApiPigeonUtils.deepEquals(this.starred, other.starred) && ApiPigeonUtils.deepEquals(this.scam, other.scam) && ApiPigeonUtils.deepEquals(this.otpCode, other.otpCode) && ApiPigeonUtils.deepEquals(this.mms, other.mms) && ApiPigeonUtils.deepEquals(this.picture, other.picture) && ApiPigeonUtils.deepEquals(this.pictureBytes, other.pictureBytes) && ApiPigeonUtils.deepEquals(this.expiresMs, other.expiresMs) && ApiPigeonUtils.deepEquals(this.attachments, other.attachments) && ApiPigeonUtils.deepEquals(this.sendAtMs, other.sendAtMs) && ApiPigeonUtils.deepEquals(this.rule, other.rule) && ApiPigeonUtils.deepEquals(this.otpFor, other.otpFor)
   }
 
   override fun hashCode(): Int {
@@ -1571,6 +1584,8 @@ data class MessageRow (
     result = 31 * result + ApiPigeonUtils.deepHash(this.expiresMs)
     result = 31 * result + ApiPigeonUtils.deepHash(this.attachments)
     result = 31 * result + ApiPigeonUtils.deepHash(this.sendAtMs)
+    result = 31 * result + ApiPigeonUtils.deepHash(this.rule)
+    result = 31 * result + ApiPigeonUtils.deepHash(this.otpFor)
     return result
   }
 }

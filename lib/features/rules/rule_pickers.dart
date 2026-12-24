@@ -10,7 +10,9 @@ import '../../core/motion/motion.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/app_button.dart';
 import '../../shared/widgets/msg_bottom_sheet.dart';
+import '../../shared/widgets/msg_list.dart';
 import '../home/chip_bar.dart' show chipIcons, chipLabels;
+import '../settings/setting_rows.dart' show RowShell;
 import 'rules_data.dart';
 
 /// The six of board R5, each at most once in a rule.
@@ -35,21 +37,12 @@ const _about = {
 };
 
 const conditionIcons = {
-  RuleCondition.sender: Icons.person_rounded,
-  RuleCondition.chip: Icons.label_rounded,
-  RuleCondition.words: Icons.text_fields_rounded,
+  RuleCondition.sender: Icons.person_outline_rounded,
+  RuleCondition.chip: Icons.category_outlined,
+  RuleCondition.words: Icons.abc_rounded,
   RuleCondition.amount: Icons.currency_rupee_rounded,
-  RuleCondition.sim: Icons.sim_card_rounded,
+  RuleCondition.sim: Icons.sim_card_outlined,
   RuleCondition.time: Icons.schedule_rounded,
-};
-
-bool _has(RulesRule r, RuleCondition c) => switch (c) {
-  RuleCondition.sender => r.sender != null,
-  RuleCondition.chip => r.chip != null,
-  RuleCondition.words => r.words != null,
-  RuleCondition.amount => r.amountAbove != null,
-  RuleCondition.sim => r.sim != null,
-  RuleCondition.time => r.fromMinute != null,
 };
 
 void clearCondition(RulesRule r, RuleCondition c) {
@@ -106,13 +99,26 @@ class _Choice<T> extends StatelessWidget {
   );
 }
 
-/// Board R5.
-Future<RuleCondition?> pickCondition(BuildContext context, RulesRule rule) => showMsgSheet<RuleCondition>(
+/// Board R5: all six, always. Picking one the rule already has changes it.
+Future<RuleCondition?> pickCondition(BuildContext context) => showMsgSheet<RuleCondition>(
   context,
-  builder: (_) => _Choice<RuleCondition>('When', [
-    for (final c in RuleCondition.values)
-      if (!_has(rule, c)) (c, conditionIcons[c]!, conditionLabels[c]!, _about[c]),
-  ]),
+  builder: (sheet) => MsgBottomSheet(
+    title: 'When',
+    showClose: false,
+    child: MsgGroup(
+      children: [
+        for (final c in RuleCondition.values)
+          RowShell(
+            // The board's amount row has a banknote; the editor's has the rupee.
+            icon: c == RuleCondition.amount ? Icons.payments_outlined : conditionIcons[c],
+            label: conditionLabels[c]!,
+            line: _about[c],
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => sheet.pop(c),
+          ),
+      ],
+    ),
+  ),
 );
 
 /// Asks for one condition's value and puts it in [rule]. Backing out changes nothing.
@@ -238,7 +244,8 @@ class _SenderSheetState extends ConsumerState<_SenderSheet> {
       builder: (context, snapshot) {
         final rows = snapshot.data?.rows;
         // The wheel turns into the chats.
-        Widget faded(Widget child) => MsgReveal(child: KeyedSubtree(key: ValueKey(rows == null), child: child));
+        Widget faded(Widget child) =>
+            MsgReveal(child: KeyedSubtree(key: ValueKey((rows == null, snapshot.hasError)), child: child));
         if (rows == null) {
           return faded(SizedBox(
             height: 120,

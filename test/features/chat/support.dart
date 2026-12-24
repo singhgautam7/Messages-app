@@ -44,6 +44,8 @@ MessageRow msg(
   int? pictureBytes,
   int? expires,
   int? sendAt,
+  int? rule,
+  String? otpFor,
   Chip chip = Chip.personal,
   List<Attachment>? attachments,
 }) => MessageRow(
@@ -66,6 +68,8 @@ MessageRow msg(
   expiresMs: expires,
   attachments: attachments ?? [],
   sendAtMs: sendAt,
+  rule: rule,
+  otpFor: otpFor,
 );
 
 ChatInfo chat({
@@ -81,13 +85,14 @@ ChatInfo chat({
   bool locked = false,
   bool ask = false,
   String? simError,
+  bool? isContact,
 }) => ChatInfo(
   chatId: 1,
   title: title,
   address: address,
   kind: kind,
   colorSeed: 0,
-  isContact: kind == SenderKind.number,
+  isContact: isContact ?? kind == SenderKind.number,
   members: members,
   canReply: canReply,
   pinned: false,

@@ -74,10 +74,10 @@ Future<void> separateParcel(BuildContext context, WidgetRef ref, ParcelsCard car
   await _undoable(context, (api) => api.act(card.id, ParcelsAction.separate), 'Separated');
 }
 
-void copyTracking(BuildContext context, WidgetRef ref, String tracking) {
-  ref.read(systemApiProvider).copy(tracking, false);
+void copyTracking(BuildContext context, WidgetRef ref, String id, {String what = 'Tracking ID'}) {
+  ref.read(systemApiProvider).copy(id, false);
   MsgHaptics.confirm();
-  showMsgSnackBar(context, 'Tracking ID copied');
+  showMsgSnackBar(context, '$what copied');
 }
 
 /// Board OpenLink: the address is read before anything opens it.
@@ -109,18 +109,15 @@ class TrackingLinkSheet extends StatelessWidget {
         spacing: MsgSpace.sm,
         children: [
           AppButton(label: 'Copy link', type: AppButtonType.text, height: 48, fullWidth: true, onPressed: () => Navigator.of(context).pop(false)),
-          AppButton(label: 'Open in browser', type: AppButtonType.primary, fullWidth: true, onPressed: () => Navigator.of(context).pop(true)),
+          AppButton(label: 'Open in browser', icon: Icons.open_in_new_rounded, type: AppButtonType.primary, fullWidth: true, onPressed: () => Navigator.of(context).pop(true)),
         ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: MsgSpace.lg,
         children: [
-          Text(link, style: monoFont(fontSize: theme.textTheme.bodyLarge!.fontSize, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface)),
-          Text(
-            'It opens in your browser. Messages itself never goes online.',
-            style: theme.textTheme.bodyMedium!.copyWith(color: theme.colorScheme.onSurfaceVariant),
-          ),
+          Text(link, style: monoFont(fontSize: theme.textTheme.bodyLarge!.fontSize, fontWeight: FontWeight.w500, color: theme.colorScheme.onSurface)),
+          const MsgInfoLine(text: 'It opens in your browser. Messages itself never goes online.', padding: EdgeInsets.zero),
         ],
       ),
     );
@@ -146,7 +143,7 @@ Future<void> showParcelMenu(BuildContext context, WidgetRef ref, ParcelsCard car
         if (link != null) row(Icons.open_in_new_rounded, 'Open tracking link', () => openTrackingLink(context, ref, link), 'Shows the address first'),
         if (tracking != null) row(Icons.content_copy_rounded, 'Copy tracking ID', () => copyTracking(context, ref, tracking), tracking),
         row(
-          Icons.chat_bubble_outline_rounded,
+          Icons.chat_outlined,
           'See messages',
           () => context.push(Routes.chat(card.chatId, messageId: card.messageId)),
           card.texts == 1 ? '1 text' : '${card.texts} texts',
@@ -180,24 +177,55 @@ Future<void> showParcelMenu(BuildContext context, WidgetRef ref, ParcelsCard car
 Future<void> pickSameParcel(BuildContext context, WidgetRef ref, ParcelsCard card) async {
   final others = await ref.read(parcelsApiProvider).candidates(card.id);
   if (!context.mounted) return;
-  final other = await showMsgSheet<int>(
-    context,
-    builder: (sheet) => MsgBottomSheet(
-      title: 'Same parcel as…',
-      child: others.isEmpty
+  final other = await showMsgSheet<int>(context, builder: (_) => _SamePicker(others));
+  if (other != null && context.mounted) await sameParcel(context, ref, card, other);
+}
+
+/// Board SamePicker: one of them, then "Link them".
+class _SamePicker extends StatefulWidget {
+  const _SamePicker(this.others);
+  final List<ParcelsCard> others;
+
+  @override
+  State<_SamePicker> createState() => _SamePickerState();
+}
+
+class _SamePickerState extends State<_SamePicker> {
+  late var _chosen = widget.others.firstOrNull?.id;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return MsgBottomSheet(
+      title: 'Same parcel as',
+      showClose: false,
+      actions: _chosen == null
+          ? null
+          : AppButton(label: 'Link them', type: AppButtonType.primary, fullWidth: true, onPressed: () => Navigator.of(context).pop(_chosen)),
+      child: widget.others.isEmpty
           ? const Text('No other parcels.')
           : MsgGroup(
               children: [
-                for (final o in others)
-                  MsgListRow(
-                    leading: const MsgIconTile(icon: Icons.local_shipping_outlined, tone: MsgTone.primary),
-                    title: o.title,
-                    subtitle: [o.subtitle, o.statusText].where((s) => s.isNotEmpty).join(', '),
-                    onTap: () => Navigator.of(sheet).pop(o.id),
+                for (final o in widget.others)
+                  Semantics(
+                    inMutuallyExclusiveGroup: true,
+                    checked: _chosen == o.id,
+                    child: MsgListRow(
+                      leading: MsgReveal(
+                        axis: Axis.horizontal,
+                        child: Icon(
+                          key: ValueKey(_chosen == o.id),
+                          _chosen == o.id ? Icons.radio_button_checked_rounded : Icons.radio_button_unchecked_rounded,
+                          color: _chosen == o.id ? cs.primary : cs.outline,
+                        ),
+                      ),
+                      title: o.title,
+                      subtitle: [o.subtitle, o.statusText.toLowerCase()].where((s) => s.isNotEmpty).join(', '),
+                      onTap: () => setState(() => _chosen = o.id),
+                    ),
                   ),
               ],
             ),
-    ),
-  );
-  if (other != null && context.mounted) await sameParcel(context, ref, card, other);
+    );
+  }
 }

@@ -13,6 +13,7 @@ import '../../shared/widgets/app_icon_button.dart';
 import '../../shared/widgets/msg_app_bar.dart';
 import '../../shared/widgets/msg_empty_state.dart';
 import '../../shared/widgets/msg_form_widgets.dart';
+import '../../shared/widgets/msg_list.dart';
 import '../../shared/widgets/msg_skeleton.dart';
 import '../../shared/widgets/screen_entrance.dart';
 import '../../shared/widgets/timed_snackbar.dart';
@@ -57,7 +58,13 @@ class RuleText extends StatelessWidget {
     TextSpan(
       children: [
         for (final (text, bold) in parts)
-          TextSpan(text: text, style: bold ? TextStyle(fontWeight: FontWeight.w700, color: color) : null),
+          // Inter is one variable file: the weight has to be said on its axis too.
+          TextSpan(
+            text: text,
+            style: bold
+                ? TextStyle(fontWeight: FontWeight.w700, fontVariations: const [FontVariation('wght', 700)], color: color)
+                : null,
+          ),
       ],
     ),
     style: style ?? Theme.of(context).textTheme.bodyLarge,
@@ -82,25 +89,6 @@ class RuleCard extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: MsgInkWell(press: PressKind.card, onTap: onTap, child: Padding(padding: padding, child: child)),
-    );
-  }
-}
-
-class _Footnote extends StatelessWidget {
-  const _Footnote();
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(Icons.info_outline_rounded, size: 20, color: cs.onSurfaceVariant),
-        const SizedBox(width: MsgSpace.sm + 2),
-        Expanded(
-          child: Text(onlyNotifications, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
-        ),
-      ],
     );
   }
 }
@@ -143,7 +131,6 @@ class RulesPage extends ConsumerWidget {
               AppIconButton(
                 icon: Icons.add_rounded,
                 semanticLabel: 'New rule',
-                kind: AppIconButtonKind.tonal,
                 onPressed: () => _edit(context, newRule()),
               ),
             ],
@@ -209,7 +196,7 @@ class RulesPage extends ConsumerWidget {
                 ),
                 const SliverPadding(
                   padding: EdgeInsets.fromLTRB(MsgSpace.screenMargin, 0, MsgSpace.screenMargin, 0),
-                  sliver: SliverToBoxAdapter(child: _Footnote()),
+                  sliver: SliverToBoxAdapter(child: MsgInfoLine(text: onlyNotifications)),
                 ),
               ],
               SliverToBoxAdapter(child: SizedBox(height: MsgSpace.xxl + systemNavBarInset(context))),
@@ -309,7 +296,7 @@ class _RuleRow extends ConsumerWidget {
                           for (final c in captions)
                             Padding(
                               padding: const EdgeInsets.only(top: MsgSpace.xs),
-                              child: Text(c, style: Theme.of(context).textTheme.labelMedium?.copyWith(color: cs.onSurfaceVariant)),
+                              child: Text(c, style: Theme.of(context).textTheme.bodySmall),
                             ),
                           if (refused)
                             TextButton(
@@ -373,15 +360,16 @@ class _Empty extends StatelessWidget {
                     children: [
                       Expanded(child: RuleText(words)),
                       const SizedBox(width: MsgSpace.md),
-                      Icon(Icons.add_rounded, color: theme.colorScheme.primary),
+                      Icon(Icons.add_circle_outline_rounded, color: theme.colorScheme.primary),
                     ],
                   ),
                 ),
-              const _Footnote(),
+              const MsgInfoLine(text: onlyNotifications),
             ],
           ),
           bottomAction: AppButton(
             label: 'Make your own',
+            icon: Icons.add_rounded,
             type: AppButtonType.primary,
             fullWidth: true,
             onPressed: () => edit(newRule()),

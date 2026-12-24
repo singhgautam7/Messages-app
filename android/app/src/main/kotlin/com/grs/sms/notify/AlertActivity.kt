@@ -82,14 +82,16 @@ class AlertActivity : Activity() {
         val note = e.getStringExtra(NOTE)
         findViewById<View>(R.id.note_label).visibility = if (note == null) View.GONE else View.VISIBLE
         text(R.id.note, note)
-        val sender = words?.first ?: e.getStringExtra(SENDER).orEmpty()
+        // Locked with the sender only: the heading says what came, and the name of a bank or shop stays off it.
+        val heading = words?.first?.takeIf { it != e.getStringExtra(SENDER) && it != getString(R.string.notify_app) }
+        val sender = if (heading != null) getString(R.string.notify_app) else words?.first ?: e.getStringExtra(SENDER).orEmpty()
         text(R.id.sender, sender)
         findViewById<TextView>(R.id.initial).text = sender.firstOrNull(Char::isLetter)?.uppercase() ?: "#"
         val time = DateFormat.getTimeFormat(this).format(Date(e.getLongExtra(TIME, 0)))
         val slot = e.getIntExtra(SLOT, 0)
         text(R.id.time, if (slot > 0) getString(R.string.alert_sim, time, slot) else time)
         val amount = e.getStringExtra(AMOUNT)
-        text(R.id.amount, if (!locked) amount else amount?.takeIf { full }?.let { Notifier.mask(it, null) })
+        text(R.id.amount, heading ?: if (!locked) amount else amount?.takeIf { full }?.let { Notifier.mask(it, null) })
         text(R.id.body, words?.second ?: e.getStringExtra(BODY))
         text(R.id.count, if (seen.size > 1) getString(R.string.alert_count, seen.size) else null)
     }

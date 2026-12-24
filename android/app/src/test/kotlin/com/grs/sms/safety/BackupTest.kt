@@ -4,6 +4,7 @@ import android.content.ContentProvider
 import android.content.ContentValues
 import android.content.pm.ProviderInfo
 import android.database.Cursor
+import android.database.MatrixCursor
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import com.grs.sms.Category
@@ -242,6 +243,32 @@ class BackupTest {
         val result = restore(w, xml.toByteArray())
         assertEquals(2, result.added)
         assertEquals(1, result.failed)
+    }
+
+    /** Android searches all its addresses for a chat, so a big file asks once an address, not once a message. */
+    @Test
+    fun aChatIsLookedUpOncePerAddress() {
+        val w = world()
+        val asked = mutableListOf<String>()
+        val threads = object : ContentProvider() {
+            override fun onCreate() = true
+            override fun query(uri: Uri, p: Array<String>?, s: String?, a: Array<String>?, o: String?): Cursor {
+                asked += uri.getQueryParameter("recipient")!!
+                return MatrixCursor(arrayOf("_id")).apply { addRow(arrayOf(40L + asked.size)) }
+            }
+            override fun insert(uri: Uri, values: ContentValues?): Uri? = null
+            override fun update(uri: Uri, v: ContentValues?, s: String?, a: Array<String>?) = 0
+            override fun delete(uri: Uri, s: String?, a: Array<String>?) = 0
+            override fun getType(uri: Uri): String? = null
+        }
+        threads.attachInfo(w.f.context, ProviderInfo().apply { authority = "mms-sms" })
+        ShadowContentResolver.registerProviderInternal("mms-sms", threads)
+        val given = mutableListOf<Pair<String, Long?>>()
+        w.phone.refuse = { given += it.getAsString("address") to it.getAsLong("thread_id"); false }
+        val rows = List(6) { "<sms address=\"+9198000000${it % 2}0\" date=\"${1_700_000_000_000 + it}\" type=\"1\" body=\"t$it\"/>" }
+        assertEquals(6, restore(w, "<smses>${rows.joinToString("")}</smses>".toByteArray()).added)
+        assertEquals(listOf("+919800000000", "+919800000010"), asked)
+        assertEquals(setOf("+919800000000" to 41L, "+919800000010" to 42L), given.toSet())
     }
 
     @Test

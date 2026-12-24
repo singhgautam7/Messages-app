@@ -15,11 +15,16 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
 import androidx.core.app.RemoteInput
 import com.grs.sms.Category
+import com.grs.sms.Graph
 import com.grs.sms.MainActivity
 import com.grs.sms.R
 import com.grs.sms.rules.Outcome
 import com.grs.sms.rules.Style
 import com.grs.sms.safety.SafetyFeature
+import com.grs.sms.sim.SimInfo
+import com.grs.sms.sim.SimPick
+import com.grs.sms.sim.SimSetting
+import com.grs.sms.sim.pickSim
 import com.grs.sms.sorting.Otp
 import com.grs.sms.sorting.Senders
 import com.grs.sms.store.IncomingSms
@@ -28,6 +33,8 @@ import com.grs.sms.system.Settings
 import com.grs.sms.system.ShareTargets
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 /** What one notification is about. */
 class Post(
@@ -63,6 +70,10 @@ class Notifier(
     private val context: Context,
     private val settings: Settings = Settings(context),
     private val money: (String, String, Long) -> MoneyLine? = ::moneyLine,
+    private val sims: () -> List<SimInfo> = { Graph.sims.active() },
+    private val simLock: (chatId: Long) -> Int? = { Graph.db.chats().byId(it)?.simLock },
+    /** Off the receive path, for what needs the database. */
+    private val later: (() -> Unit) -> Unit = { work -> Graph.scope.launch(Dispatchers.IO) { runCatching(work) } },
 ) {
     private val manager = context.getSystemService(NotificationManager::class.java)
 
@@ -141,7 +152,7 @@ class Notifier(
             val note = p.rule?.note
             when {
                 warn -> layouts.scam(p.title, p.body, note)
-                code != null && code.length <= MAX_CELLS -> layouts.otp(code, line, p.title, p.body, note)
+                code != null && code.length <= MAX_CELLS -> layouts.otp(code, line, p.title, p.body, p.timeMs, note)
                 moneyCard -> layouts.money(line!!, p.body, note)
                 note != null -> layouts.noted(p.title, p.body, note)
                 else -> null
@@ -227,6 +238,40 @@ class Notifier(
 
     private fun conversation(p: Post, lines: List<Line>, plain: () -> String?, silent: Boolean) {
         val tag = "chat:${p.chatId}"
+        val builder = conversationBuilder(p, lines, string(R.string.notify_reply))
+        alert(p, tag, builder, silent)
+        moved(tag, builder, p, lines, plain, silent)
+        if (answerable(p)) runCatching { simHint(p, lines) }
+    }
+
+    /** A letters sender can't be answered, and a group (one address a line) isn't answered from here. */
+    private fun answerable(p: Post) =
+        Senders.type(p.address) != Senders.Type.LETTERS && p.address.isNotBlank() && '\n' !in p.address
+
+    /**
+     * With two SIMs the reply box says which one the reply goes from, picked as `Sender.reply` picks it. The chat's SIM
+     * lock is in the database, so it is read after the notification is up, which then says so without a second sound.
+     */
+    private fun simHint(p: Post, lines: List<Line>) {
+        val active = sims().takeIf { it.size > 1 } ?: return
+        later {
+            val pick = pickSim(
+                active, simLock(p.chatId), p.subId.takeIf { it >= 0 }, SimSetting.of(settings.string("send.simNewChats")),
+                Graph.sims.defaultSubId(), newChat = false,
+            )
+            val slot = (pick as? SimPick.Use)?.sim?.slot ?: return@later
+            val tag = "chat:${p.chatId}"
+            synchronized(this) {
+                // Not over a newer message, and not back up once it was read.
+                if (current(tag).map { it.ref } != lines.map { it.ref }) return@later
+                val label = context.getString(R.string.notify_reply_sim, slot)
+                put(tag, conversationBuilder(p, lines, label).setOnlyAlertOnce(true), p, lines)
+            }
+        }
+    }
+
+    private fun conversationBuilder(p: Post, lines: List<Line>, replyHint: String): NotificationCompat.Builder {
+        val tag = "chat:${p.chatId}"
         val you = Person.Builder().setName(string(R.string.notify_you)).build()
         val style = NotificationCompat.MessagingStyle(you)
         for (line in lines) {
@@ -238,14 +283,10 @@ class Notifier(
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             // The chat's sharing shortcut, when [ShareTargets] has published one.
             .setShortcutId(ShareTargets.id(p.chatId))
-        // A letters sender can't be answered, and a group (one address a line) isn't answered from here.
-        if (Senders.type(p.address) != Senders.Type.LETTERS && p.address.isNotBlank() && '\n' !in p.address) {
-            builder.addAction(reply(tag, p.chatId))
-        }
+        if (answerable(p)) builder.addAction(reply(tag, p.chatId, replyHint))
         lines.lastOrNull { it.who != null && it.ref != 0L }?.let { builder.addAction(read(tag, R.string.notify_mark_read)) }
         if (p.isOtp) Otp.code(p.body)?.let { builder.addAction(copy(tag, it)) }
-        alert(p, tag, builder, silent)
-        moved(tag, builder, p, lines, plain, silent)
+        return builder
     }
 
     @Synchronized
@@ -259,7 +300,8 @@ class Notifier(
         if (counts.size > 1) text = context.getString(R.string.notify_offers_more, text, counts.size - 1)
         val style = NotificationCompat.InboxStyle()
         counts.forEach { style.addLine(context.getString(R.string.notify_promo_count, it.key, it.value)) }
-        val builder = base(p, channelFor(p), string(R.string.notify_promo), text).setStyle(style)
+        // One line, no heading over it (board NotifQuiet).
+        val builder = base(p, channelFor(p), "", text).setContentTitle(null).setStyle(style)
         builder.addAction(read(PROMO, R.string.notify_mark_all_read))
         moved(PROMO, builder, p, lines, plain, silent)
     }
@@ -305,6 +347,7 @@ class Notifier(
                 putString(ADDRESS, p.address)
                 putString(TITLE, p.title)
                 putLong(CHAT, p.chatId)
+                putInt(SUB, p.subId)
                 putInt(CATEGORY, p.category?.id ?: 0)
                 p.rule?.let { putString(NOTE, it.note) }
             },
@@ -418,7 +461,7 @@ class Notifier(
         return Post(
             Category.entries.firstOrNull { it.id == e.getInt(CATEGORY) },
             e.getString(TITLE).orEmpty(), e.getString(ADDRESS).orEmpty(), line.text, line.time, line.ref, e.getLong(CHAT),
-            isOtp = Otp.isOtp(line.text),
+            isOtp = Otp.isOtp(line.text), subId = e.getInt(SUB, -1),
         )
     }
 
@@ -449,10 +492,10 @@ class Notifier(
         0, string(label), broadcast(action(tag, ActionReceiver.READ)),
     ).setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ).setShowsUserInterface(false).build()
 
-    private fun reply(tag: String, chatId: Long): NotificationCompat.Action {
+    private fun reply(tag: String, chatId: Long, hint: String): NotificationCompat.Action {
         val intent = action(tag, ActionReceiver.REPLY).putExtra(LaunchParser.EXTRA_CHAT_ID, chatId)
         return NotificationCompat.Action.Builder(0, string(R.string.notify_reply), broadcast(intent, mutable = true))
-            .addRemoteInput(RemoteInput.Builder(ActionReceiver.TEXT).setLabel(string(R.string.notify_reply)).build())
+            .addRemoteInput(RemoteInput.Builder(ActionReceiver.TEXT).setLabel(hint).build())
             .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY)
             .setShowsUserInterface(false)
             // With the app lock on, a reply needs an unlocked phone. Otherwise Android's own setting decides.
@@ -514,7 +557,8 @@ class Notifier(
         val quiet = silent || before.any { it.tag != tag }
         val p = Post(Category.DELIVERY, line.address, line.address, line.body, line.timeMs, line.ref, line.chatId)
         val title = "${line.title}, ${line.status.replaceFirstChar(Char::lowercase)}"
-        val text = listOfNotNull(line.expected, line.code?.let { context.getString(R.string.notify_code, it) }).joinToString(". ")
+        val text = listOfNotNull(line.expected, line.code?.let { context.getString(R.string.notify_code, it) })
+            .joinToString(". ").replaceFirstChar(Char::uppercase)
         val builder = base(p, old?.channelId ?: channel(Category.DELIVERY), title, text).setStyle(NotificationCompat.BigTextStyle().bigText(line.body))
         if (note != null) builder.setSubText(note)
         runCatching { Layouts(context).parcel(line, note) }.getOrNull()?.let { custom(builder, p, it) }
@@ -650,6 +694,7 @@ class Notifier(
         private const val ADDRESS = "msg.address"
         private const val TITLE = "msg.title"
         private const val CHAT = "msg.chat"
+        private const val SUB = "msg.sub"
         private const val CATEGORY = "msg.category"
         private val unique = AtomicLong()
 

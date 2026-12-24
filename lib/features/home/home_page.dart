@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart' hide Chip;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -40,6 +41,29 @@ class HomePage extends ConsumerStatefulWidget {
 class _HomePageState extends ConsumerState<HomePage> with SingleTickerProviderStateMixin {
   final _scroll = ScrollController();
 
+  /// Far enough down, and still going: the way back to the top is offered.
+  final _up = ValueNotifier(false);
+
+  bool _onScroll(ScrollUpdateNotification n) {
+    if (n.metrics.axis != Axis.vertical) return false;
+    final delta = n.scrollDelta ?? 0;
+    if (n.metrics.extentBefore < n.metrics.viewportDimension / 3 || delta < -2) {
+      _up.value = false;
+    } else if (delta > 2) {
+      _up.value = true;
+    }
+    return false;
+  }
+
+  void _toTop() {
+    _up.value = false;
+    if (MsgMotion.levelOf(context) == MotionLevel.off) {
+      _scroll.jumpTo(0);
+    } else {
+      _scroll.animateTo(0, duration: MsgMotion.tabSlide, curve: MsgMotion.curveEffects);
+    }
+  }
+
   /// The chip's content, on its way in from the side the chip is on.
   late final _slide = AnimationController.unbounded(vsync: this);
 
@@ -64,6 +88,7 @@ class _HomePageState extends ConsumerState<HomePage> with SingleTickerProviderSt
     _events?.cancel();
     _scroll.dispose();
     _slide.dispose();
+    _up.dispose();
     super.dispose();
   }
 
@@ -266,7 +291,11 @@ class _HomePageState extends ConsumerState<HomePage> with SingleTickerProviderSt
                   collapsed: largeText(context) ? true : null,
                   onPressed: () => context.push(Routes.newMessage),
                 ),
-          body: MsgHeaderPage(
+          body: Stack(
+          children: [
+          NotificationListener<ScrollUpdateNotification>(
+          onNotification: _onScroll,
+          child: MsgHeaderPage(
             header: header,
             body: HomeSlide(
               dx: _slide,
@@ -292,6 +321,32 @@ class _HomePageState extends ConsumerState<HomePage> with SingleTickerProviderSt
               ),
             ),
           ),
+          ),
+          Positioned(
+            left: MsgSpace.screenMargin,
+            right: MsgSpace.screenMargin,
+            bottom: math.max(MediaQuery.viewPaddingOf(context).bottom, 22) + MsgSpace.xs,
+            child: Align(
+              // A centred New message button keeps the middle.
+              alignment: side == MsgFabPosition.center ? Alignment.centerRight : Alignment.center,
+              child: ValueListenableBuilder(
+                valueListenable: _up,
+                builder: (context, up, _) => MsgReveal(
+                  child: !up || selecting
+                      ? null
+                      : AppIconButton(
+                          icon: Icons.keyboard_arrow_up_rounded,
+                          semanticLabel: 'Back to top',
+                          size: 48,
+                          onTint: true,
+                          onPressed: _toTop,
+                        ),
+                ),
+              ),
+            ),
+          ),
+          ],
+          ),
         ),
       ),
     );
@@ -315,9 +370,9 @@ class _HomeRowState extends ConsumerState<_HomeRow> {
   @override
   Widget build(BuildContext context) {
     final chatId = widget.first.chatId;
-    final (current, selected, selecting, chip) = ref.watch(
+    final (current, selected, selecting) = ref.watch(
       homeProvider.select(
-        (s) => (s.list.byId[chatId], s.selected.contains(chatId), s.selected.isNotEmpty, s.chip),
+        (s) => (s.list.byId[chatId], s.selected.contains(chatId), s.selected.isNotEmpty),
       ),
     );
     final row = _last = current ?? _last;
@@ -334,8 +389,6 @@ class _HomeRowState extends ConsumerState<_HomeRow> {
       warnScam: ref.watch(settingProvider('sorting.scamWarnings')) == true,
       h24: format == 'h24' || (format == 'system' && MediaQuery.alwaysUse24HourFormatOf(context)),
       selected: selected,
-      // Under All the row does not say what kind of business it is.
-      icon: chip == Chip.all || chip == Chip.others ? null : chipIcons[chip],
       onTap: selecting
           ? () => home.toggle(chatId)
           : () => context.push(Routes.chat(chatId)),
@@ -357,32 +410,32 @@ class _HomeRowState extends ConsumerState<_HomeRow> {
     final back = HomeController.reverses(action, [row]);
     final (icon, label, color, onColor) = switch (action) {
       RowAction.read => (
-        back ? Icons.mark_chat_unread_rounded : Icons.done_all_rounded,
+        back ? Icons.mark_chat_unread_outlined : Icons.mark_chat_read_outlined,
         back ? 'Mark unread' : 'Mark read',
         cs.primaryContainer,
         cs.onPrimaryContainer,
       ),
-      RowAction.delete => (Icons.delete_rounded, 'Delete', cs.errorContainer, cs.onErrorContainer),
+      RowAction.delete => (Icons.delete_outlined, 'Delete', cs.errorContainer, cs.onErrorContainer),
       RowAction.move => (
-        Icons.drive_file_move_rounded,
+        Icons.drive_file_move_outlined,
         'Move to',
         cs.tertiaryContainer,
         cs.onTertiaryContainer,
       ),
       RowAction.archive => (
-        Icons.archive_rounded,
+        Icons.archive_outlined,
         'Archive',
         context.msg.moneyInContainer,
         context.msg.onMoneyInContainer,
       ),
       RowAction.pin => (
-        Icons.push_pin_rounded,
+        Icons.push_pin_outlined,
         back ? 'Unpin' : 'Pin',
         cs.secondaryContainer,
         cs.onSecondaryContainer,
       ),
       RowAction.mute => (
-        back ? Icons.notifications_rounded : Icons.notifications_off_rounded,
+        back ? Icons.notifications_outlined : Icons.notifications_off_outlined,
         back ? 'Unmute' : 'Mute',
         cs.surfaceContainerHighest,
         cs.onSurface,

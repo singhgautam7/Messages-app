@@ -37,6 +37,7 @@ ChatRow row(
   String? otp,
   String? sender,
   String? photo,
+  Chip chip = Chip.personal,
 }) => ChatRow(
   chatId: id,
   title: title,
@@ -57,6 +58,7 @@ ChatRow row(
   scheduledMs: scheduledMs,
   otpCode: otp,
   messageId: id * 10,
+  chip: chip,
 );
 
 final meera = row(1, 'Meera', 'Reached! Call you after dinner', at(18, 32), color: 0, unread: 2, isContact: true);
@@ -69,16 +71,16 @@ final trek = row(5, 'Weekend trek', 'I will drive', at(13, 5),
     kind: SenderKind.group, color: 4, sims: [], draft: 'I can bring the tent');
 
 final otp = row(6, 'VM-BLUKRT-S', '482913, to pay Rs.1,299 at BlueKart', at(18, 38),
-    kind: SenderKind.letters, color: 4, unread: 1, sims: [], otp: '482913');
+    kind: SenderKind.letters, color: 4, unread: 1, sims: [], otp: '482913', chip: Chip.otp);
 final shop = row(7, 'VM-SHOPZY-P', 'Weekend sale: flat 40% off on shoes', at(17, 45),
-    kind: SenderKind.letters, color: 0, unread: 1);
+    kind: SenderKind.letters, color: 0, unread: 1, chip: Chip.promotional);
 final alert = row(8, 'VM-NDMAAL-G', 'Heavy rain likely in your district tonight', at(17, 10),
-    kind: SenderKind.letters, color: 2, unread: 1);
+    kind: SenderKind.letters, color: 2, unread: 1, chip: Chip.government);
 final swift = row(9, 'VM-SWFTEX-S', 'Out for delivery today before 8 PM', at(14, 10),
-    kind: SenderKind.letters, color: 2, unread: 1);
+    kind: SenderKind.letters, color: 2, unread: 1, chip: Chip.delivery);
 final bank = row(10, 'Northway Bank', 'Rs.2,450.00 debited from A/c XX4821', at(13, 12),
-    kind: SenderKind.letters, color: 2, unread: 1);
-final scam = row(14, '+91 90000 00113', 'SwiftEx: delivery failed', at(11, 42), color: 0, unread: 1, sims: [2], scam: true);
+    kind: SenderKind.letters, color: 2, unread: 1, chip: Chip.transactions);
+final scam = row(14, '+91 90000 00113', 'SwiftEx: delivery failed', at(11, 42), color: 0, unread: 1, sims: [2], scam: true, chip: Chip.others);
 
 final sample = <Chip, List<ChatRow>>{
   Chip.personal: [meeraScheduled, ravi, amma, gate, trek],
@@ -88,15 +90,15 @@ final sample = <Chip, List<ChatRow>>{
   Chip.otp: [otp],
   Chip.promotional: [
     shop,
-    row(11, 'AD-BLUKRT-P', 'New year offers on kitchen range', at(14, 30), kind: SenderKind.letters, color: 4, unread: 1),
-    row(12, 'JK-STRMBX-P', '3 months for Rs.399. T&C apply', at(12, 5), kind: SenderKind.letters, color: 1, unread: 1),
-    row(13, 'VM-SHOPZY-S', 'Your coupon ends on Sunday', at(10, 0, 7), kind: SenderKind.letters, color: 0),
+    row(11, 'AD-BLUKRT-P', 'New year offers on kitchen range', at(14, 30), kind: SenderKind.letters, color: 4, unread: 1, chip: Chip.promotional),
+    row(12, 'JK-STRMBX-P', '3 months for Rs.399. T&C apply', at(12, 5), kind: SenderKind.letters, color: 1, unread: 1, chip: Chip.promotional),
+    row(13, 'VM-SHOPZY-S', 'Your coupon ends on Sunday', at(10, 0, 7), kind: SenderKind.letters, color: 0, chip: Chip.promotional),
   ],
   Chip.government: [alert],
   Chip.others: [
     scam,
-    row(15, 'VK-RAILWY-S', 'Mysuru, Sat 16 Jan, 6:15 AM. Coach C2 seat 41', at(9, 0, 7), kind: SenderKind.letters, color: 3),
-    row(16, 'VM-CTYPWR-S', 'Bill of Rs.1,240 received. Thank you', at(9, 0, 5), kind: SenderKind.letters, color: 1),
+    row(15, 'VK-RAILWY-S', 'Mysuru, Sat 16 Jan, 6:15 AM. Coach C2 seat 41', at(9, 0, 7), kind: SenderKind.letters, color: 3, chip: Chip.others),
+    row(16, 'VM-CTYPWR-S', 'Bill of Rs.1,240 received. Thank you', at(9, 0, 5), kind: SenderKind.letters, color: 1, chip: Chip.others),
   ],
   Chip.transactions: [bank],
   Chip.delivery: [swift],

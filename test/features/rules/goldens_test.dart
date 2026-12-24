@@ -108,6 +108,15 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  testWidgets('every condition is offered, even one the rule already has', (t) async {
+    await openPage(t, api(), ruleEditorPath, extra: bank());
+    await t.tap(find.text('Add a condition'));
+    await settle(t);
+    for (final name in ['Sender is', "Sender's chip is", 'Text contains', 'Amount is above', 'From SIM', 'Time is between']) {
+      expect(find.descendant(of: find.byType(BottomSheet), matching: find.text(name)), findsOneWidget);
+    }
+  });
+
   test('a rule reads as a sentence', () {
     String words(RulesRule r) => ruleSentence(r).map((p) => p.$1).join();
     expect(words(bank()), 'When Northway Bank sends an amount above ₹10,000, show it full screen.');

@@ -34,12 +34,15 @@ Widget? smartHeaderFor(BuildContext context, MessageRow row, {required void Func
   final t = context.msg;
   return SmartHeader(
     color: t.otpContainer,
-    // Wraps under the code at a large font size.
-    child: Wrap(
-      alignment: WrapAlignment.spaceBetween,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: MsgSpace.sm,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // Wraps under the code at a large font size.
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: MsgSpace.sm,
+          children: [
         Consumer(
           builder: (context, ref, _) {
             final text = Theme.of(context).textTheme;
@@ -64,6 +67,10 @@ Widget? smartHeaderFor(BuildContext context, MessageRow row, {required void Func
           },
         ),
         CopyCodeButton(onCopy: () => onCopy(code)),
+          ],
+        ),
+        if (row.otpFor case final purpose?)
+          Text(purpose, style: Theme.of(context).textTheme.bodyMedium!.copyWith(color: t.onOtpContainer, fontFeatures: const [FontFeature.tabularFigures()])),
       ],
     ),
   );

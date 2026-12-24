@@ -6,6 +6,8 @@ import '../../core/format/format.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/app_button.dart';
 import '../../shared/widgets/msg_bottom_sheet.dart';
+import '../../shared/widgets/msg_choice.dart';
+import '../../shared/widgets/msg_list.dart';
 
 const _weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -113,35 +115,60 @@ class _ScheduleSheetState extends State<ScheduleSheet> {
     final today = DateUtils.isSameDay(_at, now);
     final clock = formatMinutes(_at.hour * 60 + _at.minute, h24: widget.h24).split(' ');
 
-    Widget card(String top, String big, String small, VoidCallback onTap, {bool wrong = false}) => Expanded(
-      child: Material(
-        color: cs.surfaceContainerHigh,
-        borderRadius: MsgShape.cardR,
-        clipBehavior: Clip.antiAlias,
-        child: MsgInkWell(
-press: PressKind.card,
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(MsgSpace.lg),
-            // The new date or time cross-fades in.
-            child: AnimatedSwitcher(
-              duration: MsgMotion.levelOf(context) == MotionLevel.off ? Duration.zero : MsgMotion.fast,
-              reverseDuration: MsgMotion.levelOf(context) == MotionLevel.off ? Duration.zero : MsgMotion.instant,
-              layoutBuilder: (current, previous) => Stack(fit: StackFit.passthrough, children: [...previous, ?current]),
-              child: Column(
-              key: ValueKey((top, big, small)),
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(top, style: muted),
-                FittedBox(fit: BoxFit.scaleDown, child: Text(big, style: theme.textTheme.headlineLarge!.copyWith(fontWeight: FontWeight.w700, color: wrong ? cs.error : null))),
-                Text(small, style: muted.copyWith(color: wrong ? cs.error : null)),
-              ],
+    Widget card(String top, String big, String small, VoidCallback onTap, {bool wrong = false}) {
+      final fill = wrong ? cs.errorContainer : cs.primaryContainer;
+      final ink = wrong ? cs.onErrorContainer : cs.onPrimaryContainer;
+      return Expanded(
+        child: Material(
+          color: fill,
+          borderRadius: MsgShape.cardR,
+          clipBehavior: Clip.antiAlias,
+          child: MsgInkWell(
+            press: PressKind.card,
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: MsgSpace.lg, vertical: 14),
+              // The new date or time cross-fades in.
+              child: AnimatedSwitcher(
+                duration: MsgMotion.levelOf(context) == MotionLevel.off ? Duration.zero : MsgMotion.fast,
+                reverseDuration: MsgMotion.levelOf(context) == MotionLevel.off ? Duration.zero : MsgMotion.instant,
+                layoutBuilder: (current, previous) => Stack(fit: StackFit.passthrough, children: [...previous, ?current]),
+                child: Column(
+                  key: ValueKey((top, big, small)),
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 6,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(child: Text(top, style: theme.textTheme.labelMedium!.copyWith(color: ink, fontWeight: FontWeight.w600))),
+                        Icon(Icons.edit_outlined, size: 16, color: ink),
+                      ],
+                    ),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text.rich(
+                        maxLines: 1,
+                        softWrap: false,
+                        TextSpan(
+                          children: [
+                            TextSpan(
+                              text: big,
+                              style: theme.textTheme.displayMedium!.copyWith(fontSize: 44, height: 48 / 44, fontWeight: FontWeight.w700, letterSpacing: -1.5, color: ink),
+                            ),
+                            const TextSpan(text: ' '),
+                            TextSpan(text: small, style: theme.textTheme.titleMedium!.copyWith(fontSize: 18, fontWeight: FontWeight.w600, color: ink)),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
         ),
-      ),
-    );
+      );
+    }
 
     return MsgBottomSheet(
       title: 'Send later',
@@ -149,26 +176,25 @@ press: PressKind.card,
       actions: AppButton(label: 'Schedule', type: AppButtonType.primary, fullWidth: true, onPressed: past ? null : () => Navigator.of(context).pop(_at)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: MsgSpace.md,
+        spacing: 14,
         children: [
-          Text(widget.text, maxLines: 2, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodyLarge),
-          Text(widget.to, style: muted),
-          Wrap(
-            spacing: MsgSpace.sm,
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final s in scheduleShortcuts(now))
-                ChoiceChip(
-                  label: Text(s.label),
-                  showCheckmark: false,
-                  selected: s.at == _at,
-                  onSelected: (_) => setState(() => _at = s.at),
-                ),
+              Text(widget.text, maxLines: 2, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodyLarge),
+              Text(widget.to, style: theme.textTheme.bodySmall!.copyWith(color: cs.onSurfaceVariant)),
             ],
+          ),
+          MsgChoice<DateTime>(
+            columns: 2,
+            options: [for (final s in scheduleShortcuts(now)) (s.at, s.label)],
+            selected: _at,
+            onChanged: (at) => setState(() => _at = at),
           ),
           IntrinsicHeight(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: MsgSpace.md,
+              spacing: MsgSpace.sm,
               children: [
                 card(
                   today ? 'Today' : _weekdays[_at.weekday - 1],
@@ -189,7 +215,7 @@ press: PressKind.card,
                     style: muted.copyWith(color: cs.error),
                   )
                 : widget.exactAllowed
-                ? Text('The phone must be on and have signal.', key: const ValueKey('on'), style: muted)
+                ? const MsgInfoLine(key: ValueKey('on'), text: 'The phone must be on and have signal.')
                 : InkWell(
                     key: const ValueKey('late'),
                     onTap: widget.allowAlarms,

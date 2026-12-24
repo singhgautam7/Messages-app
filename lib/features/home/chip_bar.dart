@@ -27,14 +27,14 @@ const chipLabels = {
 };
 
 const chipIcons = {
-  Chip.all: Icons.forum_rounded,
-  Chip.personal: Icons.person_rounded,
-  Chip.transactions: Icons.account_balance_wallet_rounded,
+  Chip.all: Icons.forum_outlined,
+  Chip.personal: Icons.person_outline_rounded,
+  Chip.transactions: Icons.account_balance_wallet_outlined,
   Chip.otp: Icons.password_rounded,
-  Chip.delivery: Icons.local_shipping_rounded,
-  Chip.promotional: Icons.local_offer_rounded,
-  Chip.government: Icons.account_balance_rounded,
-  Chip.others: Icons.inventory_2_rounded,
+  Chip.delivery: Icons.local_shipping_outlined,
+  Chip.promotional: Icons.local_offer_outlined,
+  Chip.government: Icons.account_balance_outlined,
+  Chip.others: Icons.more_horiz_rounded,
 };
 
 const _chipAbout = {
@@ -363,6 +363,7 @@ class CountLine extends StatelessWidget {
     );
     if (progress == null) return row;
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         row,
         Padding(

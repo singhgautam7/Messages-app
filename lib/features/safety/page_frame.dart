@@ -6,7 +6,8 @@ import '../../shared/widgets/msg_app_bar.dart';
 
 /// The frame of the settings pages, with buttons pinned at the bottom: the main one last.
 class SafetyFrame extends StatelessWidget {
-  const SafetyFrame({super.key, required this.title, required this.children, this.bottom = const []});
+  const SafetyFrame({super.key, required this.title, required this.children, this.bottom = const [], this.closeIcon = false});
+  final bool closeIcon;
   final String title;
   final List<Widget> children;
   final List<Widget> bottom;
@@ -18,7 +19,7 @@ class SafetyFrame extends StatelessWidget {
       children: [
         Expanded(
           child: MsgHeaderPage(
-            header: MsgAppBar(showBack: true, title: title),
+            header: MsgAppBar(showBack: true, closeIcon: closeIcon, title: title),
             body: SingleChildScrollView(
               padding: EdgeInsets.fromLTRB(
                 MsgSpace.screenMargin,

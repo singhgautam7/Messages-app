@@ -26,6 +26,7 @@
     <string name="notify_offers_more">%1$s and %2$d more</string>
     <string name="notify_copy_code">Copy code</string>
     <string name="notify_reply">Reply</string>
+    <string name="notify_reply_sim">Reply from SIM %1$d</string>
     <string name="notify_mark_read">Mark as read</string>
     <string name="notify_mark_all_read">Mark all as read</string>
     <string name="notify_picture">Picture message</string>
@@ -51,6 +52,7 @@
     <string name="notify_your_note">Your note</string>
     <string name="notify_test_app">Messages, test</string>
     <string name="notify_from">From %1$s</string>
+    <string name="notify_from_until">From %1$s. Works until %2$s</string>
     <string name="notify_to_pay">To pay %1$s at %2$s</string>
     <string name="notify_at">at %1$s</string>
     <string name="notify_to">to %1$s</string>

@@ -73,6 +73,7 @@ class ChatsApiImpl(
         scheduledMs = later[r.chatId] ?: r.sendAt.takeIf { r.state == SendState.QUEUED && it > 0 },
         otpCode = if (r.isOtp) codeOf(db.messages().body(r.messageId).orEmpty()) else null,
         messageId = r.messageId,
+        chip = Chip.ofRaw(r.category),
     )
 
     override suspend fun counts(): List<ChipCount> = withContext(io) {

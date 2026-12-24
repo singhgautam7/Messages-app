@@ -7,8 +7,8 @@ import '../../core/channel/api.g.dart';
 import '../../core/format/format.dart';
 import '../../core/motion/motion.dart';
 import '../../core/theme/app_theme.dart';
-import '../../shared/widgets/person_avatar.dart';
 import '../../shared/widgets/sim_badge.dart';
+import '../chat/widgets/sender_avatar.dart';
 
 /// Text this large stacks the row (board LargeHome). Measured on body text: from Android 14 large text grows less.
 bool largeText(BuildContext context) => MediaQuery.textScalerOf(context).scale(14) >= 21;
@@ -49,7 +49,7 @@ class ChatTile extends StatelessWidget {
   final bool h24;
   final bool selected;
 
-  /// For a business sender, by the chip it is shown under.
+  /// For a business sender, in place of the one its newest message gives it.
   final IconData? icon;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
@@ -173,7 +173,11 @@ class ChatTile extends StatelessWidget {
                       time,
                       ...sims,
                       ?badge,
-                      if (code != null) CopyCode(code: code, onCopy: onCopy!),
+                      MsgReveal(
+                        axis: Axis.horizontal,
+                        alignment: Alignment.centerLeft,
+                        child: code == null ? null : CopyCode(code: code, onCopy: onCopy!),
+                      ),
                     ],
                   ),
                   ?scheduled,
@@ -197,7 +201,13 @@ class ChatTile extends StatelessWidget {
           titleRow,
           const SizedBox(height: 2),
           // With a Copy button the line is drawn over the tile instead, so that it gets 48 dp.
-          if (code != null) SizedBox(height: lineH) else previewRow(),
+          // A code arriving or running out cross-fades the line.
+          MsgReveal(
+            alignment: Alignment.topLeft,
+            child: code != null
+                ? SizedBox(key: const ValueKey('code'), height: lineH, width: double.infinity)
+                : KeyedSubtree(key: const ValueKey('line'), child: previewRow()),
+          ),
           if (scheduled != null) ...[const SizedBox(height: 2), scheduled],
         ],
       );
@@ -212,15 +222,19 @@ class ChatTile extends StatelessWidget {
       return Stack(
         fit: StackFit.passthrough,
         children: [
-          ConstrainedBox(constraints: BoxConstraints(minHeight: code == null ? 0 : top + MsgSpace.tapTarget), child: base),
-          if (code != null)
-            Positioned(
-              left: inset + avatarSize + _avatarGap,
-              right: inset,
-              top: top,
-              height: MsgSpace.tapTarget,
-              child: previewRow(withCopy: true),
-            ),
+          AnimatedContainer(
+            duration: off ? Duration.zero : MsgMotion.fast,
+            curve: MsgMotion.curveEffects,
+            constraints: BoxConstraints(minHeight: code == null ? 0 : top + MsgSpace.tapTarget),
+            child: base,
+          ),
+          Positioned(
+            left: inset + avatarSize + _avatarGap,
+            right: inset,
+            top: top,
+            height: MsgSpace.tapTarget,
+            child: MsgReveal(child: code == null ? null : previewRow(withCopy: true)),
+          ),
         ],
       );
     }
@@ -262,13 +276,15 @@ class ChatTile extends StatelessWidget {
     final file = photos && uri != null && (uri.startsWith('/') || uri.startsWith('file:'))
         ? File(uri.startsWith('/') ? uri : Uri.parse(uri).toFilePath())
         : null;
-    return PersonAvatar.sender(
+    return senderAvatar(
       title: row.title,
       kind: row.kind,
       colorSeed: row.colorSeed,
       isContact: row.isContact,
       size: size,
+      chip: row.chip,
       businessIcon: icon,
+      scam: row.scam && warnScam,
       photo: file == null ? null : ResizeImage(FileImage(file), width: (size * 3).round()),
     );
   }

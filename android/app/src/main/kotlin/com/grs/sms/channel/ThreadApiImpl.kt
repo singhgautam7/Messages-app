@@ -15,6 +15,8 @@ import com.grs.sms.data.SendState
 import com.grs.sms.data.SenderType
 import com.grs.sms.library.Library
 import com.grs.sms.library.LibraryFeature
+import com.grs.sms.notify.MoneyLine
+import com.grs.sms.notify.moneyLine
 import com.grs.sms.sorting.Otp
 import com.grs.sms.store.SmsStore
 import java.io.File
@@ -35,6 +37,7 @@ class ThreadApiImpl(
     private val codeOf: (String) -> String? = Otp::code,
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val library: () -> Library = { LibraryFeature.library },
+    private val money: (String, String, Long) -> MoneyLine? = ::moneyLine,
 ) : ThreadApi {
     private val messages = db.messages()
     private val keyOf = contacts.keyOf
@@ -146,8 +149,17 @@ class ThreadApiImpl(
                 expiresMs = m.mmsExpires.takeIf { it > 0 },
                 attachments = files.map { Attachment(it.partId, it.mime, it.name, it.bytes) },
                 sendAtMs = m.sendAt.takeIf { m.state == SendState.QUEUED && it > 0 },
+                rule = m.rule.toLong().takeIf { m.incoming },
+                otpFor = if (m.isOtp) otpFor(m, body) else null,
             )
         }
+    }
+
+    /** What a code pays for, as its notification says it. */
+    private fun otpFor(m: MessageEntity, body: String): String? {
+        val address = db.chats().byId(m.chatId)?.address ?: return null
+        val line = runCatching { money(address, body, m.dateMs) }.getOrNull() ?: return null
+        return line.party?.let { "${line.amount} at $it" }
     }
 
     override suspend fun saveDraft(chatId: Long, text: String) = withContext(io) { index.saveDraft(chatId, text) }

@@ -51,6 +51,7 @@ class ChatRow {
     this.scheduledMs,
     this.otpCode,
     required this.messageId,
+    this.chip,
   });
   int chatId;
   String title;
@@ -81,6 +82,9 @@ class ChatRow {
 
   /// The message the row shows. Opening the chat scrolls to it.
   int messageId;
+
+  /// Category of the newest message, for a business sender's icon.
+  Chip? chip;
 }
 
 class ChatPage {
@@ -416,6 +420,8 @@ class MessageRow {
     this.expiresMs,
     required this.attachments,
     this.sendAtMs,
+    this.rule,
+    this.otpFor,
   });
   int id;
   bool incoming;
@@ -442,6 +448,12 @@ class MessageRow {
 
   /// While the send delay runs.
   int? sendAtMs;
+
+  /// Which row of specs/engine.md, "Sorting order", chose the category. Received messages only.
+  int? rule;
+
+  /// "₹1,299 at BlueKart", under a code that pays for something.
+  String? otpFor;
 }
 
 class ThreadPage {

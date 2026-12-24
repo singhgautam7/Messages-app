@@ -181,6 +181,16 @@ class IndexApiTest {
     }
 
     @Test
+    fun aCodeThatPaysSaysWhatForAndARowSaysWhyItIsSorted() = runBlocking {
+        f.index.addReceived(f.row(1, "VM-BLUKRT-S", "482913 is your OTP to pay Rs.1,299 at BlueKart. Valid for 10 minutes. Do not share it with anyone.", 1000))
+        val chat = list().single()
+        assertEquals(Chip.OTP, chat.chip)
+        val row = f.threads.page(chat.chatId, null, null, 10).rows.single()
+        assertEquals("₹1,299 at BlueKart", row.otpFor)
+        assertEquals(5L, row.rule)
+    }
+
+    @Test
     fun aThreadPagesBothWays() = runBlocking {
         for (i in 1..25) f.index.addReceived(f.row(i.toLong(), number(1), "$i", 1000L + i / 2))
         val chat = list().single().chatId
@@ -253,7 +263,7 @@ class IndexApiTest {
             Body(1, secret), ChatEntity(senderKey = secret, address = secret, type = 0, draft = secret),
             MessageText(1, secret, secret), ChatSummaryEntity(1, 0, 1, 1, secret, 0),
             SenderRuleEntity(secret, 1, 0), SenderFlagEntity(secret, changedAt = 0),
-            ListRow(1, secret, secret, 0, secret, secret, false, 0, secret, secret, 0, 0, 0, 0, 0, 0, 0, secret, false, false),
+            ListRow(1, secret, secret, 0, secret, secret, false, 0, secret, secret, 0, 0, 0, 0, 0, 0, 0, secret, false, false, 0),
         ).map { it.toString() }
         f.index.addReceived(row)
         val api = list().map { it.toString() } + f.db.messages().byId(1).toString()

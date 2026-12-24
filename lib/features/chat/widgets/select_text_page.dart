@@ -6,16 +6,17 @@ import 'chat_tokens.dart';
 
 /// Board SelectText: characters of one message, chosen by dragging.
 class SelectTextPage extends StatefulWidget {
-  const SelectTextPage({required this.text, required this.onCopy, super.key});
+  const SelectTextPage({required this.text, required this.onCopy, required this.onShare, super.key});
   final String text;
   final void Function(String part) onCopy;
+  final void Function(String part) onShare;
 
   @override
   State<SelectTextPage> createState() => _SelectTextPageState();
 }
 
 class _SelectTextPageState extends State<SelectTextPage> {
-  late final _field = TextEditingController(text: widget.text);
+  late final _field = _Marked(text: widget.text);
   final _focus = FocusNode();
 
   @override
@@ -25,9 +26,14 @@ class _SelectTextPageState extends State<SelectTextPage> {
     super.dispose();
   }
 
-  void _copy() {
+  /// What is chosen, or all of it.
+  String get _part {
     final s = _field.selection;
-    widget.onCopy(s.isValid && !s.isCollapsed ? s.textInside(widget.text) : widget.text);
+    return s.isValid && !s.isCollapsed ? s.textInside(widget.text) : widget.text;
+  }
+
+  void _copy() {
+    widget.onCopy(_part);
     Navigator.of(context).pop();
   }
 
@@ -58,7 +64,8 @@ class _SelectTextPageState extends State<SelectTextPage> {
               ),
             ),
             Expanded(
-              child: Center(
+              child: Align(
+                alignment: const Alignment(-1, -0.3),
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.all(MsgSpace.lg),
                   child: Column(
@@ -72,7 +79,9 @@ class _SelectTextPageState extends State<SelectTextPage> {
                           borderRadius: const BorderRadius.all(Radius.circular(ChatSize.radius)).copyWith(bottomLeft: const Radius.circular(ChatSize.tail)),
                         ),
                         child: IntrinsicWidth(
-                          child: TextField(
+                          child: TextSelectionTheme(
+                            data: TextSelectionThemeData(selectionColor: cs.primary, selectionHandleColor: cs.primary),
+                            child: TextField(
                             controller: _field,
                             focusNode: _focus,
                             readOnly: true,
@@ -81,6 +90,7 @@ class _SelectTextPageState extends State<SelectTextPage> {
                             decoration: const InputDecoration.collapsed(hintText: null, filled: false),
                             // The bar below does what the pop-up would, and marks a code as sensitive.
                             contextMenuBuilder: (_, _) => const SizedBox.shrink(),
+                          ),
                           ),
                         ),
                       ),
@@ -92,6 +102,7 @@ class _SelectTextPageState extends State<SelectTextPage> {
                           child: Wrap(
                             children: [
                               TextButton(style: button, onPressed: _copy, child: const Text('Copy')),
+                              TextButton(style: button, onPressed: () => widget.onShare(_part), child: const Text('Share')),
                               TextButton(style: button, onPressed: _selectAll, child: const Text('Select all')),
                             ],
                           ),
@@ -105,6 +116,25 @@ class _SelectTextPageState extends State<SelectTextPage> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The chosen characters in the colour that reads on the selection.
+class _Marked extends TextEditingController {
+  _Marked({super.text});
+
+  @override
+  TextSpan buildTextSpan({required BuildContext context, TextStyle? style, required bool withComposing}) {
+    final s = selection;
+    if (!s.isValid || s.isCollapsed) return TextSpan(text: text, style: style);
+    return TextSpan(
+      style: style,
+      children: [
+        TextSpan(text: s.textBefore(text)),
+        TextSpan(text: s.textInside(text), style: TextStyle(color: Theme.of(context).colorScheme.onPrimary)),
+        TextSpan(text: s.textAfter(text)),
+      ],
     );
   }
 }

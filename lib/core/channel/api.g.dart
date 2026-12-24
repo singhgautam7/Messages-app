@@ -443,6 +443,7 @@ class ChatRow {
     this.scheduledMs,
     this.otpCode,
     required this.messageId,
+    this.chip,
   });
 
   int chatId;
@@ -488,6 +489,9 @@ class ChatRow {
   /// The message the row shows. Opening the chat scrolls to it.
   int messageId;
 
+  /// Category of the newest message, for a business sender's icon.
+  Chip? chip;
+
   List<Object?> _toList() {
     return <Object?>[
       chatId,
@@ -509,6 +513,7 @@ class ChatRow {
       scheduledMs,
       otpCode,
       messageId,
+      chip,
     ];
   }
 
@@ -537,6 +542,7 @@ class ChatRow {
       scheduledMs: result[16] as int?,
       otpCode: result[17] as String?,
       messageId: result[18]! as int,
+      chip: result[19] as Chip?,
     );
   }
 
@@ -549,7 +555,7 @@ class ChatRow {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(chatId, other.chatId) && _deepEquals(title, other.title) && _deepEquals(kind, other.kind) && _deepEquals(colorSeed, other.colorSeed) && _deepEquals(photoUri, other.photoUri) && _deepEquals(isContact, other.isContact) && _deepEquals(preview, other.preview) && _deepEquals(previewSender, other.previewSender) && _deepEquals(draft, other.draft) && _deepEquals(timeMs, other.timeMs) && _deepEquals(unread, other.unread) && _deepEquals(simSlots, other.simSlots) && _deepEquals(pinned, other.pinned) && _deepEquals(muted, other.muted) && _deepEquals(scam, other.scam) && _deepEquals(errorId, other.errorId) && _deepEquals(scheduledMs, other.scheduledMs) && _deepEquals(otpCode, other.otpCode) && _deepEquals(messageId, other.messageId);
+    return _deepEquals(chatId, other.chatId) && _deepEquals(title, other.title) && _deepEquals(kind, other.kind) && _deepEquals(colorSeed, other.colorSeed) && _deepEquals(photoUri, other.photoUri) && _deepEquals(isContact, other.isContact) && _deepEquals(preview, other.preview) && _deepEquals(previewSender, other.previewSender) && _deepEquals(draft, other.draft) && _deepEquals(timeMs, other.timeMs) && _deepEquals(unread, other.unread) && _deepEquals(simSlots, other.simSlots) && _deepEquals(pinned, other.pinned) && _deepEquals(muted, other.muted) && _deepEquals(scam, other.scam) && _deepEquals(errorId, other.errorId) && _deepEquals(scheduledMs, other.scheduledMs) && _deepEquals(otpCode, other.otpCode) && _deepEquals(messageId, other.messageId) && _deepEquals(chip, other.chip);
   }
 
   @override
@@ -1536,6 +1542,8 @@ class MessageRow {
     this.expiresMs,
     required this.attachments,
     this.sendAtMs,
+    this.rule,
+    this.otpFor,
   });
 
   int id;
@@ -1579,6 +1587,12 @@ class MessageRow {
   /// While the send delay runs.
   int? sendAtMs;
 
+  /// Which row of specs/engine.md, "Sorting order", chose the category. Received messages only.
+  int? rule;
+
+  /// "₹1,299 at BlueKart", under a code that pays for something.
+  String? otpFor;
+
   List<Object?> _toList() {
     return <Object?>[
       id,
@@ -1600,6 +1614,8 @@ class MessageRow {
       expiresMs,
       attachments,
       sendAtMs,
+      rule,
+      otpFor,
     ];
   }
 
@@ -1628,6 +1644,8 @@ class MessageRow {
       expiresMs: result[16] as int?,
       attachments: (result[17]! as List<Object?>).cast<Attachment>(),
       sendAtMs: result[18] as int?,
+      rule: result[19] as int?,
+      otpFor: result[20] as String?,
     );
   }
 
@@ -1640,7 +1658,7 @@ class MessageRow {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(id, other.id) && _deepEquals(incoming, other.incoming) && _deepEquals(text, other.text) && _deepEquals(timeMs, other.timeMs) && _deepEquals(sentMs, other.sentMs) && _deepEquals(chip, other.chip) && _deepEquals(state, other.state) && _deepEquals(errorId, other.errorId) && _deepEquals(simSlot, other.simSlot) && _deepEquals(senderName, other.senderName) && _deepEquals(starred, other.starred) && _deepEquals(scam, other.scam) && _deepEquals(otpCode, other.otpCode) && _deepEquals(mms, other.mms) && _deepEquals(picture, other.picture) && _deepEquals(pictureBytes, other.pictureBytes) && _deepEquals(expiresMs, other.expiresMs) && _deepEquals(attachments, other.attachments) && _deepEquals(sendAtMs, other.sendAtMs);
+    return _deepEquals(id, other.id) && _deepEquals(incoming, other.incoming) && _deepEquals(text, other.text) && _deepEquals(timeMs, other.timeMs) && _deepEquals(sentMs, other.sentMs) && _deepEquals(chip, other.chip) && _deepEquals(state, other.state) && _deepEquals(errorId, other.errorId) && _deepEquals(simSlot, other.simSlot) && _deepEquals(senderName, other.senderName) && _deepEquals(starred, other.starred) && _deepEquals(scam, other.scam) && _deepEquals(otpCode, other.otpCode) && _deepEquals(mms, other.mms) && _deepEquals(picture, other.picture) && _deepEquals(pictureBytes, other.pictureBytes) && _deepEquals(expiresMs, other.expiresMs) && _deepEquals(attachments, other.attachments) && _deepEquals(sendAtMs, other.sendAtMs) && _deepEquals(rule, other.rule) && _deepEquals(otpFor, other.otpFor);
   }
 
   @override

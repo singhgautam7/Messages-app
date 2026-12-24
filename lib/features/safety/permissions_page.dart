@@ -79,7 +79,7 @@ class _PermissionsPageState extends ConsumerState<PermissionsPage> with WidgetsB
       title: 'Permissions',
       children: [
         const MsgInfoLine(
-          icon: Icons.lock_outline_rounded,
+          icon: Icons.wifi_off_rounded,
           text: "The app has no internet permission. It can't send your messages anywhere.",
         ),
         if (s != null)

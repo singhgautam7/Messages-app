@@ -10,6 +10,7 @@ import '../../core/settings/settings_store.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/app_button.dart';
 import '../../shared/widgets/app_icon_button.dart';
+import '../../shared/widgets/msg_list.dart';
 import '../../shared/widgets/person_avatar.dart';
 import 'widgets/chat_tokens.dart';
 import 'widgets/grow.dart';
@@ -175,6 +176,11 @@ class _RecipientsPageState extends ConsumerState<RecipientsPage> {
                                           padding: const EdgeInsets.only(right: MsgSpace.sm),
                                           child: InputChip(
                                             label: Text(_names[n] ?? n),
+                                            backgroundColor: cs.secondaryContainer,
+                                            side: BorderSide.none,
+                                            shape: const RoundedRectangleBorder(borderRadius: MsgShape.mediumR),
+                                            labelStyle: theme.textTheme.labelLarge!.copyWith(color: cs.onSecondaryContainer, fontWeight: FontWeight.w600),
+                                            deleteIcon: Icon(Icons.close_rounded, size: 16, color: cs.onSecondaryContainer),
                                             deleteButtonTooltipMessage: 'Remove ${_names[n] ?? n}',
                                             materialTapTargetSize: MaterialTapTargetSize.padded,
                                             onDeleted: () => _unpick(n),
@@ -185,26 +191,32 @@ class _RecipientsPageState extends ConsumerState<RecipientsPage> {
                                 ),
                               ),
                       ),
+                      // Matches and the typed number in one card (board Recipients).
                       MsgReveal(
-                        child: !(_hits.isNotEmpty)
+                        child: !(_hits.isNotEmpty || typed.isNotEmpty)
                             ? null
-                            : Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                        const SizedBox(height: MsgSpace.lg),
-                        SheetCard(
-                          children: [
-                            for (final h in _hits.take(20))
-                              ListTile(
-                                minTileHeight: 64,
-                                leading: PersonAvatar(senderKey: h.number, name: h.name, size: ChatSize.avatar),
-                                title: Text(h.name, style: theme.textTheme.titleMedium),
-                                subtitle: Text(h.number, style: muted),
-                                onTap: () => _pick(h),
-                              ),
-                          ],
-                        ),
-                                ],
+                            : Padding(
+                                padding: const EdgeInsets.only(top: 20),
+                                child: MsgGroup(
+                                  children: [
+                                    for (final h in _hits.take(20))
+                                      MsgListRow(
+                                        leading: PersonAvatar(senderKey: h.number, name: h.name, size: ChatSize.avatar),
+                                        title: h.name,
+                                        subtitle: h.number,
+                                        minHeight: 64,
+                                        onTap: () => _pick(h),
+                                      ),
+                                    if (typed.isNotEmpty)
+                                      MsgListRow(
+                                        leading: const MsgIconTile(icon: Icons.dialpad_rounded, tone: MsgTone.primary),
+                                        title: 'Send to "$typed"',
+                                        subtitle: 'Type a full number',
+                                        minHeight: 64,
+                                        onTap: phoneNumberFrom(typed) == null ? null : _add,
+                                      ),
+                                  ],
+                                ),
                               ),
                       ),
                       MsgReveal(
@@ -231,32 +243,6 @@ class _RecipientsPageState extends ConsumerState<RecipientsPage> {
                               ),
                       ),
                       MsgReveal(
-                        child: !(typed.isNotEmpty)
-                            ? null
-                            : Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                        const SizedBox(height: 20),
-                        SheetCard(
-                          children: [
-                            ListTile(
-                              minTileHeight: 64,
-                              leading: Container(
-                                width: ChatSize.avatar,
-                                height: ChatSize.avatar,
-                                decoration: BoxDecoration(color: cs.primaryContainer, borderRadius: MsgShape.mediumR),
-                                child: Icon(Icons.dialpad_rounded, size: 20, color: cs.onPrimaryContainer),
-                              ),
-                              title: Text('Send to "$typed"', style: theme.textTheme.titleMedium),
-                              subtitle: Text('Type a full number', style: muted),
-                              onTap: phoneNumberFrom(typed) == null ? null : _add,
-                            ),
-                          ],
-                        ),
-                                ],
-                              ),
-                      ),
-                      MsgReveal(
                         child: !(_numbers.length > 1)
                             ? null
                             : Column(
@@ -267,7 +253,7 @@ class _RecipientsPageState extends ConsumerState<RecipientsPage> {
                           children: [
                             ListTile(
                               minTileHeight: 64,
-                              leading: const Icon(Icons.group_outlined),
+                              leading: const MsgIconTile(icon: Icons.group_outlined, tone: MsgTone.primary),
                               title: Text('Send as a group', style: theme.textTheme.titleMedium),
                               subtitle: Text(
                                 ref.watch(settingProvider('mms.group')) == 'sms' ? 'A separate SMS to each' : 'Everyone sees each other. Sent as MMS',

@@ -8,8 +8,9 @@ import '../../core/settings/settings_store.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/app_button.dart';
 import '../../shared/widgets/msg_bottom_sheet.dart';
-import '../../shared/widgets/msg_chips.dart';
+import '../../shared/widgets/msg_choice.dart';
 import '../../shared/widgets/msg_ink_well.dart';
+import '../../shared/widgets/msg_list.dart';
 import '../../shared/widgets/timed_snackbar.dart';
 import '../home/chip_bar.dart' show chipLabels;
 import '../home/home_providers.dart' show errorTextProvider;
@@ -219,9 +220,10 @@ class MoveSheet extends StatefulWidget {
   final bool mobile;
   final Chip? current;
 
+  /// In the board's order.
   static List<Chip> chips(bool mobile) => [
-    for (final c in Chip.values)
-      if (c != Chip.all && !(mobile && (c == Chip.transactions || c == Chip.government))) c,
+    for (final c in const [Chip.personal, Chip.transactions, Chip.otp, Chip.delivery, Chip.promotional, Chip.government, Chip.others])
+      if (!(mobile && (c == Chip.transactions || c == Chip.government))) c,
   ];
 
   @override
@@ -251,12 +253,10 @@ class _MoveSheetState extends State<MoveSheet> {
         spacing: MsgSpace.md,
         children: [
           if (widget.fromMessage)
-            Wrap(
-              spacing: MsgSpace.sm,
-              children: [
-                for (final (label, v) in const [('All from this sender', true), ('Only this message', false)])
-                  MsgChip(label: label, selected: _always == v, showCheck: false, onTap: () => setState(() => _always = v)),
-              ],
+            MsgChoice<bool>(
+              options: const [(true, 'All from this sender'), (false, 'Only this message')],
+              selected: _always,
+              onChanged: (v) => setState(() => _always = v),
             ),
           Material(
             color: cs.surfaceContainer,
@@ -305,10 +305,7 @@ class _MoveSheetState extends State<MoveSheet> {
             ),
           ),
           if (widget.mobile)
-            Text(
-              "Transactions and Government can't be chosen for a mobile number.",
-              style: theme.textTheme.bodyMedium!.copyWith(color: cs.onSurfaceVariant),
-            ),
+            const MsgInfoLine(text: "Transactions and Government can't be chosen for a mobile number."),
         ],
       ),
     );

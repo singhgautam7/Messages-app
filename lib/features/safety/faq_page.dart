@@ -63,16 +63,20 @@ class _QuestionState extends State<_Question> {
       child: MsgInkWell.row(
         onTap: () => setState(() => _open = !_open),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: MsgSpace.lg, vertical: MsgSpace.md),
+          padding: const EdgeInsets.symmetric(horizontal: MsgSpace.lg, vertical: MsgSpace.sm + 2),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                spacing: MsgSpace.md,
-                children: [
-                  Expanded(child: Text(widget.question, style: tt.titleMedium)),
-                  ChevronTurn(expanded: _open, openDegrees: 180, color: cs.onSurfaceVariant),
-                ],
+              // The board's row is 60 high.
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: MsgSpace.xxl + MsgSpace.sm),
+                child: Row(
+                  spacing: MsgSpace.md,
+                  children: [
+                    Expanded(child: Text(widget.question, style: tt.titleMedium)),
+                    ChevronTurn(expanded: _open, openDegrees: 180, color: cs.onSurfaceVariant),
+                  ],
+                ),
               ),
               ExpandCollapse(
                 expanded: _open,

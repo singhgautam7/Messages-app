@@ -15,7 +15,9 @@ class LockScreen extends StatelessWidget {
     final tt = Theme.of(context).textTheme;
     return Material(
       color: cs.surface,
-      child: Center(
+      // A little above the middle, as on the board.
+      child: Align(
+        alignment: const Alignment(0, -0.18),
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(MsgSpace.xl),
           // Over a cover that is already whole.
@@ -32,7 +34,7 @@ class LockScreen extends StatelessWidget {
               const SizedBox(height: MsgSpace.xl),
               // No tooltip: this is above the navigator, which holds the overlay.
               IconButton.filledTonal(
-                iconSize: 40,
+                iconSize: 44,
                 style: IconButton.styleFrom(
                   fixedSize: const Size.square(88),
                   backgroundColor: cs.primaryContainer,

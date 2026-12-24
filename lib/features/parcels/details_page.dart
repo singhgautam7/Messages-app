@@ -7,11 +7,13 @@ import '../../core/channel/parcels.g.dart';
 import '../../core/motion/motion.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/breakpoints.dart';
+import '../../shared/widgets/app_icon_button.dart';
 import '../../shared/widgets/msg_app_bar.dart';
 import '../../shared/widgets/msg_empty_state.dart';
 import '../../shared/widgets/msg_skeleton.dart';
 import '../../shared/widgets/screen_entrance.dart';
 import '../home/home_providers.dart' show clockProvider;
+import 'parcel_actions.dart';
 import 'parcel_card.dart';
 import 'parcels_data.dart';
 
@@ -26,7 +28,14 @@ class ParcelDetailsPage extends ConsumerWidget {
     final d = details.valueOrNull;
     return Scaffold(
       body: MsgHeaderPage(
-        header: MsgAppBar(showBack: true, title: d?.card.title ?? 'Delivery'),
+        header: MsgAppBar(
+          showBack: true,
+          title: d?.card.title ?? 'Delivery',
+          actions: [
+            if (d != null)
+              AppIconButton(icon: Icons.more_vert_rounded, semanticLabel: 'More', onPressed: () => showParcelMenu(context, ref, d.card)),
+          ],
+        ),
         body: SingleChildScrollView(
           padding: EdgeInsets.fromLTRB(MsgSpace.screenMargin, 0, MsgSpace.screenMargin, MsgSpace.xxl + systemNavBarInset(context)),
           child: Column(

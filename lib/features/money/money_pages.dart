@@ -189,7 +189,7 @@ class _GapLine extends StatelessWidget {
       child: Row(
         spacing: 10,
         children: [
-          Icon(Icons.more_horiz_rounded, size: 18, color: cs.onSurfaceVariant),
+          Icon(Icons.horizontal_rule_rounded, size: 18, color: cs.onSurfaceVariant),
           Expanded(
             child: Text(
               '${moneyText(gap, currency)} ${gap > 0 ? 'left this account' : 'arrived'} without an SMS',
@@ -197,7 +197,7 @@ class _GapLine extends StatelessWidget {
             ),
           ),
           AppIconButton(
-            icon: Icons.question_mark_rounded,
+            icon: Icons.info_outline_rounded,
             semanticLabel: 'Why this is shown',
             kind: AppIconButtonKind.tonal,
             size: 36,
@@ -221,7 +221,6 @@ class MoneyBankPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
     final bank = ref.watch(moneyBankProvider(name)).valueOrNull;
     return MoneyPageFrame(
       title: name,
@@ -233,40 +232,10 @@ class MoneyBankPage extends ConsumerWidget {
           _box(
             key: const ValueKey('accounts'),
             // An account merged, hidden or renamed: the cards turn into the new ones.
-            StaggeredEntrance(index: 0, child: MsgReveal(child: Column(
+            StaggeredEntrance(index: 0, child: MsgReveal(child: _AccountTiles(
               key: ValueKey([for (final a in bank.accounts) '${a.ending}${a.name}${a.kind}'].join()),
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: MsgSpace.sm,
-              children: [
-                for (final a in bank.accounts)
-                  MsgCard(
-                    padding: const EdgeInsets.symmetric(horizontal: MsgSpace.lg, vertical: MsgSpace.md),
-                    onTap: () => context.push(
-                      Uri(path: '/money/account', queryParameters: {'bank': name, 'ending': ?a.ending}).toString(),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: 2,
-                      children: [
-                        Icon(
-                          a.kind == MoneyKind.creditCard || a.kind == MoneyKind.card || a.kind == MoneyKind.debitCard
-                              ? Icons.credit_card_rounded
-                              : Icons.account_balance_rounded,
-                          color: theme.colorScheme.primary,
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.only(top: MsgSpace.sm),
-                          child: Text(a.name ?? accountTitle(a.kind, a.ending), style: theme.textTheme.titleSmall),
-                        ),
-                        AnimatedValueText(
-                          value: a.totals.fold<num>(0, (s, t) => s + t.out + t.inn).toDouble(),
-                          text: a.totals.isEmpty ? 'Nothing this month' : outInText(a.totals),
-                          style: theme.textTheme.bodySmall!.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
+              bank: name,
+              accounts: bank.accounts,
             ))),
           ),
         ..._rowSlivers(context, ref, (bank: name, ending: null, one: false, filter: MoneyFilter.all), cards: {
@@ -274,6 +243,68 @@ class MoneyBankPage extends ConsumerWidget {
             if (a.ending != null && (a.kind == MoneyKind.creditCard || a.kind == MoneyKind.card)) a.ending!,
         }),
       ],
+    );
+  }
+}
+
+/// Board BankPage: two equal columns, one alone takes the width, and at large text one under the other.
+class _AccountTiles extends StatelessWidget {
+  const _AccountTiles({super.key, required this.bank, required this.accounts});
+  final String bank;
+  final List<MoneyAccount> accounts;
+
+  @override
+  Widget build(BuildContext context) {
+    final columns = accounts.length < 2 || MediaQuery.textScalerOf(context).scale(14) >= 21 ? 1 : 2;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: MsgSpace.sm,
+      children: [
+        for (var i = 0; i < accounts.length; i += columns)
+          if (columns == 1)
+            _tile(context, accounts[i])
+          else
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: MsgSpace.sm,
+                children: [
+                  Expanded(child: _tile(context, accounts[i])),
+                  Expanded(child: i + 1 < accounts.length ? _tile(context, accounts[i + 1]) : const SizedBox.shrink()),
+                ],
+              ),
+            ),
+      ],
+    );
+  }
+
+  Widget _tile(BuildContext context, MoneyAccount a) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final small = theme.textTheme.bodySmall!.copyWith(color: cs.onSurfaceVariant);
+    return MsgCard(
+      padding: const EdgeInsets.symmetric(horizontal: MsgSpace.lg, vertical: 14),
+      onTap: () => context.push(Uri(path: '/money/account', queryParameters: {'bank': bank, 'ending': ?a.ending}).toString()),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            a.kind == MoneyKind.creditCard || a.kind == MoneyKind.card || a.kind == MoneyKind.debitCard
+                ? Icons.credit_card_outlined
+                : Icons.account_balance_outlined,
+            color: cs.onSurfaceVariant,
+          ),
+          Padding(
+            padding: const EdgeInsets.only(top: MsgSpace.sm),
+            child: Text(a.name ?? accountTitle(a.kind, a.ending), style: theme.textTheme.titleSmall),
+          ),
+          AnimatedValueText(
+            value: a.totals.fold<num>(0, (s, t) => s + t.out + t.inn).toDouble(),
+            text: a.totals.isEmpty ? 'Nothing this month' : 'Out ${sideText(a.totals, false)}\nIn ${sideText(a.totals, true)}',
+            style: small,
+          ),
+        ],
+      ),
     );
   }
 }
@@ -625,6 +656,12 @@ List<Widget> _section<T>(
   ),
 ];
 
+/// "Sun 3 Jan", with the year when it isn't this one.
+String _fullDay(int timeMs, DateTime now) {
+  final d = DateTime.fromMillisecondsSinceEpoch(timeMs);
+  return '${weekdays[d.weekday - 1]} ${dayText(epochDay(d), year: d.year != now.year)}';
+}
+
 class MoneyUnreadPage extends ConsumerWidget {
   const MoneyUnreadPage({super.key});
 
@@ -659,8 +696,9 @@ class MoneyUnreadPage extends ConsumerWidget {
                 child: MsgListRow(
                   leading: const MsgIconTile(icon: Icons.help_outline_rounded, tone: MsgTone.primary),
                   title: u.sender,
-                  subtitle: u.text.split('\n').first,
-                  trailing: Text(formatRowDate(u.timeMs, now: now)),
+                  subtitle: u.text.replaceAll('\n', ' '),
+                  subtitleLines: 2,
+                  trailing: Text(_fullDay(u.timeMs, now)),
                   onTap: () => showUnread(context, u),
                 ),
               ),

@@ -8,9 +8,11 @@ import '../../core/data/apis.dart';
 import '../../core/motion/motion.dart';
 import '../../core/settings/settings_store.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/locale_font.dart';
 import '../../shared/widgets/app_button.dart';
 import '../../shared/widgets/msg_bottom_sheet.dart';
 import '../../shared/widgets/msg_list.dart';
+import '../../shared/widgets/sheet_button_section.dart';
 import '../../shared/widgets/timed_snackbar.dart';
 import 'money_data.dart';
 import 'money_format.dart';
@@ -28,25 +30,27 @@ void moneyDone(OverlayState overlay, BuildContext context, MoneyApi api, String 
 AppButton _button(String label, VoidCallback onPressed, {IconData? icon, AppButtonType type = AppButtonType.normal}) =>
     AppButton(label: label, icon: icon, type: type, fullWidth: true, height: 48, onPressed: onPressed);
 
-/// A sheet with its buttons stacked, the main one lowest.
-Widget _sheet({String? title, bool entrance = false, required List<Widget> children, required List<Widget> buttons}) => MsgBottomSheet(
-  title: title,
-  showClose: false,
-  actions: Padding(
-    padding: const EdgeInsets.fromLTRB(MsgSpace.screenMargin, MsgSpace.sm, MsgSpace.screenMargin, MsgSpace.xl),
-    child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, spacing: MsgSpace.sm, children: buttons),
-  ),
-  child: StaggeredEntrance(
-    index: 0,
-    animate: entrance,
-    child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, spacing: MsgSpace.md, children: children),
-  ),
-);
+/// A sheet with its buttons stacked, the main one lowest. The sheet pads its own actions.
+Widget _sheet({String? title, bool entrance = false, double gap = MsgSpace.lg, required List<Widget> children, required List<Widget> buttons}) =>
+    MsgBottomSheet(
+      title: title,
+      showClose: false,
+      bodyPadding: const EdgeInsets.fromLTRB(MsgSpace.screenMargin, MsgSpace.xs, MsgSpace.screenMargin, 0),
+      actions: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, spacing: gap, children: buttons),
+      child: StaggeredEntrance(
+        index: 0,
+        animate: entrance,
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, spacing: gap, children: children),
+      ),
+    );
 
 /// "Status ... Paid", one fact to a line.
 class MoneyFact extends StatelessWidget {
-  const MoneyFact(this.name, this.value, {super.key});
+  const MoneyFact(this.name, this.value, {super.key, this.mono = false});
   final String name, value;
+
+  /// References are set in the mono face (HANDOFF 6).
+  final bool mono;
 
   @override
   Widget build(BuildContext context) {
@@ -68,7 +72,9 @@ class MoneyFact extends StatelessWidget {
                   child: Text(
                     value,
                     textAlign: TextAlign.end,
-                    style: theme.textTheme.bodyMedium!.copyWith(fontWeight: FontWeight.w500, fontFeatures: const [FontFeature.tabularFigures()]),
+                    style: mono
+                        ? monoFont(fontSize: theme.textTheme.bodyMedium!.fontSize, fontWeight: FontWeight.w500, color: theme.colorScheme.onSurface)
+                        : theme.textTheme.bodyMedium!.copyWith(fontWeight: FontWeight.w500, fontFeatures: const [FontFeature.tabularFigures()]),
                   ),
                 ),
               ),
@@ -149,14 +155,39 @@ class _TxSheet extends ConsumerWidget {
       page.push(route);
     }
 
-    // A button under another that comes and goes, with the column's gap over it.
-    Widget under(Widget? child) => MsgReveal(
-      child: child == null ? null : Padding(key: child.key, padding: const EdgeInsets.only(top: MsgSpace.sm), child: child),
-    );
-    Widget keyed(String key, Widget child) => KeyedSubtree(key: ValueKey(key), child: child);
+    // Board TxExcluded: the one linked message of a row that is left out gives up "Unlink" to the grid,
+    // in the place of "Not a transaction", which is back once the two are apart.
+    final linked = d.links.length == 1 && !d.links.first.unlinked && _countable.contains(r.reason) ? d.links.first : null;
+    void unlink(MoneyLink l) => change(() => api.setUnlinked(id, l.id, !l.unlinked), l.unlinked ? 'Linked again' : 'Unlinked');
+
+    final count = r.reason == MoneyReason.counted
+        ? _button(
+            'Exclude',
+            () => change(() => api.setExcluded(id, true), 'Left out of totals', close: true),
+            icon: Icons.remove_circle_outline_rounded,
+          )
+        : _countable.contains(r.reason)
+        ? _button('Count it', () => change(() => api.setExcluded(id, false), 'Counted'))
+        : null;
+    final edit = _button('Edit', () => go('/money/edit/$id'), icon: Icons.edit_outlined);
+    final toKuber = kuber ? _button('Add to Kuber', () => _toKuber(context, ref, d), icon: Icons.add_rounded) : null;
+    final undo = r.edited ? _button('Undo edits', () => change(() => api.undoEdits(id), 'Edits undone'), icon: Icons.undo_rounded) : null;
+    // Two by two; a last one on its own takes the width.
+    final grid = linked != null
+        ? [?count, _button('Unlink', () => unlink(linked), icon: Icons.link_off_rounded), edit, ?toKuber, ?undo]
+        : [
+            edit,
+            ?count,
+            notTx
+                ? _button('Restore', () => change(() => api.setNotTransaction(id, false), 'Restored'))
+                : _button('Not a transaction', () => change(() => api.setNotTransaction(id, true), 'Removed from transactions', close: true)),
+            ?toKuber,
+            ?undo,
+          ];
 
     return _sheet(
       entrance: true,
+      gap: MsgSpace.md,
       children: [
         Row(
           spacing: MsgSpace.md,
@@ -174,7 +205,9 @@ class _TxSheet extends ConsumerWidget {
                     style: theme.textTheme.headlineMedium!.copyWith(fontWeight: FontWeight.w700, fontFeatures: const [FontFeature.tabularFigures()]),
                   ),
                   Text(
-                    r.incoming ? 'In, from ${rowTitle(r)}' : 'Out, to ${rowTitle(r)}',
+                    r.reason == MoneyReason.cardBill
+                        ? '${r.incoming ? 'In' : 'Out'}, ${rowTitle(r)}'
+                        : (r.incoming ? 'In, from ${rowTitle(r)}' : 'Out, to ${rowTitle(r)}'),
                     style: theme.textTheme.bodyMedium!.copyWith(color: cs.onSurfaceVariant),
                   ),
                 ],
@@ -191,7 +224,7 @@ class _TxSheet extends ConsumerWidget {
                 MoneyFact('Account', account),
                 if (r.means != null) MoneyFact('Paid by', r.means!),
                 MoneyFact('Date', dayTimeText(r.day, r.timeMs, year: true)),
-                if (d.reference != null) MoneyFact('Reference', d.reference!),
+                if (d.reference != null) MoneyFact('Reference', d.reference!, mono: true),
                 MoneyFact('Sender', d.simSlot == null ? d.sender : '${d.sender}, SIM ${d.simSlot}'),
               ],
             ),
@@ -213,52 +246,35 @@ class _TxSheet extends ConsumerWidget {
             children: [
               for (final l in d.links)
                 MsgListRow(
+                  leading: const MsgIconTile(icon: Icons.link_rounded, tone: MsgTone.primary),
                   title: l.unlinked ? 'Unlinked message' : 'Linked message',
                   subtitle: l.text,
                   subtitleLines: 2,
-                  trailing: TextButton(
-                    onPressed: () => change(
-                      () => api.setUnlinked(id, l.id, !l.unlinked),
-                      l.unlinked ? 'Linked again' : 'Unlinked',
-                    ),
-                    child: Text(l.unlinked ? 'Link again' : 'Unlink'),
-                  ),
+                  trailing: l == linked
+                      ? const MsgChevron()
+                      : TextButton(onPressed: () => unlink(l), child: Text(l.unlinked ? 'Link again' : 'Unlink')),
                   onTap: l.chatId == 0 ? null : () => go(Routes.chat(l.chatId, messageId: l.messageId)),
                 ),
             ],
           )),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            AppButton(
-              label: 'Report a problem',
-              icon: Icons.flag_outlined,
-              type: AppButtonType.text,
-              fullWidth: true,
-              height: 40,
-              onPressed: () => go(Routes.report),
-            ),
-            const SizedBox(height: MsgSpace.sm),
-            _button('Edit', () => go('/money/edit/$id'), icon: Icons.edit_rounded),
-            under(r.edited ? _button('Undo edits', () => change(() => api.undoEdits(id), 'Edits undone'), icon: Icons.undo_rounded) : null),
-            under(
-              r.reason == MoneyReason.counted
-                  ? keyed('exclude', _button(
-                      'Exclude',
-                      () => change(() => api.setExcluded(id, true), 'Left out of totals', close: true),
-                      icon: Icons.remove_circle_outline_rounded,
-                    ))
-                  : _countable.contains(r.reason)
-                  ? keyed('count', _button('Count it', () => change(() => api.setExcluded(id, false), 'Counted'), icon: Icons.add_circle_outline_rounded))
-                  : null,
-            ),
-            under(
-              notTx
-                  ? keyed('restore', _button('Restore', () => change(() => api.setNotTransaction(id, false), 'Restored'), icon: Icons.restore_rounded))
-                  : keyed('notTx', _button('Not a transaction', () => change(() => api.setNotTransaction(id, true), 'Removed from transactions', close: true))),
-            ),
-            under(kuber ? _button('Add to Kuber', () => _toKuber(context, ref, d), icon: Icons.account_balance_wallet_outlined) : null),
-          ],
+        AppButton(
+          label: 'Report a problem',
+          icon: Icons.flag_outlined,
+          type: AppButtonType.text,
+          fullWidth: true,
+          height: 40,
+          onPressed: () => go(Routes.report),
+        ),
+        MsgReveal(
+          child: Column(
+            key: ValueKey(grid.length),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: MsgSpace.sm,
+            children: [
+              for (var i = 0; i < grid.length; i += 2)
+                i + 1 < grid.length ? SheetButtonRow(children: [grid[i], grid[i + 1]]) : grid[i],
+            ],
+          ),
         ),
       ],
       buttons: [
@@ -270,7 +286,7 @@ class _TxSheet extends ConsumerWidget {
                 'View original message',
                 () => go(Routes.chat(d.chatId, messageId: id)),
                 type: AppButtonType.primary,
-                icon: Icons.chat_bubble_outline_rounded,
+                icon: Icons.chat_outlined,
               ),
       ],
     );
@@ -304,10 +320,7 @@ class _AddKuber extends StatelessWidget {
         MsgGroup(
           children: [
             MsgListRow(
-              leading: MsgIconTile(
-                icon: r.incoming ? Icons.south_west_rounded : Icons.north_east_rounded,
-                tone: r.incoming ? MsgTone.moneyIn : MsgTone.moneyOut,
-              ),
+              leading: const MsgIconTile(icon: Icons.currency_rupee_rounded, tone: MsgTone.primary),
               title: '${signedMoney(r.amount, r.currency, r.incoming)}, ${rowTitle(r)}',
               titleLines: 2,
               subtitle: '${dayText(r.day, year: true)}, ${[d.bank, if (r.ending != null) 'XX${r.ending}'].join(' ')}',
@@ -343,11 +356,24 @@ class _GetKuber extends StatelessWidget {
     Widget point(IconData icon, String title, String sub) =>
         MsgListRow(leading: MsgIconTile(icon: icon, tone: MsgTone.primary), title: title, subtitle: sub, subtitleLines: 2);
     return _sheet(
-      title: 'Kuber',
       children: [
-        Text(
-          'Money tracker, by the maker of Messages',
-          style: theme.textTheme.bodyMedium!.copyWith(color: theme.colorScheme.onSurfaceVariant),
+        Row(
+          spacing: MsgSpace.lg,
+          children: [
+            const MsgIconTile(icon: Icons.currency_rupee_rounded, tone: MsgTone.primary),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Kuber', style: theme.textTheme.titleLarge!.copyWith(fontWeight: FontWeight.w700)),
+                  Text(
+                    'Money tracker, by the maker of Messages',
+                    style: theme.textTheme.bodyMedium!.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
         Text(
           "Kuber isn't on this phone yet. It keeps track of what you spend, earn and save. "
@@ -356,17 +382,17 @@ class _GetKuber extends StatelessWidget {
         ),
         MsgGroup(
           children: [
-            point(Icons.pie_chart_outline_rounded, 'Accounts and loans', 'In one place, with charts'),
-            point(Icons.phone_android_rounded, 'Stays on your phone', 'No cloud sync and no tracking'),
+            point(Icons.account_balance_wallet_outlined, 'Accounts and loans', 'In one place, with charts'),
+            point(Icons.shield_outlined, 'Stays on your phone', 'No cloud sync and no tracking'),
             point(Icons.check_circle_outline_rounded, 'You decide what goes in', 'Nothing is added until you save it'),
           ],
         ),
       ],
       buttons: [
-        AppButton(label: 'kuber.pages.dev', icon: Icons.language_rounded, fullWidth: true, onPressed: () => open(_siteUrl)),
+        AppButton(label: 'kuber.pages.dev', icon: Icons.language_rounded, type: AppButtonType.outline, fullWidth: true, onPressed: () => open(_siteUrl)),
         AppButton(
           label: 'Get it on Google Play',
-          icon: Icons.shop_outlined,
+          icon: Icons.open_in_new_rounded,
           type: AppButtonType.primary,
           fullWidth: true,
           onPressed: () => open(_playUrl),
@@ -400,6 +426,19 @@ class _DueSheet extends ConsumerWidget {
       page.push(route);
     }
 
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final view = _button('View original message', () => go(Routes.chat(due.chatId, messageId: due.messageId)));
+    Widget edit(bool wide) => AppButton(
+      label: 'Edit',
+      height: 48,
+      fullWidth: wide,
+      onPressed: () async {
+        Navigator.of(context).pop();
+        await showMsgSheet<void>(page, builder: (_) => _DueEdit(due, api));
+      },
+    );
+
     return _sheet(
       title: due.payee,
       children: [
@@ -413,13 +452,19 @@ class _DueSheet extends ConsumerWidget {
             MoneyFact('From', due.sender),
           ],
         ),
+        // Kept, and quiet: it is not what the sheet is for.
+        Align(
+          child: TextButton.icon(
+            style: TextButton.styleFrom(foregroundColor: cs.onSurfaceVariant, textStyle: theme.textTheme.labelMedium),
+            onPressed: () => go(Routes.report),
+            icon: const Icon(Icons.flag_outlined, size: 16),
+            label: const Text('Report a problem'),
+          ),
+        ),
         if (due.state == 1) _button('Dismiss', () => mark(4, 'Dismissed'), type: AppButtonType.text),
-        _button('Report a problem', () => go(Routes.report), type: AppButtonType.text),
-        _button('View original message', () => go(Routes.chat(due.chatId, messageId: due.messageId))),
-        _button('Edit', () async {
-          Navigator.of(context).pop();
-          await showMsgSheet<void>(page, builder: (_) => _DueEdit(due, api));
-        }),
+        // "Edit" is as wide as its word; under the other at the large text sizes, as SheetButtonRow does.
+        if (MediaQuery.textScalerOf(context).scale(14) >= 21) ...[view, edit(true)] else
+          Row(spacing: MsgSpace.sm, children: [Expanded(child: view), edit(false)]),
       ],
       buttons: [
         due.state == 1
@@ -592,12 +637,16 @@ Future<void> showUnread(BuildContext context, MoneyUnread u) => showMsgSheet<voi
         children: [
           Text(u.text, style: Theme.of(sheet).textTheme.bodyLarge),
           _button('View original message', () => go(Routes.chat(u.chatId, messageId: u.id))),
-          _button('Not a transaction', () async {
-            Navigator.of(sheet).pop();
-            await api.setNotTransaction(u.id, true);
-            if (context.mounted) moneyDone(overlay, context, api, 'Removed from transactions');
-          }, type: AppButtonType.text),
-          _button('Report a problem', () => go(Routes.report), type: AppButtonType.text),
+          SheetButtonRow(
+            children: [
+              _button('Not a transaction', () async {
+                Navigator.of(sheet).pop();
+                await api.setNotTransaction(u.id, true);
+                if (context.mounted) moneyDone(overlay, context, api, 'Removed from transactions');
+              }, type: AppButtonType.outline),
+              _button('Report a problem', () => go(Routes.report), type: AppButtonType.outline),
+            ],
+          ),
         ],
         buttons: [_button('Add as transaction', () => go('/money/edit/${u.id}'), type: AppButtonType.primary)],
       );

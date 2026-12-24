@@ -74,7 +74,7 @@ class AppButton extends StatelessWidget {
       AppButtonType.outline => (
           clear,
           cs.onSurface,
-          BorderSide(color: cs.outlineVariant)
+          BorderSide(color: cs.outline)
         ),
       AppButtonType.danger => filled
           ? (cs.error, cs.onError, BorderSide.none)

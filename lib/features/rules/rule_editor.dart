@@ -7,9 +7,11 @@ import '../../core/format/format.dart';
 import '../../core/motion/motion.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/app_button.dart';
+import '../../shared/widgets/app_icon_button.dart';
+import '../../shared/widgets/msg_choice.dart';
+import '../../shared/widgets/msg_list.dart';
 import '../../shared/widgets/msg_app_bar.dart';
 import '../../shared/widgets/msg_bottom_sheet.dart';
-import '../../shared/widgets/msg_chips.dart';
 import '../../shared/widgets/msg_form_widgets.dart';
 import '../../shared/widgets/screen_entrance.dart';
 import '../../shared/widgets/timed_snackbar.dart';
@@ -19,11 +21,11 @@ import 'rules_page.dart';
 import 'rules_ui.dart';
 
 const _styleIcons = {
-  RulesStyle.loud: Icons.volume_up_rounded,
-  RulesStyle.normal: Icons.notifications_rounded,
-  RulesStyle.silent: Icons.volume_off_rounded,
+  RulesStyle.loud: Icons.notifications_active_outlined,
+  RulesStyle.normal: Icons.notifications_none_rounded,
+  RulesStyle.silent: Icons.notifications_off_outlined,
   RulesStyle.fullScreen: Icons.fullscreen_rounded,
-  RulesStyle.none: Icons.notifications_off_rounded,
+  RulesStyle.none: Icons.block_rounded,
 };
 
 /// Board R4.
@@ -60,7 +62,7 @@ class _RuleEditorState extends ConsumerState<RuleEditorPage> {
 
   Future<void> _condition([RuleCondition? known]) async {
     final sims = ref.read(rulesProvider).valueOrNull?.sims ?? const [];
-    final which = known ?? await pickCondition(context, _rule);
+    final which = known ?? await pickCondition(context);
     if (which == null || !mounted) return;
     await editCondition(context, ref, which, _rule, sims);
     if (mounted) setState(() {});
@@ -120,14 +122,7 @@ class _RuleEditorState extends ConsumerState<RuleEditorPage> {
     // A part that comes with a choice, and takes its gap along when it goes.
     Widget option(bool shown, Widget child, {double top = 0}) =>
         MsgReveal(child: shown ? Padding(padding: EdgeInsets.only(top: top), child: child) : null);
-    Widget section(String title) => Padding(
-      padding: const EdgeInsets.only(bottom: MsgSpace.sm),
-      child: Text(
-        title.toUpperCase(),
-        semanticsLabel: title,
-        style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w600, color: cs.onSurfaceVariant),
-      ),
-    );
+    Widget line() => Divider(height: 1, thickness: 1, color: cs.outlineVariant);
     final alerts = _rule.style != RulesStyle.none && _rule.style != RulesStyle.silent;
     final sentence = ruleSentence(_result());
     return Scaffold(
@@ -155,7 +150,7 @@ class _RuleEditorState extends ConsumerState<RuleEditorPage> {
                 ),
               ),
               const SizedBox(height: MsgSpace.xl),
-              section('When all of these match'),
+              const MsgSectionHeader(title: 'When all of these match'),
               RuleCard(
                 child: Column(
                   children: [
@@ -165,20 +160,28 @@ class _RuleEditorState extends ConsumerState<RuleEditorPage> {
                         key: ValueKey(which),
                         child: conditions[which] == null
                             ? null
-                            : _Row(
-                                icon: conditionIcons[which]!,
-                                label: conditionLabels[which]!,
-                                value: conditions[which]!,
-                                onTap: () => _condition(which),
-                                trailing: IconButton(
-                                  tooltip: 'Remove: ${conditionLabels[which]}',
-                                  icon: const Icon(Icons.close_rounded),
-                                  onPressed: () => setState(() => clearCondition(_rule, which)),
-                                ),
+                            : Column(
+                                children: [
+                                  _Row(
+                                    icon: conditionIcons[which]!,
+                                    label: conditionLabels[which]!,
+                                    value: conditions[which]!,
+                                    onTap: () => _condition(which),
+                                    trailing: AppIconButton(
+                                      size: 36,
+                                      semanticLabel: 'Remove: ${conditionLabels[which]}',
+                                      icon: Icons.close_rounded,
+                                      onPressed: () => setState(() => clearCondition(_rule, which)),
+                                    ),
+                                  ),
+                                  line(),
+                                ],
                               ),
                       ),
                     ListTile(
-                      leading: Icon(Icons.add_rounded, color: cs.primary),
+                      horizontalTitleGap: MsgSpace.md,
+                      // Under the middle of the tiles above.
+                      leading: SizedBox(width: 40, child: Icon(Icons.add_rounded, color: cs.primary)),
                       title: Text(
                         'Add a condition',
                         style: theme.textTheme.labelLarge?.copyWith(color: cs.primary, fontWeight: FontWeight.w600),
@@ -206,21 +209,12 @@ class _RuleEditorState extends ConsumerState<RuleEditorPage> {
                 ),
               ),
               const SizedBox(height: MsgSpace.sectionGap),
-              section('Then notify me like this'),
-              Wrap(
-                spacing: MsgSpace.sm,
-                runSpacing: MsgSpace.sm,
-                children: [
-                  for (final style in _styleIcons.keys)
-                    MsgChip(
-                      label: styleLabels[style]!,
-                      icon: _styleIcons[style],
-                      showCheck: false,
-                      emphasis: true,
-                      selected: _rule.style == style,
-                      onTap: () => _style(style),
-                    ),
-                ],
+              const MsgSectionHeader(title: 'Then notify me like this'),
+              MsgChoice(
+                options: [for (final style in _styleIcons.keys) (style, styleLabels[style]!)],
+                icons: _styleIcons,
+                selected: _rule.style,
+                onChanged: _style,
               ),
               option(
                 _rule.style == RulesStyle.loud || _rule.style == RulesStyle.fullScreen,
@@ -240,31 +234,58 @@ class _RuleEditorState extends ConsumerState<RuleEditorPage> {
                   child: Column(
                     children: [
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(MsgSpace.lg, MsgSpace.md, MsgSpace.lg, MsgSpace.sm),
-                        child: TextField(
-                          controller: _note,
-                          maxLength: 80,
-                          textCapitalization: TextCapitalization.sentences,
-                          onChanged: (_) => setState(() {}),
-                          decoration: InputDecoration(
-                            border: InputBorder.none,
-                            counterText: '',
-                            icon: Icon(Icons.sticky_note_2_rounded, color: Theme.of(context).extension<MsgTokens>()!.problem),
-                            labelText: 'Your note, shown above the message',
-                          ),
+                        padding: const EdgeInsets.fromLTRB(MsgSpace.lg, MsgSpace.md, MsgSpace.lg, MsgSpace.md),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          spacing: MsgSpace.xs,
+                          children: [
+                            Row(
+                              spacing: MsgSpace.sm,
+                              children: [
+                                Icon(Icons.sticky_note_2_outlined, size: 16, color: cs.onSurfaceVariant),
+                                Expanded(
+                                  child: ExcludeSemantics(
+                                    child: Text('Your note, shown above the message', style: theme.textTheme.bodySmall),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            Semantics(
+                              label: 'Your note, shown above the message',
+                              child: TextField(
+                                controller: _note,
+                                maxLength: 80,
+                                textCapitalization: TextCapitalization.sentences,
+                                onChanged: (_) => setState(() {}),
+                                style: theme.textTheme.titleMedium,
+                                decoration: const InputDecoration(
+                                  isDense: true,
+                                  filled: false,
+                                  border: InputBorder.none,
+                                  enabledBorder: InputBorder.none,
+                                  focusedBorder: InputBorder.none,
+                                  contentPadding: EdgeInsets.symmetric(vertical: MsgSpace.md),
+                                  counterText: '',
+                                  hintText: 'Add a note',
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                       option(
                         alerts,
                         Column(
                           children: [
+                            line(),
                             _Row(
-                              icon: Icons.music_note_rounded,
+                              icon: Icons.volume_up_outlined,
                               label: 'Sound',
                               value: _rule.sound == null ? 'Phone default' : (_rule.sound!.isEmpty ? 'Silent' : _rule.soundName ?? 'Chosen'),
                               onTap: _sound,
                               trailing: const Icon(Icons.chevron_right_rounded),
                             ),
+                            line(),
                             _Row(
                               icon: Icons.vibration_rounded,
                               label: 'Vibration',
@@ -282,7 +303,7 @@ class _RuleEditorState extends ConsumerState<RuleEditorPage> {
                 ),
               ),
               const SizedBox(height: MsgSpace.lg),
-              Text(onlyNotifications, style: theme.textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
+              const MsgInfoLine(text: onlyNotifications),
               if (_rule.id != 0)
                 Padding(
                   padding: const EdgeInsets.only(top: MsgSpace.lg),
@@ -300,10 +321,11 @@ class _RuleEditorState extends ConsumerState<RuleEditorPage> {
             ],
           ),
           bottomAction: Row(
+            spacing: MsgSpace.md,
             children: [
-              Expanded(
-                child: AppButton(
+              AppButton(
                   label: 'Test',
+                  icon: Icons.play_circle_outline_rounded,
                   type: AppButtonType.outline,
                   onPressed: _rule.style == RulesStyle.none
                       ? null
@@ -311,9 +333,7 @@ class _RuleEditorState extends ConsumerState<RuleEditorPage> {
                           await ref.read(rulesApiProvider).test(_result());
                           if (context.mounted) showMsgSnackBar(context, 'Test notification sent');
                         },
-                ),
               ),
-              const SizedBox(width: MsgSpace.sm),
               Expanded(
                 child: AppButton(
                   label: 'Save rule',
@@ -385,7 +405,7 @@ class RuleWarningSheet extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: MsgSpace.lg, vertical: MsgSpace.md + 2),
               child: Row(
                 children: [
-                  Icon(Icons.warning_amber_rounded, color: on),
+                  Icon(Icons.warning_amber_outlined, color: on),
                   const SizedBox(width: MsgSpace.md),
                   Expanded(
                     child: Column(
@@ -393,7 +413,7 @@ class RuleWarningSheet extends StatelessWidget {
                       children: [
                         Text(
                           'One-time codes and bank texts match this rule.',
-                          style: theme.textTheme.bodyMedium?.copyWith(color: on, fontWeight: FontWeight.w600),
+                          style: theme.textTheme.titleSmall?.copyWith(color: on),
                         ),
                         Text('You would not hear them arrive.', style: theme.textTheme.bodyMedium?.copyWith(color: on)),
                       ],

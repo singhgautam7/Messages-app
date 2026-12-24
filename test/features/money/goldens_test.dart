@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart' hide Chip;
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -52,6 +53,8 @@ Future<void> tap(WidgetTester t, Finder f) async {
 }
 
 void main() {
+  // The reference is set in the bundled mono font.
+  setUpAll(() => (FontLoader('JetBrainsMono')..addFont(rootBundle.load('assets/fonts/JetBrainsMono-Regular.ttf'))).load());
   board('transactions_chats', money: () => sampleMoney(home: sampleHome(group: false)));
   board('transactions');
   board('tx_empty', money: () => sampleMoney(home: sampleHome(empty: true)));
@@ -98,6 +101,25 @@ void main() {
     return m;
   }, open: (t) => tap(t, find.text('Set bank')));
   board('hidden_money', route: '/money/hidden');
+
+  testWidgets('the amount shows grouped and saves unchanged in value', (t) async {
+    final m = sampleMoney();
+    when(() => m.edit(any(), any())).thenAnswer((_) async => true);
+    await pumpApp(t, moneyEngine(), prefs: onTransactions, overrides: [moneyApiProvider.overrideWithValue(m)]);
+    GoRouter.of(t.element(find.byType(MoneyGroupSwitch))).push('/money/edit/1').ignore();
+    await settle(t);
+    final amount = find.byType(TextField).first;
+    expect(t.widget<TextField>(amount).controller!.text, '2,450');
+    await t.enterText(amount, '125000');
+    FocusManager.instance.primaryFocus!.unfocus();
+    await settle(t);
+    expect(t.widget<TextField>(amount).controller!.text, '1,25,000');
+    await t.tap(find.text('Save'));
+    await settle(t);
+    final edit = verify(() => m.edit(any(), captureAny())).captured.single as MoneyEdit;
+    expect(edit.amount, 12500000);
+    await drainSnack(t);
+  });
 
   for (final b in Brightness.values) {
     testWidgets('label_states ${b.name}', (t) async {

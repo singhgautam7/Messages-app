@@ -73,13 +73,12 @@ class _SettingsIndexPageState extends State<SettingsIndexPage> {
 
   @override
   Widget build(BuildContext context) {
-    final query = _search.text.trim();
     return Scaffold(
       body: MsgHeaderPage(
         header: MsgAppBar(
           showBack: true,
           title: 'Settings',
-          search: MsgHeaderSearch(controller: _search, hint: 'Search settings', onChanged: (_) => setState(() {})),
+          search: MsgHeaderSearch(controller: _search, hint: 'Search settings', onChanged: (_) {}),
         ),
         body: CustomScrollView(
           slivers: [
@@ -88,29 +87,17 @@ class _SettingsIndexPageState extends State<SettingsIndexPage> {
               padding: const EdgeInsets.fromLTRB(MsgSpace.screenMargin, MsgSpace.xs, MsgSpace.screenMargin, 0),
               // The pages and what was found turn into each other. Both are short, so no lazy list.
               sliver: SliverToBoxAdapter(
-                child: MsgReveal(
-                  child: query.isNotEmpty
-                      ? _SearchHits(key: const ValueKey('hits'), query)
-                      : Column(
-                          key: const ValueKey('index'),
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            for (final MapEntry(key: group, value: pages) in settingsIndex.entries)
-                              _Block(
-                                title: group.startsWith('_') ? null : group,
-                                children: [
-                                  for (final MapEntry(key: name, value: info) in pages.entries)
-                                    RowShell(
-                                      icon: info.icon,
-                                      label: name,
-                                      line: info.line,
-                                      trailing: const Icon(Icons.chevron_right_rounded),
-                                      onTap: () => context.push(Routes.settingsPage(name)),
-                                    ),
-                                ],
-                              ),
-                          ],
-                        ),
+                // Typing rebuilds what is under the header, and nothing else.
+                child: ListenableBuilder(
+                  listenable: _search,
+                  builder: (context, _) {
+                    final query = _search.text.trim();
+                    return MsgReveal(
+                      child: query.isNotEmpty
+                          ? _SearchHits(key: const ValueKey('hits'), query)
+                          : const _Index(key: ValueKey('index')),
+                    );
+                  },
                 ),
               ),
             ),
@@ -120,6 +107,32 @@ class _SettingsIndexPageState extends State<SettingsIndexPage> {
       ),
     );
   }
+}
+
+/// The pages, in board order.
+class _Index extends StatelessWidget {
+  const _Index({super.key});
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (final MapEntry(key: group, value: pages) in settingsIndex.entries)
+        _Block(
+          title: group.startsWith('_') ? null : group,
+          children: [
+            for (final MapEntry(key: name, value: info) in pages.entries)
+              RowShell(
+                icon: info.icon,
+                label: name,
+                line: info.line,
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => context.push(Routes.settingsPage(name)),
+              ),
+          ],
+        ),
+    ],
+  );
 }
 
 /// What the header search found: the row, its page, and a tap to go there.

@@ -4,7 +4,8 @@ import '../../../core/channel/api.g.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/msg_bottom_sheet.dart';
-import 'sheets.dart';
+import '../../../shared/widgets/msg_list.dart';
+import '../../../shared/widgets/sheet_button_section.dart';
 
 enum Attach { photos, camera, video, file, contact, schedule }
 
@@ -21,11 +22,11 @@ class AttachSheet extends StatelessWidget {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     const items = [
-      (Attach.photos, Icons.photo_outlined, 'Photos'),
+      (Attach.photos, Icons.photo_library_outlined, 'Photos'),
       (Attach.camera, Icons.photo_camera_outlined, 'Camera'),
       (Attach.video, Icons.videocam_outlined, 'Video'),
-      (Attach.file, Icons.insert_drive_file_outlined, 'File'),
-      (Attach.contact, Icons.person_outline_rounded, 'Contact card'),
+      (Attach.file, Icons.description_outlined, 'File'),
+      (Attach.contact, Icons.contacts_outlined, 'Contact card'),
       (Attach.schedule, Icons.schedule_rounded, 'Schedule'),
     ];
     Widget tile((Attach, IconData, String) item) {
@@ -84,68 +85,21 @@ class AttachSheet extends StatelessWidget {
   }
 }
 
-typedef MoveChoice = ({Chip chip, bool always});
-
-/// Board MoveTo. A mobile number can't be Transactions or Government.
-class MoveSheet extends StatefulWidget {
-  const MoveSheet({required this.number, required this.current, required this.askScope, super.key});
-  final bool number;
-  final Chip? current;
-
-  /// False moves the whole sender (from the chat menu).
-  final bool askScope;
-
-  @override
-  State<MoveSheet> createState() => _MoveSheetState();
-}
-
-class _MoveSheetState extends State<MoveSheet> {
-  bool _always = true;
-  late Chip? _chip = widget.current;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final muted = theme.textTheme.bodyMedium!.copyWith(color: theme.colorScheme.onSurfaceVariant);
-    final chips = [
-      for (final c in chipNames.keys)
-        if (!widget.number || (c != Chip.transactions && c != Chip.government)) c,
-    ];
-    return MsgBottomSheet(
-      title: 'Move to',
-      showClose: false,
-      actions: AppButton(
-        label: 'Move',
-        type: AppButtonType.primary,
-        fullWidth: true,
-        onPressed: _chip == null ? null : () => Navigator.of(context).pop<MoveChoice>((chip: _chip!, always: _always)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: MsgSpace.md,
-        children: [
-          if (widget.askScope)
-            SegmentedButton<bool>(
-              showSelectedIcon: false,
-              segments: const [ButtonSegment(value: true, label: Text('All from this sender')), ButtonSegment(value: false, label: Text('Only this message'))],
-              selected: {_always},
-              onSelectionChanged: (s) => setState(() => _always = s.first),
-            ),
-          Wrap(
-            spacing: MsgSpace.sm,
-            children: [
-              for (final c in chips) ChoiceChip(label: Text(chipNames[c]!), selected: _chip == c, showCheckmark: false, onSelected: (_) => setState(() => _chip = c)),
-            ],
-          ),
-          if (widget.number) Text("Transactions and Government can't be chosen for a mobile number.", style: muted),
-        ],
-      ),
-    );
-  }
-}
-
 enum ScamChoice { notSpam, block }
+
+/// The scam card's one line, from the same reasons as the "Why" sheet.
+String scamLine(List<ScamReason> reasons) {
+  final ids = {for (final r in reasons) r.id};
+  final who = ids.contains('number') ? 'An unknown number' : 'An unknown sender';
+  final did = [
+    if (ids.contains('link')) 'sent a link',
+    if (ids.contains('pressure')) 'pushes you to act',
+    if (ids.contains('secret')) 'asks for something secret',
+  ];
+  if (did.isEmpty) return '';
+  final most = did.sublist(0, did.length - 1).join(', ');
+  return '$who ${most.isEmpty ? did.last : '$most and ${did.last}'}.';
+}
 
 /// Board ScamWhy.
 class ScamWhySheet extends StatelessWidget {
@@ -153,7 +107,7 @@ class ScamWhySheet extends StatelessWidget {
   final List<ScamReason> reasons;
 
   static (IconData, String, String) _words(ScamReason r) => switch (r.id) {
-    'number' => (Icons.dialpad_rounded, 'Unknown mobile number', 'Real companies use a business sender'),
+    'number' => (Icons.person_off_outlined, 'Unknown mobile number', 'Real companies use a business sender'),
     'sender' => (Icons.help_outline_rounded, 'Unknown sender', 'It is not a business we know'),
     'link' => (Icons.link_rounded, 'Has a link', 'It asks you to open a website'),
     'pressure' => (Icons.timer_outlined, 'Pushes you to act', r.quote ?? ''),
@@ -161,39 +115,38 @@ class ScamWhySheet extends StatelessWidget {
   };
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    return MsgBottomSheet(
-      title: 'Why this warning',
-      showClose: false,
-      actions: Column(
-        spacing: MsgSpace.sm,
-        children: [
-          AppButton(label: 'Not spam', type: AppButtonType.text, height: 48, fullWidth: true, onPressed: () => Navigator.of(context).pop(ScamChoice.notSpam)),
-          AppButton(label: 'Block', type: AppButtonType.primary, fullWidth: true, onPressed: () => Navigator.of(context).pop(ScamChoice.block)),
-        ],
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final r in reasons)
-            if (_words(r) case (final icon, final title, final detail))
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: Icon(icon, color: cs.onSurfaceVariant),
-                title: Text(title, style: theme.textTheme.titleMedium),
-                subtitle: detail.isEmpty ? null : Text(detail),
-              ),
-          Text(
-            'This is a guess from the text on your phone. Check with the sender before paying.',
-            style: theme.textTheme.bodyMedium!.copyWith(color: cs.onSurfaceVariant),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => MsgBottomSheet(
+    title: 'Why this warning',
+    showClose: false,
+    actions: SheetButtonRow(
+      children: [
+        AppButton(label: 'Not spam', type: AppButtonType.outline, height: 48, fullWidth: true, onPressed: () => Navigator.of(context).pop(ScamChoice.notSpam)),
+        AppButton(label: 'Block', type: AppButtonType.danger, height: 48, fullWidth: true, onPressed: () => Navigator.of(context).pop(ScamChoice.block)),
+      ],
+    ),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: MsgSpace.lg,
+      children: [
+        MsgGroup(
+          children: [
+            for (final r in reasons)
+              if (_words(r) case (final icon, final title, final detail))
+                MsgListRow(
+                  leading: MsgIconTile(icon: icon, tone: MsgTone.primary),
+                  title: title,
+                  titleLines: 2,
+                  subtitle: detail.isEmpty ? null : detail,
+                  subtitleLines: 3,
+                  minHeight: 64,
+                ),
+          ],
+        ),
+        const MsgInfoLine(text: 'This is a guess from the text on your phone. Check with the sender before paying.'),
+      ],
+    ),
+  );
 }
 
 /// A list of choices: held links, the chat menu on small things.

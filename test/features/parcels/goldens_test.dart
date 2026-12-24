@@ -93,7 +93,7 @@ ParcelsCard closed(int id, String title, String status, int day, {ParcelsState s
   subtitle: 'BlueKart',
   shop: 'BlueKart',
   state: state,
-  status: 7,
+  status: status == 'Cancelled' ? 11 : 7,
   statusText: status,
   statusMs: at(10, 0, day),
   lastMs: at(10, 0, day),
@@ -233,6 +233,12 @@ void main() {
     await t.tap(find.text('Open tracking link'));
     await settle(t);
   });
+  board('delivery_same', all, open: (t) async {
+    await t.tap(find.bySemanticsLabel('Card actions').first);
+    await settle(t);
+    await t.tap(find.text('Same parcel as…'));
+    await settle(t);
+  });
   board('delivery_details', all, path: '/deliveries/parcel/1', height: 864);
   board('delivery_closed', all, path: Routes.closedDeliveries);
   board('delivery_large', () => [lamp()], scale: 2);
@@ -287,6 +293,22 @@ void main() {
     await settle(t);
     verify(() => a.undo(5)).called(1);
     await drainSnack(t);
+  });
+
+  testWidgets('Same parcel as: nothing joins until Link them', (t) async {
+    final a = api(all());
+    when(() => a.same(1, 2)).thenAnswer((_) async => 0);
+    await openApp(t, a);
+    await t.tap(find.bySemanticsLabel('Card actions').first);
+    await settle(t);
+    await t.tap(find.text('Same parcel as…'));
+    await settle(t);
+    await t.tap(find.text('Return pickup: Kurta').last);
+    await settle(t);
+    verifyNever(() => a.same(1, 2));
+    await t.tap(find.text('Link them'));
+    await settle(t);
+    verify(() => a.same(1, 2)).called(1);
   });
 
   test('expected and status times', () {
@@ -377,6 +399,14 @@ void main() {
       expect(card(4), findsNothing);
       expect(three, greaterThan(t.getTopLeft(find.text('Closed deliveries')).dy));
       expect(t.getTopLeft(find.text('Stack')).dy, full);
+    });
+
+    testWidgets('the last card to leave fades, not vanishes', (t) async {
+      await open(t, [kurta()], 'expressive');
+      await change(t, [], 20);
+      expect(card(2), findsOneWidget);
+      await settle(t, 20);
+      expect(card(2), findsNothing);
     });
 
     testWidgets('a card that arrives on the stack rises into place', (t) async {

@@ -144,6 +144,7 @@ class _BinPageState extends ConsumerState<BinPageView> {
                       ),
                       title: r.title,
                       subtitle: r.text,
+                      subtitleLines: 2,
                       selected: on,
                       minHeight: 64,
                       trailing: left == null
@@ -195,7 +196,7 @@ class _BinPageState extends ConsumerState<BinPageView> {
                 onPressed: () => act(ref.read(chatsApiProvider).restore, (n) => '${messages(n)} restored'),
               ),
             ] else if (list.rows.isNotEmpty)
-              AppButton(label: 'Empty recycle bin', type: AppButtonType.danger, fullWidth: true, onPressed: empty),
+              AppButton(label: 'Empty recycle bin', icon: Icons.delete_outlined, type: AppButtonType.danger, fullWidth: true, onPressed: empty),
           ],
         ),
       );

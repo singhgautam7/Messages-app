@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:messages/features/rules/rules_data.dart';
+import 'package:messages/core/channel/rules.g.dart';
 import 'package:messages/app/app.dart';
 import 'package:messages/app/feature_ui.dart';
 import 'package:messages/core/settings/setting_def.dart';
@@ -14,6 +17,8 @@ import 'package:messages/shared/widgets/settings_anchor.dart';
 
 import '../safety/support.dart' show FakeSafety;
 import 'support.dart';
+
+class _Rules extends Mock implements RulesApi {}
 
 void main() {
   testWidgets('every shown row is on exactly one page and found by search', (t) async {
@@ -153,6 +158,13 @@ void main() {
     expect(find.text('No matches'), findsOneWidget);
   });
 
+  testWidgets('the rules row says how many rules there are', (t) async {
+    final rules = _Rules();
+    when(rules.load).thenAnswer((_) async => RulesData(rules: [newRule(), newRule()], sims: [], fullScreenAllowed: true));
+    await app(t, at: Routes.settingsPage('Notifications'), overrides: [rulesApiProvider.overrideWithValue(rules)]);
+    expect(find.textContaining('2 rules. '), findsOneWidget);
+  });
+
   testWidgets('the theme page writes what is tapped', (t) async {
     final c = await app(t, at: Routes.settingsPage(themePage));
     Object? v(String k) => c.read(settingProvider(k));
@@ -162,14 +174,18 @@ void main() {
     expect(v('ui.theme'), 'light');
     // Pure black does nothing in light, so it is off the table.
     await t.tap(find.text('Pure black'));
-    expect(t.widget<Switch>(find.byType(Switch).at(1)).onChanged, isNull);
+    expect(t.widget<Switch>(find.byType(Switch).first).onChanged, isNull);
 
+    await Scrollable.ensureVisible(t.element(find.text('Mull')), alignment: 0.5);
+    await t.pumpAndSettle();
     await t.tap(find.text('Mull'));
     await t.pumpAndSettle();
     expect(v('ui.family'), 'mull');
     expect(v('ui.dynamicColor'), false);
 
-    await t.tap(find.byType(Switch).first);
+    await Scrollable.ensureVisible(t.element(find.text('Expressive colours')), alignment: 0.5);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Expressive colours'));
     await t.pumpAndSettle();
     expect(v('ui.expressive'), false);
     expect(t.takeException(), isNull);

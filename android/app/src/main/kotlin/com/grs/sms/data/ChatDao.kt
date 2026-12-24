@@ -12,7 +12,7 @@ object Sql {
         "SELECT c.id AS chatId, c.sender_key AS senderKey, c.address, c.type, c.contact_name AS contactName, " +
             "c.photo_uri AS photoUri, c.pinned, c.muted_until AS mutedUntil, c.draft, s.preview, s.unread, " +
             "s.last_date AS lastDate, m.id AS messageId, m.state, m.error, m.send_at AS sendAt, m.sub_id AS subId, " +
-            "m.author, m.scam, m.is_otp AS isOtp "
+            "m.author, m.scam, m.is_otp AS isOtp, m.category "
 
     /** CROSS JOIN fixes the order SQLite walks the tables in. */
     const val PINNED = LIST +
@@ -53,7 +53,7 @@ class ListRow(
     val chatId: Long, val senderKey: String, val address: String, val type: Int, val contactName: String?,
     val photoUri: String?, val pinned: Boolean, val mutedUntil: Long, val draft: String?, val preview: String,
     val unread: Int, val lastDate: Long, val messageId: Long, val state: Int, val error: Int, val sendAt: Long,
-    val subId: Int, val author: String?, val scam: Boolean, val isOtp: Boolean,
+    val subId: Int, val author: String?, val scam: Boolean, val isOtp: Boolean, val category: Int,
 ) {
     override fun toString() = "ListRow"
 }

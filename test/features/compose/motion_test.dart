@@ -98,10 +98,10 @@ void main() {
       await t.tap(find.text('Tonight, 9 PM'));
       await _part(t, 40);
       // 7 AM (the default) is still leaving while 9 PM arrives.
-      expect(find.text('7:00'), moving ? findsOneWidget : findsNothing);
-      expect(find.text('9:00'), findsOneWidget);
+      expect(find.textContaining('7:00'), moving ? findsOneWidget : findsNothing);
+      expect(find.textContaining('9:00'), findsOneWidget);
       await t.pumpAndSettle();
-      expect(find.text('7:00'), findsNothing);
+      expect(find.textContaining('7:00'), findsNothing);
     });
   }
 }

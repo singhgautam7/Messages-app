@@ -17,7 +17,6 @@ import '../../shared/widgets/app_button.dart';
 import '../../shared/widgets/app_icon_button.dart';
 import '../../shared/widgets/msg_bottom_sheet.dart';
 import '../../shared/widgets/msg_chips.dart';
-import '../../shared/widgets/msg_empty_state.dart';
 import '../../shared/widgets/msg_list.dart';
 import '../../shared/widgets/msg_search_pill.dart';
 import '../../shared/widgets/settings_section.dart';
@@ -300,7 +299,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                           ? null
                           : const Padding(
                               padding: EdgeInsets.fromLTRB(MsgSpace.screenMargin, MsgSpace.sm, MsgSpace.screenMargin, 0),
-                              child: MsgInfoLine(text: 'Still indexing older messages.'),
+                              child: MsgInfoLine(icon: Icons.hourglass_empty_rounded, text: 'Still indexing older messages.'),
                             ),
                     ),
                   ),
@@ -308,18 +307,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                     SliverToBoxAdapter(
                       child: StaggeredEntrance(key: const ValueKey('start'), index: 0, animate: _left, child: _start(context)),
                     ),
-                  if (nothing)
-                    SliverFillRemaining(
-                      hasScrollBody: false,
-                      child: MsgEmptyState(
-                        icon: Icons.search_off_rounded,
-                        title: 'No matches',
-                        description: 'Check the spelling, or remove a filter.',
-                        actionLabel: 'Clear',
-                        actionIcon: null,
-                        onAction: _clear,
-                      ),
-                    ),
+                  if (nothing) SliverToBoxAdapter(child: _NoMatches(onClear: _clear)),
                   if (!_idle && found != null && found.senders.isNotEmpty) ...[
                     _title('Senders'),
                     SliverList.builder(
@@ -486,11 +474,11 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     final sims = ref.watch(statusProvider.select((s) => s.valueOrNull?.sims ?? 1));
     // On, label, tap, icon, whether a tap opens something to pick from.
     final chips = <(bool, String, VoidCallback, IconData, bool)>[
-      (f.sender != null, f.sender?.title ?? 'Sender', _pickSender, Icons.person_rounded, true),
-      (f.date != null, f.date?.$1 ?? 'Date', _pickDate, Icons.calendar_today_rounded, true),
-      (f.from != null || f.to != null, amountLabel(f.from, f.to), _pickAmount, Icons.payments_rounded, true),
-      (f.chip != null, f.chip == null ? 'Category' : chipLabels[f.chip]!, _pickChip, Icons.category_rounded, true),
-      (f.bank != null, f.bank ?? 'Bank', _pickBank, Icons.account_balance_rounded, true),
+      (f.sender != null, f.sender?.title ?? 'Sender', _pickSender, Icons.person_outline_rounded, true),
+      (f.date != null, f.date?.$1 ?? 'Date', _pickDate, Icons.event_outlined, true),
+      (f.from != null || f.to != null, amountLabel(f.from, f.to), _pickAmount, Icons.payments_outlined, true),
+      (f.chip != null, f.chip == null ? 'Category' : chipLabels[f.chip]!, _pickChip, Icons.category_outlined, true),
+      (f.bank != null, f.bank ?? 'Bank', _pickBank, Icons.account_balance_outlined, true),
       (
         f.incoming != null,
         switch (f.incoming) { null => 'In or Out', true => 'In', false => 'Out' },
@@ -503,10 +491,10 @@ class _SearchPageState extends ConsumerState<SearchPage> {
           f.sim != null,
           f.sim == null ? 'SIM' : 'SIM ${f.sim}',
           () => _set(f.copyWith(sim: () => switch (f.sim) { null => 1, 1 => 2, _ => null })),
-          Icons.sim_card_rounded,
+          Icons.sim_card_outlined,
           true,
         ),
-      (f.unread, 'Unread', () => _set(f.copyWith(unread: !f.unread)), Icons.mark_chat_unread_rounded, false),
+      (f.unread, 'Unread', () => _set(f.copyWith(unread: !f.unread)), Icons.mark_chat_unread_outlined, false),
       (f.starred, 'Starred', () => _set(f.copyWith(starred: !f.starred)), Icons.star_border_rounded, false),
       (f.hasLink, 'Has link', () => _set(f.copyWith(hasLink: !f.hasLink)), Icons.link_rounded, false),
       (f.hasAttachment, 'Has attachment', () => _set(f.copyWith(hasAttachment: !f.hasAttachment)), Icons.attach_file_rounded, false),
@@ -644,6 +632,44 @@ class _SearchPageState extends ConsumerState<SearchPage> {
       ),
     );
     if (picked != null && mounted) _set(_filters.copyWith(amount: picked));
+  }
+}
+
+/// Board `SearchNone`: high on the page, with Clear as a link.
+class _NoMatches extends StatelessWidget {
+  const _NoMatches({required this.onClear});
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    return StaggeredEntrance(
+      index: 0,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(MsgSpace.xxl, MsgSpace.xxxl + MsgSpace.xl, MsgSpace.xxl, 0),
+        child: Column(
+          children: [
+            Container(
+              width: 88,
+              height: 88,
+              decoration: BoxDecoration(color: cs.surfaceContainer, borderRadius: BorderRadius.circular(MsgShape.extraLarge)),
+              child: Icon(Icons.search_off_rounded, size: 36, color: cs.primary),
+            ),
+            const SizedBox(height: MsgSpace.lg),
+            Text('No matches', style: theme.textTheme.titleMedium!.copyWith(fontSize: 18)),
+            const SizedBox(height: MsgSpace.xs),
+            Text(
+              'Check the spelling, or remove a filter.',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium!.copyWith(color: cs.onSurfaceVariant),
+            ),
+            const SizedBox(height: MsgSpace.sm),
+            AppButton(label: 'Clear', type: AppButtonType.text, height: 48, onPressed: onClear),
+          ],
+        ),
+      ),
+    );
   }
 }
 

@@ -24,7 +24,8 @@ class AppIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ClipRRect(
     borderRadius: BorderRadius.circular(size * 0.27),
-    child: Image.asset('assets/legal/icon.png', width: size, height: size, excludeFromSemantics: true),
+    // The boards show the middle 72 of the launcher icon's 108.
+    child: Transform.scale(scale: 1.5, child: Image.asset('assets/legal/icon.png', width: size, height: size, excludeFromSemantics: true)),
   );
 }
 
@@ -60,9 +61,9 @@ class AboutPage extends ConsumerWidget {
         ),
         MsgGroup(
           children: [
-            link(Icons.auto_awesome_outlined, 'What is new', 'Changes in this version', () => context.push(whatsNewPath)),
+            link(Icons.campaign_outlined, 'What is new', 'Changes in this version', () => context.push(whatsNewPath)),
             link(Icons.shield_outlined, 'Privacy policy', 'What stays on this phone', () => context.push(privacyPath)),
-            link(Icons.description_outlined, 'Terms of use', 'The rules for using the app', () => context.push(termsPath)),
+            link(Icons.gavel_rounded, 'Terms of use', 'The rules for using the app', () => context.push(termsPath)),
             link(Icons.code_rounded, 'Licences', 'Open source parts we use', () => context.push(Routes.licences)),
             link(Icons.flag_outlined, 'Report a problem', 'Send a report by email', () => context.push(Routes.report)),
           ],

@@ -71,7 +71,7 @@ class SimLine extends StatelessWidget {
                           child: Text(name, key: ValueKey(name), style: style.copyWith(color: fg, fontWeight: FontWeight.w700)),
                         ),
                       ),
-                      Icon(Icons.arrow_drop_down_rounded, size: 16, color: fg),
+                      Icon(Icons.expand_more_rounded, size: 16, color: fg),
                     ],
                   ),
                 ),
@@ -97,6 +97,7 @@ class Composer extends StatelessWidget {
     this.counter,
     this.above,
     this.replace,
+    this.panel,
     this.hasFiles = false,
     this.onAttach,
     this.onSchedule,
@@ -124,6 +125,9 @@ class Composer extends StatelessWidget {
   /// Takes the place of the field, keeping the microphone under the finger.
   final Widget? replace;
 
+  /// Takes the whole composer's place: a recording being listened to.
+  final Widget? panel;
+
   /// Attachments alone can be sent.
   final bool hasFiles;
   final VoidCallback? onAttach;
@@ -141,6 +145,7 @@ class Composer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (panel case final panel?) return panel;
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final text = theme.textTheme.bodyLarge!.copyWith(height: 24 / 16);

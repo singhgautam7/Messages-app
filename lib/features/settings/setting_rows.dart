@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../rules/rules_data.dart' show rulesProvider;
 import '../../app/feature_ui.dart';
 import '../../app/routes.dart';
 import '../../core/data/events.dart';
@@ -74,6 +75,12 @@ class SettingRow extends ConsumerWidget {
       }
     }
 
+    if (key == 'notify.rules') {
+      // The board says how many there are first.
+      final n = ref.watch(rulesProvider.select((d) => d.valueOrNull?.rules.length ?? 0));
+      if (n > 0) line = '$n ${n == 1 ? 'rule' : 'rules'}. $line';
+    }
+
     if (key == 'notify.lockScreen' && value != 'full' && ref.watch(statusProvider.select((s) => s.valueOrNull?.lockScreenShows ?? false))) {
       line = 'Android still shows the whole text. Open Check notifications to fix it.';
     }
@@ -104,7 +111,12 @@ class SettingRow extends ConsumerWidget {
       enabled: enabled,
       onTap: tap,
       trailing: toggle
-          ? Switch(value: value == true, onChanged: enabled ? (_) => tap!() : null)
+          // The whole row is the target, so the switch is only as wide as it is drawn.
+          ? Switch(
+              value: value == true,
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              onChanged: enabled ? (_) => tap!() : null,
+            )
           : switch (def.type) {
               // The board's Theme row has no chevron.
               _ when key == 'appearance.theme' => null,

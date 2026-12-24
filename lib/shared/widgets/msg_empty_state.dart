@@ -104,7 +104,7 @@ class MsgEmptyState extends StatelessWidget {
             ),
             if (actionLabel != null && onAction != null) ...[
               const SizedBox(height: MsgSpace.md),
-              FilledButton.icon(
+              TextButton.icon(
                 onPressed: onAction,
                 icon: actionIcon == null ? null : Icon(actionIcon, size: 20),
                 label: Text(

@@ -7,10 +7,12 @@ import '../../../core/errors/error_table.dart';
 import '../../../core/format/format.dart';
 import '../../../core/motion/motion.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_icon_button.dart';
 import 'chat_tokens.dart';
 import 'compose_controller.dart';
 import 'grow.dart';
+import 'problem_card.dart';
 
 const double _thumb = 88;
 
@@ -42,41 +44,21 @@ class _AttachTrayState extends State<AttachTray> {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final error = compose.error ?? (compose.tooBig ? errorFor('E-43', [formatBytes(compose.maxBytes)]) : null);
-    final t = context.msg;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         MsgReveal(
           child: error == null
               ? null
-              : Container(
-            key: ValueKey(error.message),
-            margin: const EdgeInsets.only(bottom: MsgSpace.xs),
-            padding: const EdgeInsets.fromLTRB(MsgSpace.lg, ChatSize.padH, MsgSpace.xs, ChatSize.padH),
-            decoration: BoxDecoration(color: t.scamContainer, borderRadius: MsgShape.cardR),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: ChatSize.padV,
-              children: [
-                Icon(Icons.error_outline_rounded, color: t.onScamContainer),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(error.message, style: theme.textTheme.bodyMedium!.copyWith(color: t.onScamContainer, fontWeight: FontWeight.w600)),
-                      if (error.button != null)
-                        TextButton(
-                          onPressed: onChooseAgain,
-                          style: TextButton.styleFrom(minimumSize: const Size(MsgSpace.tapTarget, MsgSpace.tapTarget), padding: EdgeInsets.zero),
-                          child: Text(error.button!),
-                        ),
-                    ],
+              : Padding(
+                  key: ValueKey(error.message),
+                  padding: const EdgeInsets.only(bottom: MsgSpace.xs),
+                  child: ProblemCard(
+                    error: error,
+                    onAction: onChooseAgain,
+                    onDismiss: compose.dismissError,
                   ),
                 ),
-                AppIconButton(icon: Icons.close_rounded, semanticLabel: 'Dismiss', onPressed: compose.dismissError),
-              ],
-            ),
-          ),
         ),
         if (_shown.isNotEmpty)
           Padding(
@@ -257,7 +239,7 @@ class RecordingBar extends StatelessWidget {
   }
 }
 
-/// Listen, then send or discard (board RecordReview).
+/// Listen, then send or discard (board RecordReview). In the composer's place.
 class ReviewBar extends StatelessWidget {
   const ReviewBar({required this.compose, required this.onSend, super.key});
   final ComposeController compose;
@@ -269,49 +251,46 @@ class ReviewBar extends StatelessWidget {
     final cs = theme.colorScheme;
     final voice = compose.voice!;
     final p = compose.playing;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: MsgSpace.sm,
-      children: [
-        Text(
-          'Goes as MMS, ${formatBytes(voice.bytes)} of ${formatBytes(compose.maxBytes)}',
-          style: theme.textTheme.bodySmall!.copyWith(color: cs.onSurfaceVariant),
-        ),
-        Container(
-          decoration: BoxDecoration(color: cs.surfaceContainerHigh, borderRadius: MsgShape.fullR),
-          child: Row(
+    final playing = p?.playing == true;
+    return Material(
+      color: cs.surfaceContainerLow,
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(MsgShape.extraLarge)),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(MsgSpace.screenMargin, MsgSpace.xl, MsgSpace.screenMargin, MsgSpace.xl),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: MsgSpace.lg,
             children: [
-              AppIconButton(icon: p?.playing == true ? Icons.pause_rounded : Icons.play_arrow_rounded, semanticLabel: p?.playing == true ? 'Pause' : 'Play', onPressed: () => compose.play(voice.path)),
-              Expanded(
-                child: LinearProgressIndicator(
-                  value: p == null || p.durationMs == 0 ? 0 : p.positionMs / p.durationMs,
-                  semanticsLabel: 'Position',
-                ),
+              Text(
+                'Goes as MMS, ${formatBytes(voice.bytes)} of ${formatBytes(compose.maxBytes)}',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyMedium!.copyWith(color: cs.onSurfaceVariant, fontWeight: FontWeight.w500),
               ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: MsgSpace.md),
-                child: Text(clockOf(p?.durationMs ?? 0), style: theme.textTheme.labelLarge),
+              Text(
+                clockOf(p?.durationMs ?? 0),
+                textAlign: TextAlign.center,
+                style: theme.textTheme.headlineMedium!.copyWith(fontWeight: FontWeight.w700, fontFeatures: const [FontFeature.tabularFigures()]),
+              ),
+              LinearProgressIndicator(
+                value: p == null || p.durationMs == 0 ? 0 : p.positionMs / p.durationMs,
+                backgroundColor: cs.surfaceContainerHigh,
+                semanticsLabel: 'Position',
+              ),
+              Row(
+                spacing: MsgSpace.sm,
+                children: [
+                  Expanded(child: AppButton(label: 'Discard', type: AppButtonType.outline, height: 48, fullWidth: true, onPressed: compose.discardVoice)),
+                  AppIconButton(icon: playing ? Icons.pause_rounded : Icons.play_arrow_rounded, semanticLabel: playing ? 'Pause' : 'Play', size: 48, onPressed: () => compose.play(voice.path)),
+                  Expanded(child: AppButton(label: 'Send', icon: Icons.send_outlined, type: AppButtonType.primary, height: 48, fullWidth: true, onPressed: onSend)),
+                ],
               ),
             ],
           ),
         ),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            TextButton(
-              onPressed: compose.discardVoice,
-              style: TextButton.styleFrom(minimumSize: const Size(MsgSpace.tapTarget, MsgSpace.tapTarget)),
-              child: const Text('Discard'),
-            ),
-            FilledButton.icon(
-              onPressed: onSend,
-              icon: const Icon(Icons.send_rounded, size: 18),
-              label: const Text('Send'),
-              style: FilledButton.styleFrom(minimumSize: const Size(MsgSpace.tapTarget, MsgSpace.tapTarget)),
-            ),
-          ],
-        ),
-      ],
+      ),
     );
   }
 }

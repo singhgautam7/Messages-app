@@ -381,12 +381,12 @@ class _MsgAppBarState extends State<MsgAppBar> {
                           : 0,
                     ),
                     child: Transform.translate(
-                      offset: const Offset(0, -4),
+                      offset: const Offset(0, -10),
                       child: Text(
                         subtitle,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodyMedium!.copyWith(
+                        style: theme.textTheme.bodySmall!.copyWith(
                           color: cs.onSurfaceVariant,
                         ),
                       ),

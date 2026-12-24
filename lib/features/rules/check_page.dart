@@ -16,6 +16,7 @@ import '../../shared/widgets/msg_form_widgets.dart';
 import '../../shared/widgets/msg_skeleton.dart';
 import '../../shared/widgets/screen_entrance.dart';
 import '../../shared/widgets/timed_snackbar.dart';
+import '../settings/settings_model.dart' show rowIcons;
 import 'rules_data.dart';
 import 'rules_page.dart';
 
@@ -28,6 +29,9 @@ const _kinds = {
   'promotional': 'Promotional',
   'others': 'Others',
 };
+
+/// The kind's own icon, as on its row in Notifications.
+IconData _kindIcon(String kind) => rowIcons['notify.$kind'] ?? Icons.notifications_off_outlined;
 
 /// One line of the check: fine when [fix] is null.
 class _Item {
@@ -81,13 +85,13 @@ class _CheckState extends ConsumerState<CheckNotificationsPage> {
     void open(SystemPage page, [String? channel]) => system.openPage(page, channel);
     return [
       _Item(
-        Icons.notifications_rounded,
+        Icons.notifications_none_rounded,
         c.notificationsAllowed ? 'Notifications allowed' : 'Notifications are off.',
         fixLabel: 'Turn on',
         fix: c.notificationsAllowed ? null : () => open(SystemPage.notifications),
       ),
       _Item(
-        Icons.chat_rounded,
+        Icons.sms_outlined,
         c.defaultApp ? 'Default SMS app' : 'Messages is not the default SMS app.',
         fixLabel: 'Fix',
         fix: c.defaultApp ? null : () async {
@@ -97,27 +101,27 @@ class _CheckState extends ConsumerState<CheckNotificationsPage> {
       ),
       for (final MapEntry(key: kind, value: name) in _kinds.entries)
         if (c.kindsOff.contains(kind))
-          _Item(Icons.notifications_off_rounded, '$name notifications are off.', fixLabel: 'Turn on', fix: () async {
+          _Item(_kindIcon(kind), '$name notifications are off.', fixLabel: 'Turn on', fix: () async {
             await ref.read(settingsProvider.notifier).setSetting('notify.$kind', true);
             await _load();
           })
         else if (c.channelsOff.contains(kind))
           _Item(
-            Icons.notifications_off_rounded,
+            _kindIcon(kind),
             '$name notifications are off.',
             fixLabel: 'Turn on',
             fix: () => open(SystemPage.channel, kind),
           ),
       if (ref.read(settingProvider('notify.lockScreen')) != 'full' && (ref.read(statusProvider).valueOrNull?.lockScreenShows ?? false))
         _Item(
-          Icons.lock_open_rounded,
+          Icons.lock_open_outlined,
           'Android shows whole texts on the lock screen.',
           fixLabel: 'Fix',
           fix: () => open(SystemPage.lockScreen),
         ),
       if (!c.exactAlarms)
         _Item(
-          Icons.schedule_rounded,
+          Icons.battery_alert_outlined,
           'Your phone may delay scheduled messages.',
           fixLabel: 'Fix',
           fix: () => open(SystemPage.exactAlarms),
@@ -171,7 +175,7 @@ class _CheckState extends ConsumerState<CheckNotificationsPage> {
                           padding: const EdgeInsets.symmetric(horizontal: MsgSpace.lg, vertical: MsgSpace.md + 2),
                           child: Row(
                             children: [
-                              Icon(Icons.warning_amber_rounded, color: tokens.onProblemContainer),
+                              Icon(Icons.warning_amber_outlined, color: tokens.onProblemContainer),
                               const SizedBox(width: MsgSpace.md),
                               AnimatedValueText(
                                 value: wrong.toDouble(),
@@ -189,7 +193,8 @@ class _CheckState extends ConsumerState<CheckNotificationsPage> {
                       child: Column(
                         children: [
                           for (final (i, item) in items.indexed) StaggeredEntrance(
-                            key: ValueKey(item.icon == Icons.notifications_off_rounded ? item.title : item.icon),
+                            // Two kinds can share an icon.
+                            key: ValueKey(item.title.endsWith('are off.') ? item.title : item.icon),
                             index: i,
                             child: Column(children: [
                             if (i > 0) Divider(height: 1, color: cs.outlineVariant),
@@ -200,7 +205,7 @@ class _CheckState extends ConsumerState<CheckNotificationsPage> {
                                 decoration: BoxDecoration(color: cs.primaryContainer, borderRadius: MsgShape.mediumR),
                                 child: SizedBox(width: 40, height: 40, child: Icon(item.icon, size: 20, color: cs.onPrimaryContainer)),
                               ),
-                              title: Text(item.title, style: const TextStyle(fontWeight: FontWeight.w600)),
+                              title: Text(item.title, style: theme.textTheme.titleMedium),
                               subtitle: item.about == null ? null : Text(item.about!),
                               trailing: MsgReveal(
                                 axis: Axis.horizontal,
@@ -220,6 +225,7 @@ class _CheckState extends ConsumerState<CheckNotificationsPage> {
           )),
           bottomAction: AppButton(
             label: 'Send a test',
+            icon: Icons.play_circle_outline_rounded,
             type: AppButtonType.primary,
             fullWidth: true,
             onPressed: () async {

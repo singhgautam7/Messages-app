@@ -54,9 +54,7 @@ class FoundTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final cs = theme.colorScheme;
     final m = found.message;
-    final date = formatDate(m.timeMs, now: ref.watch(clockProvider)());
     return MsgInkWell(
 press: PressKind.row,
       onTap: () => context.push(Routes.chat(found.from.chatId, messageId: m.id)),
@@ -72,17 +70,24 @@ press: PressKind.row,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    found.from.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleMedium!.copyWith(fontSize: 16, fontWeight: FontWeight.w600),
+                  // The name, and the day at the far end of its line.
+                  Row(
+                    spacing: MsgSpace.sm,
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          found.from.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleMedium,
+                        ),
+                      ),
+                      Text(formatRowDate(m.timeMs, now: ref.watch(clockProvider)()), style: theme.textTheme.bodySmall),
+                    ],
                   ),
-                  Text(
-                    line == null ? date : '$date · $line',
-                    style: theme.textTheme.bodySmall!.copyWith(color: cs.onSurfaceVariant),
-                  ),
-                  const SizedBox(height: MsgSpace.xs),
+                  if (line != null) Text(line!, style: theme.textTheme.bodySmall),
                   Text(m.text, style: theme.textTheme.bodyMedium),
                 ],
               ),
@@ -164,6 +169,7 @@ class StarredPage extends ConsumerWidget {
                 },
                 trailing: AppIconButton(
                   icon: Icons.star_rounded,
+                  kind: AppIconButtonKind.plain,
                   semanticLabel: 'Unstar',
                   tint: Theme.of(context).colorScheme.primary,
                   onPressed: () => unstar(f),
@@ -279,6 +285,20 @@ class SpamPage extends ConsumerStatefulWidget {
 class _SpamPageState extends ConsumerState<SpamPage> {
   final _selected = <int>{};
 
+  /// How many senders are blocked, for the row that leads to them.
+  int? _senders;
+
+  @override
+  void initState() {
+    super.initState();
+    _count();
+  }
+
+  Future<void> _count() async {
+    final senders = await ref.read(chatsApiProvider).blockedSenders();
+    if (mounted) setState(() => _senders = senders.length);
+  }
+
   @override
   Widget build(BuildContext context) => PagedBuilder<ChatRow>(
     fetch: (ref, cursor, limit) => _listed(ref, true, cursor, limit),
@@ -317,11 +337,18 @@ class _SpamPageState extends ConsumerState<SpamPage> {
               child: SettingsCard(
                 children: [
                   SettingsTile(
-                    icon: Icons.block_rounded,
+                    icon: Icons.format_list_bulleted_rounded,
                     label: 'Blocked senders',
-                    subtitle: 'Add and unblock',
+                    subtitle: switch (_senders) {
+                      null => 'Add and unblock',
+                      1 => '1 sender',
+                      final n => '$n senders',
+                    },
                     trailing: Icon(Icons.chevron_right_rounded, color: cs.onSurfaceVariant),
-                    onTap: () => context.push(blockedSendersPath),
+                    onTap: () async {
+                      await context.push<void>(blockedSendersPath);
+                      if (mounted) await _count();
+                    },
                   ),
                 ],
               ),
@@ -357,6 +384,7 @@ class _SpamPageState extends ConsumerState<SpamPage> {
                             final result = await api.setBlocked(ids, false);
                             setState(_selected.clear);
                             await list.reload();
+                            await _count();
                             if (!context.mounted) return;
                             report(context, ref, result, '$who unblocked', undo: () async {
                               await api.setBlocked(ids, true);

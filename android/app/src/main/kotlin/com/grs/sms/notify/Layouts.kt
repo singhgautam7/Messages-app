@@ -3,11 +3,13 @@ package com.grs.sms.notify
 import android.content.Context
 import android.text.SpannableString
 import android.text.Spanned
+import android.text.format.DateFormat
 import android.text.style.ForegroundColorSpan
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import com.grs.sms.R
+import java.util.Date
 
 /**
  * The collapsed and expanded views of boards N1 to N3, N7 and N8. Text views and a few drawables only.
@@ -57,7 +59,7 @@ internal class Layouts(private val context: Context, codeSize: String = "") {
         else -> 20f
     }
 
-    fun otp(code: String, money: MoneyLine?, from: String, body: String, note: String?): Pair {
+    fun otp(code: String, money: MoneyLine?, from: String, body: String, timeMs: Long, note: String?): Pair {
         val wide = code.length <= 6
         val small = views(R.layout.n_otp)
         small.cells(code, if (wide) R.layout.n_cell else R.layout.n_cell_narrow)
@@ -67,7 +69,9 @@ internal class Layouts(private val context: Context, codeSize: String = "") {
         big.note(note)
         big.cells(code, if (wide && !tight(body)) R.layout.n_cell_big else R.layout.n_cell_big_narrow)
         big.text(R.id.purpose, money?.party?.let { context.getString(R.string.notify_to_pay, money.amount, it) })
-        big.text(R.id.sub, context.getString(R.string.notify_from, from).takeUnless { tight(body) })
+        val until = validMinutes(body)?.let { DateFormat.getTimeFormat(context).format(Date(timeMs + it * 60_000L)) }
+        val sender = if (until == null) context.getString(R.string.notify_from, from) else context.getString(R.string.notify_from_until, from, until)
+        big.text(R.id.sub, sender.takeUnless { tight(body) })
         big.text(R.id.body, body)
         return Pair(small, big)
     }
@@ -171,6 +175,12 @@ internal class Layouts(private val context: Context, codeSize: String = "") {
     companion object {
         private val STEPS = intArrayOf(R.id.step0, R.id.step1, R.id.step2, R.id.step3, R.id.step4, R.id.step5)
         private val LINK = Regex("(?:https?://|www\\.)\\S+")
+
+        private val VALID = Regex("\\b(?:valid (?:for|up ?to)(?: the)?(?: next)?|expires? in) (\\d{1,3}) ?(?:minutes?|mins?)\\b", RegexOption.IGNORE_CASE)
+
+        /** How long the text itself says its code works. Null when it doesn't, or says two different things. */
+        fun validMinutes(body: String): Int? =
+            VALID.findAll(body).map { it.groupValues[1].toInt() }.distinct().singleOrNull()?.takeIf { it > 0 }
 
         /** An arrow and a sign: colour never says it alone. */
         fun signed(m: MoneyLine) = (if (m.incoming) "+" else "−") + m.amount

@@ -19,6 +19,9 @@ import 'smart_header.dart';
 
 /// What a bubble can ask of the page. One object for the life of the page.
 abstract interface class BubbleActions implements AttachmentActions {
+  /// Delete, for a picture that can't be fetched any more.
+  Future<void> remove(MessageRow row);
+
   void hold(MessageRow row);
   void link(MessageRow row, TextLink link);
   void holdLink(MessageRow row, TextLink link);
@@ -182,6 +185,15 @@ class MessageBubble extends StatelessWidget {
   }
 }
 
+/// What a search in the chat is looking for, marked in the bubbles.
+class SearchWords extends InheritedWidget {
+  const SearchWords({required this.words, required super.child, super.key});
+  final String words;
+
+  @override
+  bool updateShouldNotify(SearchWords old) => old.words != words;
+}
+
 /// The message text with its links tappable.
 class LinkText extends StatefulWidget {
   const LinkText({required this.text, required this.style, required this.linkStyle, required this.onTap, required this.onHold, super.key});
@@ -235,17 +247,36 @@ class _LinkTextState extends State<LinkText> {
   @override
   Widget build(BuildContext context) {
     _clear();
+    final words = context.dependOnInheritedWidgetOfExactType<SearchWords>()?.words ?? '';
+    final found = words.isEmpty ? const <Match>[] : RegExp(RegExp.escape(words), caseSensitive: false).allMatches(widget.text).toList();
+    final t = context.msg;
     final spans = <InlineSpan>[];
+    // [from] to [to] of the text, with what was searched for marked.
+    void add(int from, int to, [TextStyle? style, GestureRecognizer? tap]) {
+      var at = from;
+      void piece(int end, [TextStyle? mark]) {
+        if (end <= at) return;
+        spans.add(TextSpan(text: widget.text.substring(at, end), style: mark == null ? style : (style ?? const TextStyle()).merge(mark), recognizer: tap));
+        at = end;
+      }
+
+      for (final m in found) {
+        if (m.end <= at || m.start >= to) continue;
+        piece(m.start);
+        piece(m.end < to ? m.end : to, TextStyle(backgroundColor: t.problemContainer, color: t.onProblemContainer));
+      }
+      piece(to);
+    }
+
     var at = 0;
     for (final l in _links) {
       final tap = TapGestureRecognizer()..onTap = () => widget.onTap(l);
       _taps.add(tap);
-      spans
-        ..add(TextSpan(text: widget.text.substring(at, l.start)))
-        ..add(TextSpan(text: widget.text.substring(l.start, l.end), style: widget.linkStyle, recognizer: tap));
+      add(at, l.start);
+      add(l.start, l.end, widget.linkStyle, tap);
       at = l.end;
     }
-    spans.add(TextSpan(text: widget.text.substring(at)));
+    add(at, widget.text.length);
     final text = Text.rich(key: _paragraph, TextSpan(children: spans), style: widget.style);
     // Only where there is a link: else the bubble's own long press does it.
     // A screen reader holds the bubble; this is only for the finger on a link.
@@ -275,7 +306,7 @@ class _Meta extends StatelessWidget {
     ];
 
     List<Widget> failed(AppError e, {bool alarm = true}) => [
-      if (alarm) Icon(Icons.error_outline_rounded, size: 14, color: cs.error),
+      if (alarm) Icon(Icons.error_rounded, size: 14, color: cs.error),
       Text(e.message, style: alarm ? style.copyWith(color: cs.error, fontWeight: FontWeight.w600) : style),
       if (e.button != null) _MetaButton(e.button!, () => actions.errorButton(row, e)),
     ];
@@ -385,12 +416,12 @@ class _PictureCard extends StatelessWidget {
     final cs = theme.colorScheme;
     final size = row.pictureBytes == null ? 'Picture message' : 'Picture message, ${formatBytes(row.pictureBytes!)}';
     final expires = row.expiresMs == null ? null : 'Expires ${shortDay(row.expiresMs!)}';
-    final (icon, title, detail, button) = switch (row.picture) {
-      PictureState.failed => (Icons.error_outline_rounded, errorFor('E-39', [_couldNotDownload]).message, null, 'Retry'),
-      // ponytail: no command deletes a received picture yet, so the catalogue's Delete is left out.
-      PictureState.expired => (Icons.hide_image_outlined, errorFor('E-45').message, null, null),
-      PictureState.downloading => (Icons.image_outlined, size, expires, null),
-      _ => (Icons.image_outlined, size, expires, 'Download'),
+    final expired = errorFor('E-45');
+    final (title, detail, button) = switch (row.picture) {
+      PictureState.failed => (errorFor('E-39', [_couldNotDownload]).message, null, 'Retry'),
+      PictureState.expired => (expired.message, null, expired.button),
+      PictureState.downloading => (size, expires, null),
+      _ => (size, expires, 'Download'),
     };
     return Container(
       width: ChatSize.picture,
@@ -406,7 +437,7 @@ class _PictureCard extends StatelessWidget {
           Row(
             spacing: MsgSpace.sm,
             children: [
-              Icon(icon, size: 20, color: cs.onSurfaceVariant),
+              Icon(Icons.image_outlined, size: 20, color: cs.onSurfaceVariant),
               Expanded(child: Text(title, style: theme.textTheme.labelLarge)),
             ],
           ),
@@ -422,7 +453,7 @@ class _PictureCard extends StatelessWidget {
             )
           else if (button != null)
             TextButton(
-              onPressed: () => actions.download(row),
+              onPressed: () => row.picture == PictureState.expired ? actions.remove(row) : actions.download(row),
               style: TextButton.styleFrom(minimumSize: const Size(MsgSpace.tapTarget, MsgSpace.tapTarget), padding: EdgeInsets.zero, alignment: Alignment.centerLeft),
               child: Text(button),
             )

@@ -137,7 +137,6 @@ class _DeliveryStackState extends ConsumerState<DeliveryStack> with TickerProvid
 
   @override
   Widget build(BuildContext context) {
-    final level = MsgMotion.levelOf(context);
     ref.listen(openParcelsProvider, (before, after) {
       final was = before?.valueOrNull, now = after.valueOrNull;
       if (was == null || now == null || now.isEmpty || _all || MsgMotion.levelOf(context) == MotionLevel.off) return;
@@ -149,22 +148,14 @@ class _DeliveryStackState extends ConsumerState<DeliveryStack> with TickerProvid
     _index = cards.isEmpty ? 0 : _index.clamp(0, cards.length - 1);
     final all = _all && cards.length > 1;
     final content = cards.isEmpty
-        ? const SizedBox(width: double.infinity)
+        ? null
         : Padding(
+            key: const ValueKey('cards'),
             padding: const EdgeInsets.only(top: MsgSpace.md, bottom: MsgSpace.sm),
             child: all ? _list(context, cards) : _stack(context, cards),
           );
-    return SlideIn(
-      // AnimatedSize cannot take no time at all.
-      child: level == MotionLevel.off
-          ? content
-          : AnimatedSize(
-              duration: level == MotionLevel.subtle ? MsgMotion.fast : MsgMotion.reflow,
-              curve: MsgMotion.curveEffects,
-              alignment: Alignment.topCenter,
-              child: content,
-            ),
-    );
+    // The last card fades as its room closes.
+    return SlideIn(child: MsgReveal(child: content));
   }
 
   /// Fades and, at Expressive, grows from .96.
@@ -362,7 +353,7 @@ class _DeliveryStackState extends ConsumerState<DeliveryStack> with TickerProvid
             child: Row(
               children: [
                 Expanded(
-                  child: _count('${cards.length} on the way', theme.textTheme.bodyMedium!.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+                  child: _count('${cards.length} on the way', theme.textTheme.titleMedium!),
                 ),
                 AppButton(
                   label: 'Stack',

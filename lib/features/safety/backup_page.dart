@@ -119,6 +119,7 @@ class _PasswordSheetState extends State<PasswordSheet> {
     final b = _again.text;
     return MsgBottomSheet(
       title: 'Set a password',
+      showClose: false,
       actions: Column(
         mainAxisSize: MainAxisSize.min,
         spacing: MsgSpace.sm,
@@ -142,7 +143,7 @@ class _PasswordSheetState extends State<PasswordSheet> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: MsgSpace.lg,
         children: [
-          const MsgInfoLine(text: 'There is no way to recover this password. Without it the file cannot be opened.'),
+          const MsgInfoLine(icon: Icons.warning_amber_outlined, text: 'There is no way to recover this password. Without it the file cannot be opened.'),
           _PasswordField(label: 'Password', next: true, controller: _first, onChanged: () => setState(() {})),
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -338,9 +339,9 @@ class _BackupPageState extends ConsumerState<BackupPage> {
       children: [
         MsgGroup(
           children: [
-            row(Icons.sms_outlined, 'Messages', p.messages == 0 ? null : '${day(p.oldestMs)} to ${day(p.newestMs)}', p.messages),
-            row(Icons.check_circle_outline_rounded, 'Already on this phone', 'Will be skipped', p.already),
-            row(Icons.perm_media_outlined, 'Pictures and files', null, p.files),
+            row(Icons.chat_outlined, 'Messages', p.messages == 0 ? null : '${day(p.oldestMs)} to ${day(p.newestMs)}', p.messages),
+            row(Icons.content_copy_rounded, 'Already on this phone', 'Will be skipped', p.already),
+            row(Icons.image_outlined, 'Pictures and files', null, p.files),
             if (p.unknownSim > 0)
               row(
                 Icons.sim_card_outlined,
@@ -409,7 +410,8 @@ class _Progress extends StatelessWidget {
           text: total == 0 ? _count(done) : '${_count(done)} of ${_count(total)}',
           style: tt.bodyLarge!.copyWith(color: cs.onSurfaceVariant, fontFeatures: const [FontFeature.tabularFigures()]),
         ),
-        if (total > 0) MsgLinearProgress(value: (done / total).clamp(0, 1), height: 8, flat: true),
+        // The total arrives after the first count: the bar opens rather than pops in.
+        MsgReveal(child: total > 0 ? MsgLinearProgress(value: (done / total).clamp(0, 1), height: 8, flat: true) : null),
       ],
     );
   }
@@ -454,6 +456,29 @@ class _Done extends ConsumerWidget {
         },
       ),
     ],
-    children: [MsgEmptyState(icon: Icons.check_circle_outline_rounded, title: heading, description: line)],
+    // Board `ImportDone`: a tick, the numbers and what did not make it, from the top left.
+    children: [
+      StaggeredEntrance(
+        index: 0,
+        child: Builder(
+          builder: (context) {
+            final tt = Theme.of(context).textTheme;
+            return Padding(
+              padding: const EdgeInsets.only(top: MsgSpace.xl),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: MsgSpace.sm,
+                children: [
+                  Icon(Icons.check_circle_rounded, size: 48, color: context.msg.moneyIn),
+                  Text(heading, style: tt.titleLarge),
+                  if (line.isNotEmpty)
+                    Text(line, style: tt.bodyLarge!.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    ],
   );
 }

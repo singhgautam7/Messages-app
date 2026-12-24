@@ -8,7 +8,7 @@ import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/app_button.dart';
 import '../../shared/widgets/msg_app_bar.dart';
 import '../../shared/widgets/msg_bottom_sheet.dart';
-import '../../shared/widgets/msg_chips.dart';
+import '../../shared/widgets/msg_choice.dart';
 import '../../shared/widgets/msg_form_widgets.dart';
 import '../../shared/widgets/msg_list.dart';
 import 'money_data.dart';
@@ -40,7 +40,7 @@ class _Form extends ConsumerStatefulWidget {
 class _FormState extends ConsumerState<_Form> {
   late final _row = widget.d.row;
   late final _adding = _row.reason == MoneyReason.notUnderstood;
-  late final _amount = TextEditingController(text: _row.amount == null ? '' : moneyNumber(_row.amount!, _row.currency, grouped: false));
+  late final _amount = TextEditingController(text: _row.amount == null ? '' : moneyNumber(_row.amount!, _row.currency));
   late final _name = TextEditingController(text: _row.merchant ?? '');
   late var _incoming = _row.incoming;
   late var _ending = _row.ending;
@@ -48,9 +48,18 @@ class _FormState extends ConsumerState<_Form> {
   late var _status = _adding ? MoneyStatus.paid : _row.status;
   var _everywhere = false;
   var _wrong = false;
+  late final _amountFocus = FocusNode()..addListener(_group);
+
+  /// "2,450" once the field is left. parseMoney drops the commas, so the value is the same.
+  void _group() {
+    if (_amountFocus.hasFocus) return;
+    final value = parseMoney(_amount.text);
+    if (value != null) _amount.text = moneyNumber(value, _row.currency);
+  }
 
   @override
   void dispose() {
+    _amountFocus.dispose();
     _amount.dispose();
     _name.dispose();
     super.dispose();
@@ -95,13 +104,19 @@ class _FormState extends ConsumerState<_Form> {
     final theme = Theme.of(context);
     final bank = widget.d.bank;
     final accounts = ref.watch(moneyBankProvider(bank)).valueOrNull?.accounts ?? const <MoneyAccount>[];
-    Widget label(String text) => Padding(
-      padding: const EdgeInsets.only(bottom: MsgSpace.sm),
-      child: Text(text, style: theme.textTheme.labelMedium!.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-    );
     Widget field(String name, Widget child) =>
-        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [label(name), child]);
-    Widget choice(String name, String value, VoidCallback onTap) => field(
+        Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // MsgSectionHeader's look at its own line height: over a field the header's 24 is too tall.
+        Padding(
+          padding: const EdgeInsets.only(bottom: MsgSpace.sm),
+          child: Text(name.toUpperCase(), style: theme.textTheme.labelMedium!.copyWith(letterSpacing: .8, color: theme.colorScheme.onSurfaceVariant)),
+        ),
+        child,
+      ],
+    );
+    Widget choice(String name, String value, VoidCallback onTap, {IconData icon = Icons.expand_more_rounded}) => field(
       name,
       Semantics(
         button: true,
@@ -126,7 +141,7 @@ class _FormState extends ConsumerState<_Form> {
                         child: SizedBox(key: ValueKey(value), width: double.infinity, child: Text(value, style: theme.textTheme.bodyLarge)),
                       ),
                     ),
-                    const Icon(Icons.expand_more_rounded),
+                    Icon(icon),
                   ],
                 ),
               ),
@@ -135,14 +150,6 @@ class _FormState extends ConsumerState<_Form> {
         ),
       ),
     );
-    Widget chips(String name, List<(bool, String, VoidCallback)> list) => field(
-      name,
-      Wrap(
-        spacing: MsgSpace.sm,
-        children: [for (final (selected, text, onTap) in list) MsgChip(label: text, selected: selected, showCheck: false, onTap: onTap)],
-      ),
-    );
-
     return MsgFormScaffold(
       appBar: MsgAppBar(showBack: true, closeIcon: true, title: _adding ? 'Add transaction' : 'Edit transaction'),
       bottomAction: AppButton(label: 'Save', type: AppButtonType.primary, fullWidth: true, onPressed: _save),
@@ -154,21 +161,26 @@ class _FormState extends ConsumerState<_Form> {
             'Amount',
             TextField(
               controller: _amount,
+              focusNode: _amountFocus,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               onChanged: (_) => _wrong ? setState(() => _wrong = false) : null,
               decoration: InputDecoration(prefixText: _row.currency == null || _row.currency == 'INR' ? '₹' : '${_row.currency} ', errorText: _wrong ? 'Enter an amount' : null),
             ),
           ),
-          chips('Direction', [
-            (!_incoming, 'Out', () => setState(() => _incoming = false)),
-            (_incoming, 'In', () => setState(() => _incoming = true)),
-          ]),
+          field(
+            'Direction',
+            MsgChoice<bool>(options: const [(false, 'Out'), (true, 'In')], selected: _incoming, onChanged: (v) => setState(() => _incoming = v)),
+          ),
           field('Paid to', TextField(controller: _name, textCapitalization: TextCapitalization.words)),
           if (_row.merchant != null)
-            chips('Change the name for', [
-              (!_everywhere, 'Only this', () => setState(() => _everywhere = false)),
-              (_everywhere, 'All from this name', () => setState(() => _everywhere = true)),
-            ]),
+            field(
+              'Change the name for',
+              MsgChoice<bool>(
+                options: const [(false, 'Only this'), (true, 'All from this name')],
+                selected: _everywhere,
+                onChanged: (v) => setState(() => _everywhere = v),
+              ),
+            ),
           choice('Account', _ending == null ? bank : '$bank XX$_ending', () async {
             final picked = await _pick('Account', [
               for (final a in accounts)
@@ -184,7 +196,7 @@ class _FormState extends ConsumerState<_Form> {
               lastDate: dayDate(_row.day + 366),
             );
             if (picked != null) setState(() => _day = epochDay(picked));
-          }),
+          }, icon: Icons.event_outlined),
           choice('Status', statusWord(_status, _incoming), () async {
             final picked = await _pick('Status', [for (final s in _statuses) (s, statusWord(s, _incoming))]);
             if (picked != null) setState(() => _status = picked);

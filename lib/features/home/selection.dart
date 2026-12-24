@@ -25,7 +25,7 @@ MsgAppBar selectionHeader(
   background: Theme.of(context).colorScheme.surfaceContainer,
   actions: [
     AppIconButton(
-      icon: Icons.delete_rounded,
+      icon: Icons.delete_outlined,
       semanticLabel: 'Delete',
       kind: AppIconButtonKind.danger,
       onPressed: () => onAction(RowAction.delete),
@@ -42,7 +42,7 @@ MsgAppBar selectionHeader(
               MsgMenuEntry(
                 value: 'mute',
                 label: muted ? 'Unmute' : 'Mute',
-                icon: muted ? Icons.notifications_rounded : Icons.notifications_off_rounded,
+                icon: muted ? Icons.notifications_outlined : Icons.notifications_off_outlined,
               ),
               const MsgMenuEntry(value: 'move', label: 'Move to', icon: Icons.drive_file_move_rounded),
               const MsgMenuEntry(value: 'block', label: 'Block', icon: Icons.block_rounded),
@@ -73,11 +73,11 @@ class SelectionBar extends StatelessWidget {
     final pinned = HomeController.reverses(RowAction.pin, rows);
     final read = HomeController.reverses(RowAction.read, rows);
     final actions = [
-      (RowAction.pin, Icons.push_pin_rounded, pinned ? 'Unpin' : 'Pin'),
-      (RowAction.archive, Icons.archive_rounded, 'Archive'),
+      (RowAction.pin, Icons.push_pin_outlined, pinned ? 'Unpin' : 'Pin'),
+      (RowAction.archive, Icons.archive_outlined, 'Archive'),
       (
         RowAction.read,
-        read ? Icons.mark_chat_unread_rounded : Icons.done_all_rounded,
+        read ? Icons.mark_chat_unread_outlined : Icons.mark_chat_read_outlined,
         read ? 'Mark unread' : 'Mark read',
       ),
     ];

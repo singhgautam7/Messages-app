@@ -6,6 +6,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/locale_font.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/msg_bottom_sheet.dart';
+import '../../../shared/widgets/msg_list.dart';
 import '../../../shared/widgets/sim_badge.dart';
 import 'chat_tokens.dart';
 
@@ -87,6 +88,7 @@ class _SimSheetState extends State<SimSheet> {
           SheetCard(
             children: [
               SwitchListTile(
+                secondary: const MsgIconTile(icon: Icons.lock_outline_rounded, tone: MsgTone.primary),
                 value: _always,
                 onChanged: widget.selected == null
                     ? null
@@ -210,7 +212,7 @@ class MessageSheet extends StatelessWidget {
               line(Icons.flag_outlined, 'Report a problem', MessageChoice.report),
             ],
           ),
-          SheetCard(children: [line(Icons.delete_outline_rounded, 'Delete message', MessageChoice.delete, color: cs.error)]),
+          SheetCard(children: [line(Icons.delete_outlined, 'Delete message', MessageChoice.delete, color: cs.error)]),
         ],
       ),
     );
@@ -227,7 +229,23 @@ const chipNames = {
   Chip.others: 'Others',
 };
 
-/// Board MessageInfo.
+/// Why [row] is in its category: the rule of specs/engine.md, "Sorting order", that chose it.
+String? sortedWhy(MessageRow row) => switch (row.rule) {
+  2 => 'You moved this message',
+  3 => 'You moved this sender',
+  4 => 'Sender is a saved contact',
+  5 => 'It has a one-time code',
+  6 => 'Government sender',
+  7 => row.scam ? 'Unknown number, looks like a scam' : 'Sender is a mobile number',
+  8 => 'Sender is marked as promotional',
+  9 => 'It reads as a bank transaction',
+  10 => 'It reads as a delivery update',
+  11 => 'It has offer wording',
+  12 => 'Nothing else matched',
+  _ => null,
+};
+
+/// Board MessageInfo. True to move the message to another category.
 class MessageInfoSheet extends StatelessWidget {
   const MessageInfoSheet({required this.row, required this.from, required this.parts, required this.h24, super.key});
   final MessageRow row;
@@ -243,6 +261,7 @@ class MessageInfoSheet extends StatelessWidget {
     final lines = [
       (row.incoming ? 'From' : 'To', from),
       ('Category', chipNames[row.chip] ?? 'Others'),
+      if (sortedWhy(row) case final why?) ('Why', why),
       if (row.incoming) ...[('Sent', when(row.sentMs)), ('Received', when(row.timeMs))] else ('Sent', when(row.timeMs)),
       if (row.simSlot != null) ('SIM', 'SIM ${row.simSlot}'),
       ('Type', row.mms ? 'MMS' : (parts == null ? 'SMS' : 'SMS, ${countWord(parts!, 'part')}')),
@@ -250,6 +269,9 @@ class MessageInfoSheet extends StatelessWidget {
     return MsgBottomSheet(
       title: 'Message info',
       showClose: false,
+      actions: !row.incoming
+          ? null
+          : AppButton(label: 'Move to another category', height: 48, fullWidth: true, onPressed: () => Navigator.of(context).pop(true)),
       child: Column(
         children: [
           for (final (k, v) in lines)

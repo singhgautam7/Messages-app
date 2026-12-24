@@ -196,6 +196,7 @@ class Backup(
         val before = count()
         var done = 0
         var tried = 0
+        threads.clear()
         var core: JSONObject? = null
         // Decisions that change how a message is indexed have to be in before it is.
         open().use { input ->
@@ -308,6 +309,15 @@ class Backup(
             resolver.insert(uri, values)
         } else null
 
+    /**
+     * The chat of each address, for one restore. Left to itself, Android searches all its addresses for every message.
+     * ponytail: a chat deleted while a restore runs keeps its old number here. Its messages are still stored and shown.
+     */
+    private val threads = HashMap<String, Long>()
+
+    private fun threadOf(address: String): Long? = threads[address]
+        ?: runCatching { Telephony.Threads.getOrCreateThreadId(context, address) }.getOrNull()?.also { threads[address] = it }
+
     private fun writeSms(m: BMsg, subId: Int) {
         insert(
             Sms.CONTENT_URI,
@@ -320,6 +330,7 @@ class Backup(
                 put(Sms.TYPE, if (m.box == Sms.MESSAGE_TYPE_INBOX || m.box == Sms.MESSAGE_TYPE_SENT) m.box else Sms.MESSAGE_TYPE_FAILED)
                 put(Sms.READ, if (m.read) 1 else 0)
                 put(Sms.SEEN, 1)
+                if (m.address.isNotEmpty()) threadOf(m.address)?.let { put(Sms.THREAD_ID, it) }
                 if (subId >= 0) put(Sms.SUBSCRIPTION_ID, subId)
             },
         )

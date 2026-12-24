@@ -12,6 +12,7 @@ import '../../core/motion/motion.dart';
 import '../../core/settings/settings_store.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/app_button.dart';
+import '../../shared/widgets/app_icon_button.dart';
 import '../../shared/widgets/msg_empty_state.dart';
 import '../../shared/widgets/msg_list.dart';
 import '../safety/about_page.dart';
@@ -135,6 +136,7 @@ class _SetupGateState extends ConsumerState<SetupGate> with SingleTickerProvider
     if (step != null && step < SetupStep.done) {
       if (step != SetupStep.terms) return _permissions(status, onContinue: () => _go(SetupStep.terms));
       return _termsPage(
+        onBack: () => _go(SetupStep.permissions),
         ticked: _terms,
         onTick: (i, v) => setState(() => v ? _terms.add(i) : _terms.remove(i)),
         onAgree: () => _go(SetupStep.done),
@@ -216,12 +218,8 @@ class _SetupFrameState extends State<_SetupFrame> {
                     child: back == null
                         ? null
                         : Padding(
-                            padding: const EdgeInsets.only(left: MsgSpace.lg),
-                            child: IconButton.filledTonal(
-                              tooltip: 'Back',
-                              onPressed: back,
-                              icon: const Icon(Icons.arrow_back_rounded),
-                            ),
+                            padding: const EdgeInsets.only(left: MsgSpace.md),
+                            child: AppIconButton(icon: Icons.arrow_back_rounded, semanticLabel: 'Back', onPressed: back),
                           ),
                   ),
                 ),
@@ -352,7 +350,8 @@ _Page _welcome({required VoidCallback onStart, required Animation<double>? intro
   body: Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      SizedBox(height: 250, child: WelcomeMark(intro: intro, icon: const AppIcon(size: 132))),
+      SizedBox(height: 132, child: WelcomeMark(intro: intro, icon: const AppIcon(size: 132))),
+      const SizedBox(height: MsgSpace.xxxl),
       _Step(
         intro: intro,
         title: 'Every text, in its place',
@@ -387,6 +386,7 @@ _Page _beforeSwitch({required VoidCallback onBack, required VoidCallback onConti
       Consumer(
         builder: (context, ref, _) => AppButton(
           label: 'Turn it off on the web instead',
+          icon: Icons.open_in_new_rounded,
           type: AppButtonType.text,
           height: 48,
           fullWidth: true,
@@ -496,9 +496,10 @@ const _termsLines = [
 ];
 
 /// Board `Terms`.
-_Page _termsPage({required Set<int> ticked, required void Function(int, bool) onTick, required VoidCallback onAgree}) => _Page(
+_Page _termsPage({required VoidCallback onBack, required Set<int> ticked, required void Function(int, bool) onTick, required VoidCallback onAgree}) => _Page(
   order: 4,
   label: 'Agree and continue',
+  onBack: onBack,
   onMain: ticked.length == _termsLines.length ? onAgree : null,
   body: Builder(
     builder: (context) => _Step(
@@ -512,11 +513,13 @@ _Page _termsPage({required Set<int> ticked, required void Function(int, bool) on
                 value: ticked.contains(i),
                 title: Text(line, style: Theme.of(context).textTheme.bodyLarge),
                 controlAffinity: ListTileControlAffinity.leading,
+                horizontalTitleGap: 6,
                 onChanged: (v) => onTick(i, v!),
               ),
           ],
         ),
         Wrap(
+          alignment: WrapAlignment.spaceEvenly,
           spacing: MsgSpace.sm,
           children: [
             AppButton(label: 'Terms', type: AppButtonType.text, height: 48, onPressed: () => context.push(termsPath)),
@@ -553,9 +556,9 @@ class _MakeDefault extends StatelessWidget {
   const _MakeDefault();
 
   static const _rows = [
-    (Icons.sms_rounded, 'Reads and sorts your texts', 'Only on this phone'),
-    (Icons.send_rounded, 'Sends and receives for you', 'With your usual SIM and plan'),
-    (Icons.settings_backup_restore_rounded, 'Change it back any time', 'From Android settings'),
+    (Icons.sms_outlined, 'Reads and sorts your texts', 'Only on this phone'),
+    (Icons.send_outlined, 'Sends and receives for you', 'With your usual SIM and plan'),
+    (Icons.undo_rounded, 'Change it back any time', 'From Android settings'),
   ];
 
   @override
@@ -641,7 +644,7 @@ _Page _refusedPage({required VoidCallback onAsk, required VoidCallback onLater})
   onMain: onAsk,
   secondary: ('Not now', onLater),
   body: const MsgEmptyState(
-    icon: Icons.sms_failed_rounded,
+    icon: Icons.sms_failed_outlined,
     title: 'Set Messages as your SMS app to use it.',
     description: 'No messages have been read. Nothing changes until you choose.',
   ),
@@ -662,7 +665,7 @@ _Page _roleLost({required VoidCallback onAsk, required VoidCallback onSettings})
     builder: (context, ref, _) {
       final n = ref.watch(_scheduledCountProvider).valueOrNull ?? 0;
       return MsgEmptyState(
-        icon: Icons.sms_failed_rounded,
+        icon: Icons.sync_problem_outlined,
         title: 'Messages is no longer your SMS app. Nothing is sent or received here.',
         description: [
           if (n > 0) '${countWord(n, 'scheduled message')} will not be sent.',

@@ -160,11 +160,27 @@ void main() {
       await _golden(t, 'media_links.${b.name}');
     });
 
+    testWidgets('a recording to listen to takes the composer\'s place ${b.name}', (t) async {
+      usePhone(t);
+      final e = _engine();
+      when(() => e.compose.startRecording(any())).thenAnswer((_) async => true);
+      when(() => e.compose.stopRecording(any())).thenAnswer((_) async => ComposeFile(path: '/none/v.amr', mime: 'audio/amr', name: 'v.amr', bytes: 65536));
+      await pumpChat(t, e, brightness: b);
+      final hold = await t.startGesture(t.getCenter(find.bySemanticsLabel(RegExp('Dictate|voice|microphone', caseSensitive: false))));
+      await t.pump(const Duration(milliseconds: 700));
+      await t.pump(const Duration(milliseconds: 1300));
+      await hold.up();
+      await t.pumpAndSettle();
+      expect(find.text('Discard'), findsOneWidget);
+      expect(find.byType(TextField), findsNothing);
+      await _golden(t, 'record_review.${b.name}');
+    });
+
     testWidgets('why and recording ${b.name}', (t) async {
       usePhone(t);
       final e = engineWith(
         [msg(1, 'SwiftEx: delivery failed. Pay Rs.25 to reschedule: http://swiftex-help.example.net', time: at(8, 11, 42), scam: true)],
-        info: chat(title: '+91 90000 00113', address: '+91 90000 00113'),
+        info: chat(title: '+91 90000 00113', address: '+91 90000 00113', isContact: false),
       );
       when(() => e.thread.scamReasons(any())).thenAnswer(
         (_) async => [ScamReason(id: 'number'), ScamReason(id: 'link'), ScamReason(id: 'pressure', quote: '"delivery failed", "reschedule"')],

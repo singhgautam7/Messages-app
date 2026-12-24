@@ -24,6 +24,14 @@ class ClosedDeliveriesPage extends ConsumerWidget {
     return [c.shop ?? c.subtitle, how].where((s) => s.isNotEmpty).join(', ');
   }
 
+  static IconData _icon(ParcelsCard c) => c.state == ParcelsState.history
+      ? Icons.help_outline_rounded
+      : switch (c.status) {
+          ParcelStatusId.delivered => Icons.check_circle_outline_rounded,
+          ParcelStatusId.cancelled => Icons.cancel_outlined,
+          _ => Icons.inventory_2_outlined,
+        };
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final cs = Theme.of(context).colorScheme;
@@ -37,12 +45,20 @@ class ClosedDeliveriesPage extends ConsumerWidget {
           slivers: [
             MsgHeaderPage.sliverGap(),
             // A row opened again shrinks away; Undo brings it back the same way.
-            DiffRows<ParcelsCard>(
+            SliverPadding(
+              padding: side,
+              sliver: DecoratedSliver(
+                // Board DeliveryClosed: one outlined card around the rows.
+                decoration: list == null || list.isEmpty
+                    ? const BoxDecoration()
+                    : BoxDecoration(borderRadius: MsgShape.cardR, border: Border.all(color: cs.outlineVariant)),
+                position: DecorationPosition.foreground,
+                sliver: DiffRows<ParcelsCard>(
               rows: list ?? const [],
               id: (c) => c.id,
               loaded: list != null,
               loading: SliverPadding(
-                padding: side,
+                padding: EdgeInsets.zero,
                 sliver: SliverToBoxAdapter(
                   child: rows.hasError
                       ? const MsgEmptyState(icon: Icons.inbox_outlined, title: "Couldn't load", description: 'Go back and open it again.')
@@ -55,10 +71,8 @@ class ClosedDeliveriesPage extends ConsumerWidget {
               ),
               row: (c, i, n) {
                 if (i == n - 1) WidgetsBinding.instance.addPostFrameCallback((_) => ref.read(closedParcelsProvider.notifier).loadMore());
-                const round = Radius.circular(MsgShape.largeIncreased);
-                return Padding(
-                  padding: side,
-                  child: Material(
+                final round = MsgShape.cardR.topLeft;
+                return Material(
                     color: cs.surfaceContainer,
                     clipBehavior: Clip.antiAlias,
                     borderRadius: BorderRadius.vertical(top: i == 0 ? round : Radius.zero, bottom: i == n - 1 ? round : Radius.zero),
@@ -66,7 +80,7 @@ class ClosedDeliveriesPage extends ConsumerWidget {
                       children: [
                         if (i > 0) Divider(height: 1, color: cs.outlineVariant),
                         MsgListRow(
-                          leading: const MsgIconTile(icon: Icons.inventory_2_outlined, tone: MsgTone.primary),
+                          leading: MsgIconTile(icon: _icon(c), tone: MsgTone.primary),
                           title: c.title,
                           subtitle: _line(c),
                           subtitleLines: 2,
@@ -76,9 +90,9 @@ class ClosedDeliveriesPage extends ConsumerWidget {
                         ),
                       ],
                     ),
-                  ),
                 );
               },
+            )),
             ),
             SliverToBoxAdapter(
               child: MsgReveal(
@@ -86,15 +100,7 @@ class ClosedDeliveriesPage extends ConsumerWidget {
                     ? null
                     : Padding(
                         padding: EdgeInsets.fromLTRB(MsgSpace.screenMargin, MsgSpace.lg, MsgSpace.screenMargin, MsgSpace.xxl + systemNavBarInset(context)),
-                        child: Row(
-                          spacing: 10,
-                          children: [
-                            Icon(Icons.touch_app_outlined, size: 20, color: cs.onSurfaceVariant),
-                            Expanded(
-                              child: Text('Hold one to open it again.', style: Theme.of(context).textTheme.bodyMedium!.copyWith(color: cs.onSurfaceVariant)),
-                            ),
-                          ],
-                        ),
+                        child: const MsgInfoLine(text: 'Hold one to open it again.'),
                       ),
               ),
             ),
