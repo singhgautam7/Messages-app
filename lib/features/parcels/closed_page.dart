@@ -39,7 +39,7 @@ class ClosedDeliveriesPage extends ConsumerWidget {
                 padding: side,
                 sliver: SliverToBoxAdapter(
                   child: rows.hasError
-                      ? const MsgEmptyState(icon: Icons.inbox_outlined, title: 'Could not load', description: 'Go back and open it again.')
+                      ? const MsgEmptyState(icon: Icons.inbox_outlined, title: "Couldn't load", description: 'Go back and open it again.')
                       : const MsgSkeleton(height: 3 * MsgSpace.listItem2, borderRadius: MsgShape.largeIncreased),
                 ),
               )

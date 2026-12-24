@@ -287,7 +287,7 @@ press: PressKind.card,
                       ? null
                       : AppIconButton(
                           icon: Icons.content_copy_rounded,
-                          semanticLabel: 'Copy Tracking ID',
+                          semanticLabel: 'Copy tracking ID',
                           size: 36,
                           onPressed: () => copyTracking(context, ref, tracking),
                         ),

@@ -199,7 +199,7 @@ class MessageSheet extends StatelessWidget {
               if (failed) line(Icons.refresh_rounded, 'Retry', MessageChoice.retry),
               line(
                 row.starred ? Icons.star_rounded : Icons.star_border_rounded,
-                row.starred ? 'Remove star' : 'Star',
+                row.starred ? 'Unstar' : 'Star',
                 MessageChoice.star,
               ),
               if (row.attachments.any((a) => a.mime != 'text/plain' && a.mime != 'application/smil'))

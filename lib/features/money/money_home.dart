@@ -66,7 +66,7 @@ class MoneyHomeSliver extends ConsumerWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: MsgSpace.screenMargin),
           child: async.hasError
-              ? const Text('Could not read your bank messages.')
+              ? const Text("Couldn't read your bank messages.")
               : const Column(spacing: MsgSpace.md, children: [MsgSkeleton(height: 120), MsgSkeleton(height: 72), MsgSkeleton(height: 72)]),
         ),
       );
