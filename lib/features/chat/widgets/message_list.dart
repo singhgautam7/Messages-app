@@ -423,6 +423,9 @@ class _Lift extends StatefulWidget {
 class _LiftState extends State<_Lift> with SingleTickerProviderStateMixin {
   late final _c = AnimationController.unbounded(vsync: this);
   double _dy = 0;
+
+  /// Where it starts is known after its first layout. Until then it is not painted, or it would flash in its place.
+  bool _placed = true;
   MotionLevel? _level;
 
   @override
@@ -440,11 +443,13 @@ class _LiftState extends State<_Lift> with SingleTickerProviderStateMixin {
       case MotionLevel.subtle:
         _c.animateTo(1, duration: MsgMotion.fast, curve: MsgMotion.curveEffects);
       case MotionLevel.expressive:
+        _placed = false;
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
           final field = widget.from();
           final box = context.findRenderObject() as RenderBox?;
           if (field != null && box != null && box.attached) _dy = field.top - box.localToGlobal(Offset.zero).dy;
+          setState(() => _placed = true);
           _c.animateWith(SpringSimulation(MsgMotion.springDefault, 0, 1, 0));
         });
     }
@@ -461,7 +466,7 @@ class _LiftState extends State<_Lift> with SingleTickerProviderStateMixin {
     animation: _c,
     child: widget.child,
     builder: (context, child) => _level == MotionLevel.expressive
-        ? Transform.translate(offset: Offset(0, _dy * (1 - _c.value)), child: child)
+        ? Opacity(opacity: _placed ? 1 : 0, child: Transform.translate(offset: Offset(0, _dy * (1 - _c.value)), child: child))
         : Opacity(opacity: _c.value.clamp(0, 1), child: child),
   );
 }

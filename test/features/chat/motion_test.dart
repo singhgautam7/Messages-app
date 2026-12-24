@@ -152,6 +152,11 @@ void main() {
     await t.enterText(find.byType(TextField), 'On my way');
     await t.pump();
     await t.tap(find.bySemanticsLabel('Send'));
+    // Before the lift knows where it starts, the bubble is not painted: it used to flash in its final place.
+    for (var i = 0; i < 5 && _say('On my way').evaluate().isEmpty; i++) {
+      await t.pump();
+    }
+    expect(t.widgetList<Opacity>(find.ancestor(of: _say('On my way'), matching: find.byType(Opacity))).map((o) => o.opacity), contains(0));
     await _part(t);
     Color fill() => t.widget<Material>(find.ancestor(of: _say('On my way'), matching: find.byType(Material)).first).color!;
     final context = t.element(_say('On my way'));

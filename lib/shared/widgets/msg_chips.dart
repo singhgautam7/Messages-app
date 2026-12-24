@@ -88,18 +88,28 @@ class MsgChip extends StatelessWidget {
     final hasTrail = dropdown || trailing != null || onDeleted != null;
 
     final style = theme.textTheme.labelLarge!.copyWith(color: fg);
-    final text = AnimatedWeight(
-      label,
-      isActive: selected,
-      rest: 500,
-      active: 650,
-      style: style,
-      maxLines: maxLines,
-    );
     final curve = MsgMotion.spatialCurve(level, MsgMotion.standardCurve);
     final off = level == MotionLevel.off;
     final fade = off ? MsgMotion.fxInstant : MsgMotion.fxFast;
     final pad = compact ? 12.0 : 16.0;
+    // Words change colour with the fill behind them. At once, they would be blue on blue for a moment.
+    Widget tinted(Color color, Widget Function(Color) build) => TweenAnimationBuilder<Color?>(
+          tween: ColorTween(end: color),
+          duration: fade,
+          curve: MsgMotion.curveEffects,
+          builder: (context, c, _) => build(c!),
+        );
+    final text = tinted(
+      fg,
+      (c) => AnimatedWeight(
+        label,
+        isActive: selected,
+        rest: 500,
+        active: 650,
+        style: style.copyWith(color: c),
+        maxLines: maxLines,
+      ),
+    );
 
     Widget body(double k) => Container(
           constraints: const BoxConstraints(minHeight: 32),
@@ -139,10 +149,12 @@ class MsgChip extends StatelessWidget {
                       : Padding(
                           key: ValueKey(badge),
                           padding: const EdgeInsets.only(left: 6),
-                          child: Text(
-                            badge!,
-                            style: theme.textTheme.labelSmall!.copyWith(
-                                fontSize: 12, fontWeight: FontWeight.w600, color: selected ? onSel : cs.primary),
+                          child: tinted(
+                            selected ? onSel : cs.primary,
+                            (c) => Text(
+                              badge!,
+                              style: theme.textTheme.labelSmall!.copyWith(fontSize: 12, fontWeight: FontWeight.w600, color: c),
+                            ),
                           ),
                         ),
                 ),
