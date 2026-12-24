@@ -62,3 +62,4 @@ android/.kotlin/
 
 # Design handoff: read-only and never committed
 specs/design/
+tool/sms/seeder/build/

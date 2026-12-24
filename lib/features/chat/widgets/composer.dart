@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../../core/motion/motion.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../shared/widgets/app_icon_button.dart';
 import 'chat_tokens.dart';
 
 /// The pill's colour change (HANDOFF section 9).
@@ -138,17 +137,20 @@ class Composer extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            ?above,
+            MsgReveal(alignment: Alignment.bottomCenter, child: above),
             simLine ?? const SizedBox(height: MsgSpace.sm),
-            if (counter != null)
-              Padding(
-                padding: const EdgeInsets.only(right: ChatSize.composer + 20, bottom: MsgSpace.xs),
-                child: Text(
-                  counter!,
-                  textAlign: TextAlign.right,
-                  style: theme.textTheme.labelMedium!.copyWith(color: cs.onSurfaceVariant, fontFeatures: const [FontFeature.tabularFigures()]),
-                ),
-              ),
+            MsgReveal(
+              child: counter == null
+                  ? null
+                  : Padding(
+                      padding: const EdgeInsets.only(right: ChatSize.composer + 20, bottom: MsgSpace.xs),
+                      child: Text(
+                        counter!,
+                        textAlign: TextAlign.right,
+                        style: theme.textTheme.labelMedium!.copyWith(color: cs.onSurfaceVariant, fontFeatures: const [FontFeature.tabularFigures()]),
+                      ),
+                    ),
+            ),
             Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               spacing: MsgSpace.sm,
@@ -162,8 +164,20 @@ class Composer extends StatelessWidget {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        if (onAttach != null && replace == null)
-                          AppIconButton(icon: Icons.add_circle_outline_rounded, semanticLabel: 'Attach', onPressed: onAttach),
+                        if (onAttach != null)
+                          MsgReveal(
+                            axis: Axis.horizontal,
+                            alignment: Alignment.centerLeft,
+                            child: replace != null
+                                ? null
+                                : Semantics(
+                                    button: true,
+                                    label: 'Attach',
+                                    excludeSemantics: true,
+                                    onTap: onAttach,
+                                    child: Pressable(kind: PressKind.fab, morphCorners: false, onTap: onAttach, child: _tool(context, Icons.add_rounded)),
+                                  ),
+                          ),
                         Expanded(
                           child: replace != null
                               ? ConstrainedBox(
@@ -209,10 +223,10 @@ class Composer extends StatelessWidget {
                       onTap: on ? onSend : null,
                       onLongPressHint: onSchedule == null ? null : 'Send later',
                       onLongPress: on ? onSchedule : null,
-                      child: Material(
-                        color: on ? cs.primary : cs.surfaceContainerHigh,
-                        shape: const CircleBorder(),
-                        clipBehavior: Clip.antiAlias,
+                      child: TweenAnimationBuilder(
+                        tween: ColorTween(end: on ? cs.primary : cs.surfaceContainerHigh),
+                        duration: MsgMotion.levelOf(context) == MotionLevel.off ? Duration.zero : MsgMotion.fast,
+                        builder: (context, color, child) => Material(color: color, shape: const CircleBorder(), clipBehavior: Clip.antiAlias, child: child),
                         child: InkWell(
                           onTap: on ? onSend : null,
                           onLongPress: on ? onSchedule : null,
@@ -246,11 +260,17 @@ class Composer extends StatelessWidget {
       onLongPressMoveUpdate: (d) => onSlideMic?.call(d.offsetFromOrigin.dx < -_cancelAt),
       onLongPressEnd: (_) => onReleaseMic?.call(),
       onLongPressCancel: onReleaseMic,
-      child: SizedBox(
-        width: MsgSpace.tapTarget,
-        height: ChatSize.composer,
-        child: Icon(Icons.mic_none_rounded, color: Theme.of(context).colorScheme.onSurfaceVariant),
-      ),
+      child: Pressable(kind: PressKind.fab, morphCorners: false, child: _tool(context, Icons.mic_none_rounded)),
+    ),
+  );
+
+  /// Both tools inside the field: a plain 24 dp glyph in the middle of one line's height.
+  Widget _tool(BuildContext context, IconData icon) => ColoredBox(
+    color: Theme.of(context).colorScheme.surfaceContainerHigh.withValues(alpha: 0),
+    child: SizedBox(
+      width: MsgSpace.tapTarget,
+      height: ChatSize.composer,
+      child: Icon(icon, color: Theme.of(context).colorScheme.onSurfaceVariant),
     ),
   );
 }

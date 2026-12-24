@@ -13,6 +13,7 @@ export 'expand_collapse.dart';
 export 'msg_haptics.dart';
 export 'motion_level.dart';
 export 'pressable.dart';
+export 'reveal.dart';
 export 'route_styles.dart';
 export 'shimmer.dart';
 export 'spring_curve.dart';
