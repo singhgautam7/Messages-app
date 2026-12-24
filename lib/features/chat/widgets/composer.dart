@@ -56,7 +56,21 @@ class SimLine extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(name, style: style.copyWith(color: fg, fontWeight: FontWeight.w700)),
+                      // The label rolls up as the colour changes.
+                      ClipRect(
+                        child: AnimatedSwitcher(
+                          duration: MsgMotion.levelOf(context) == MotionLevel.off ? Duration.zero : simChange,
+                          switchInCurve: MsgMotion.curveEffects,
+                          switchOutCurve: MsgMotion.curveEffects,
+                          transitionBuilder: (child, a) => FadeTransition(
+                            opacity: a,
+                            child: MsgMotion.levelOf(context) == MotionLevel.expressive
+                                ? SlideTransition(position: a.drive(Tween(begin: const Offset(0, 0.8), end: Offset.zero)), child: child)
+                                : child,
+                          ),
+                          child: Text(name, key: ValueKey(name), style: style.copyWith(color: fg, fontWeight: FontWeight.w700)),
+                        ),
+                      ),
                       Icon(Icons.arrow_drop_down_rounded, size: 16, color: fg),
                     ],
                   ),
@@ -142,7 +156,7 @@ class Composer extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             MsgReveal(alignment: Alignment.bottomCenter, child: above),
-            simLine ?? const SizedBox(height: MsgSpace.sm),
+            MsgReveal(alignment: Alignment.bottomCenter, child: simLine ?? const SizedBox(key: ValueKey('nosim'), height: MsgSpace.sm)),
             MsgReveal(
               child: counter == null
                   ? null
@@ -183,12 +197,23 @@ class Composer extends StatelessWidget {
                                   ),
                           ),
                         Expanded(
-                          child: replace != null
-                              ? ConstrainedBox(
-                                  constraints: const BoxConstraints(minHeight: ChatSize.composer),
-                                  child: Padding(padding: const EdgeInsets.only(left: MsgSpace.md), child: replace),
-                                )
-                              : TextField(
+                          // The recording takes the field's place. A cross-fade only: typing is never held by a size animation.
+                          child: AnimatedSwitcher(
+                            duration: MsgMotion.levelOf(context) == MotionLevel.off ? Duration.zero : MsgMotion.fast,
+                            reverseDuration: MsgMotion.levelOf(context) == MotionLevel.off ? Duration.zero : MsgMotion.instant,
+                            layoutBuilder: (current, previous) => Stack(
+                              alignment: Alignment.bottomLeft,
+                              fit: StackFit.passthrough,
+                              children: [...previous, ?current],
+                            ),
+                            child: replace != null
+                                ? ConstrainedBox(
+                                    key: const ValueKey('replace'),
+                                    constraints: const BoxConstraints(minHeight: ChatSize.composer),
+                                    child: Padding(padding: const EdgeInsets.only(left: MsgSpace.md), child: replace),
+                                  )
+                                : TextField(
+                                    key: const ValueKey('field'),
                       controller: controller,
                       minLines: 1,
                       maxLines: ChatSize.composerLines,
@@ -209,6 +234,7 @@ class Composer extends StatelessWidget {
                         contentPadding: const EdgeInsets.symmetric(vertical: MsgSpace.lg),
                       ),
                     ),
+                          ),
                         ),
                       ],
                     ),

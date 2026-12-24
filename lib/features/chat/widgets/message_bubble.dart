@@ -35,7 +35,10 @@ typedef BubbleLayout = ({bool joinsAbove, bool showMeta, String? sender, bool h2
 
 /// One message: the bubble, then the time, SIM and state under it.
 class MessageBubble extends StatelessWidget {
-  const MessageBubble({required this.row, required this.layout, required this.actions, super.key});
+  const MessageBubble({required this.row, required this.layout, required this.actions, this.lifted = false, super.key});
+
+  /// Just sent: its colour starts as the field's (HANDOFF section 9).
+  final bool lifted;
   final MessageRow row;
   final BubbleLayout layout;
   final BubbleActions actions;
@@ -103,12 +106,22 @@ class MessageBubble extends StatelessWidget {
         crossAxisAlignment: header != null ? CrossAxisAlignment.stretch : CrossAxisAlignment.start,
         children: [?header, ?extra, ...attachments, ?text],
       );
-      body = Material(
-        color: fill,
+      body = header != null ? SizedBox(width: maxWidth, child: body) : body;
+      Widget shaped(Color color, Widget? child) => Material(
+        color: color,
         shape: RoundedRectangleBorder(borderRadius: radius),
         clipBehavior: Clip.antiAlias,
-        child: header != null ? SizedBox(width: maxWidth, child: body) : body,
+        child: child,
       );
+      body = lifted && MsgMotion.levelOf(context) != MotionLevel.off
+          ? TweenAnimationBuilder<Color?>(
+              tween: ColorTween(begin: cs.surfaceContainerHigh, end: fill),
+              duration: MsgMotion.fast,
+              curve: MsgMotion.curveEffects,
+              child: body,
+              builder: (context, color, child) => shaped(color!, child),
+            )
+          : shaped(fill, body);
       if (scheduled) body = CustomPaint(foregroundPainter: _Dashed(cs.outline, radius), child: body);
     }
 
@@ -121,9 +134,28 @@ class MessageBubble extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(MsgSpace.xs, MsgSpace.xs, MsgSpace.xs, 2),
             child: Text(layout.sender!, style: theme.textTheme.labelMedium!.copyWith(color: cs.onSurfaceVariant, fontWeight: FontWeight.w600)),
           ),
-        if (pictures) _PictureCard(row: row, actions: actions),
+        // Waiting, downloading, failed and then gone: each turns into the next.
+        if (row.mms)
+          MsgReveal(
+            alignment: Alignment.topLeft,
+            child: pictures
+                ? _PictureCard(key: ValueKey(row.picture), row: row, actions: actions)
+                : const SizedBox.shrink(key: ValueKey('none')),
+          ),
         ?body,
-        if (layout.showMeta) _Meta(row: row, layout: layout, actions: actions, scheduled: scheduled),
+        // Sending, sent, failed and the undo countdown cross-fade; the line comes and goes with its group.
+        MsgReveal(
+          alignment: mine ? Alignment.topRight : Alignment.topLeft,
+          child: layout.showMeta
+              ? _Meta(
+                  key: ValueKey((row.state, scheduled, row.sendAtMs == null, row.errorId)),
+                  row: row,
+                  layout: layout,
+                  actions: actions,
+                  scheduled: scheduled,
+                )
+              : const SizedBox.shrink(key: ValueKey('none')),
+        ),
       ],
     );
 
@@ -222,7 +254,7 @@ class _LinkTextState extends State<LinkText> {
 }
 
 class _Meta extends StatelessWidget {
-  const _Meta({required this.row, required this.layout, required this.actions, required this.scheduled});
+  const _Meta({super.key, required this.row, required this.layout, required this.actions, required this.scheduled});
   final MessageRow row;
   final BubbleLayout layout;
   final BubbleActions actions;
@@ -343,7 +375,7 @@ class _CountdownState extends State<_Countdown> {
 
 /// A picture that is not here yet (board PictureStates).
 class _PictureCard extends StatelessWidget {
-  const _PictureCard({required this.row, required this.actions});
+  const _PictureCard({super.key, required this.row, required this.actions});
   final MessageRow row;
   final BubbleActions actions;
 
@@ -442,7 +474,7 @@ class _PictureState extends State<_Picture> {
               final blank = ColoredBox(color: cs.surfaceContainerHighest, child: Icon(Icons.image_outlined, color: cs.onSurfaceVariant));
               final path = snap.data;
               if (path == null) return blank;
-              return Image.file(File(path), cacheWidth: px, fit: BoxFit.cover, errorBuilder: (_, _, _) => blank);
+              return Image.file(File(path), cacheWidth: px, fit: BoxFit.cover, frameBuilder: fadeInFrom(blank), errorBuilder: (_, _, _) => blank);
             },
           ),
         ),

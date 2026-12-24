@@ -64,6 +64,12 @@ class _MessageListState extends State<MessageList> {
   final _target = GlobalKey();
   bool _centred = false;
 
+  /// One per row, so that a wrapper that comes or goes keeps the bubble's state.
+  final _keys = Expando<GlobalKey>();
+
+  /// The send that has already had its lift.
+  ValueNotifier<MessageRow>? _lifted;
+
   @override
   void initState() {
     super.initState();
@@ -80,12 +86,19 @@ class _MessageListState extends State<MessageList> {
   }
 
   void _changed() {
+    final off = MsgMotion.levelOf(context) == MotionLevel.off;
+    // A row that is not built has nothing to show on its way out.
+    for (final n in widget.controller.leaving.toList()) {
+      if (off || _keys[n]?.currentContext == null) widget.controller.remove(n.value.id, notify: false);
+    }
     setState(() {});
     _afterFrame();
   }
 
   void _afterFrame() => WidgetsBinding.instance.addPostFrameCallback((_) {
     if (!mounted) return;
+    // What was not built by now arrives by scrolling, without motion.
+    widget.controller.arrived.clear();
     final target = _target.currentContext;
     if (!_centred && target != null) {
       _centred = true;
@@ -138,27 +151,48 @@ class _MessageListState extends State<MessageList> {
     final highlight = row.id == widget.highlightId;
     final lift = n == widget.lift;
     final chosen = widget.selected?.contains(row.id);
-    final flags = (layout, day, gap, highlight, lift, chosen);
+    final arriving = c.arrived.contains(n) && MsgMotion.levelOf(context) != MotionLevel.off;
+    final leaving = c.leaving.contains(n);
+    final flags = (layout, day, gap, highlight, lift, chosen, arriving, leaving);
     final cached = _tiles[n];
     if (cached != null && cached.$1 == flags) return cached.$2;
 
     Widget bubble = ValueListenableBuilder<MessageRow>(
       valueListenable: n,
-      builder: (context, r, _) => MessageBubble(row: r, layout: layout, actions: widget.actions),
+      builder: (context, r, _) => MessageBubble(row: r, layout: layout, actions: widget.actions, lifted: lift),
     );
+    bubble = KeyedSubtree(key: _keys[n] ??= GlobalKey(), child: bubble);
     if (highlight) bubble = HighlightFade(key: _target, child: bubble);
-    if (lift) bubble = _Lift(from: widget.liftFrom, child: bubble);
-    if (chosen != null) bubble = _Selectable(chosen: chosen, onTap: () => widget.onToggle?.call(row.id), child: bubble);
-    final tile = Padding(
+    // Once only: a row scrolled back to is just there.
+    if (lift) {
+      bubble = _Lift(
+        from: widget.liftFrom,
+        play: () {
+          if (_lifted == n) return false;
+          _lifted = n;
+          return true;
+        },
+        child: bubble,
+      );
+    }
+    bubble = _Selectable(chosen: chosen, onTap: () => widget.onToggle?.call(row.id), child: bubble);
+    final tile = KeyedSubtree(
       key: ObjectKey(n),
-      padding: const EdgeInsets.fromLTRB(MsgSpace.lg, MsgSpace.xs, MsgSpace.lg, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (day != null) _DayHeader(day),
-          if (gap) const SizedBox(height: ChatSize.tail),
-          bubble,
-        ],
+      child: MsgAnimatedListItem(
+        animateIn: arriving,
+        present: !leaving,
+        onRemoved: () => c.remove(n.value.id),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(MsgSpace.lg, MsgSpace.xs, MsgSpace.lg, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (day != null) _DayHeader(day),
+              if (gap) const SizedBox(height: ChatSize.tail),
+              bubble,
+            ],
+          ),
+        ),
       ),
     );
     _tiles[n] = (flags, tile);
@@ -192,7 +226,8 @@ class _MessageListState extends State<MessageList> {
         controller: widget.scroll,
         reverse: true,
         center: _centre,
-        physics: widget.scrollable ? null : const NeverScrollableScrollPhysics(),
+        // At the newest message the list stays there, so that what grows at the bottom pushes the rest up.
+        physics: widget.scrollable ? _PinNewest(() => c.newerCursor == null) : const NeverScrollableScrollPhysics(),
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.manual,
         slivers: [
           SliverToBoxAdapter(child: widget.footer),
@@ -206,38 +241,88 @@ class _MessageListState extends State<MessageList> {
   }
 }
 
-/// A bubble while selecting: a tap anywhere on the row ticks it (board SelectMessages).
+/// Stays at the newest message while the list grows or shrinks there.
+class _PinNewest extends ScrollPhysics {
+  const _PinNewest(this.pin, {super.parent});
+  final bool Function() pin;
+
+  @override
+  _PinNewest applyTo(ScrollPhysics? ancestor) => _PinNewest(pin, parent: buildParent(ancestor));
+
+  @override
+  double adjustPositionForNewDimensions({
+    required ScrollMetrics oldPosition,
+    required ScrollMetrics newPosition,
+    required bool isScrolling,
+    required double velocity,
+  }) {
+    if (pin() && oldPosition.pixels <= oldPosition.minScrollExtent + 0.5 && oldPosition.minScrollExtent != newPosition.minScrollExtent) {
+      return newPosition.minScrollExtent;
+    }
+    return super.adjustPositionForNewDimensions(oldPosition: oldPosition, newPosition: newPosition, isScrolling: isScrolling, velocity: velocity);
+  }
+}
+
+/// A bubble while selecting: a tap anywhere on the row ticks it (board SelectMessages). The tick's place opens
+/// and closes; [chosen] is null when nothing is being selected.
 class _Selectable extends StatelessWidget {
   const _Selectable({required this.chosen, required this.onTap, required this.child});
-  final bool chosen;
+  final bool? chosen;
   final VoidCallback onTap;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    // One node: the tick and what it ticks.
-    return MergeSemantics(
-      child: Semantics(
-      checked: chosen,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: MsgSpace.tapTarget),
-          decoration: BoxDecoration(color: chosen ? cs.secondaryContainer : cs.secondaryContainer.withValues(alpha: 0), borderRadius: MsgShape.largeR),
-          child: Row(
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: MsgSpace.xs),
-                child: Icon(chosen ? Icons.check_circle_rounded : Icons.circle_outlined, color: chosen ? cs.primary : cs.outline),
+    final off = MsgMotion.levelOf(context) == MotionLevel.off;
+    final selecting = chosen != null;
+    final on = chosen == true;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: selecting ? 1 : 0),
+      duration: off ? Duration.zero : MsgMotion.reflow,
+      curve: MsgMotion.curveEffects,
+      child: child,
+      builder: (context, v, child) {
+        if (!selecting && v == 0) return child!;
+        final cs = Theme.of(context).colorScheme;
+        // One node: the tick and what it ticks.
+        return MergeSemantics(
+          child: Semantics(
+            checked: selecting ? on : null,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: selecting ? onTap : null,
+              child: AnimatedContainer(
+                duration: off ? Duration.zero : MsgMotion.fast,
+                constraints: const BoxConstraints(minHeight: MsgSpace.tapTarget),
+                decoration: BoxDecoration(color: on ? cs.secondaryContainer : cs.secondaryContainer.withValues(alpha: 0), borderRadius: MsgShape.largeR),
+                child: Row(
+                  children: [
+                    ClipRect(
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        widthFactor: v,
+                        heightFactor: 1,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: MsgSpace.xs),
+                          child: AnimatedSwitcher(
+                            duration: off ? Duration.zero : MsgMotion.fast,
+                            child: Icon(
+                              on ? Icons.check_circle_rounded : Icons.circle_outlined,
+                              key: ValueKey(on),
+                              color: on ? cs.primary : cs.outline,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Expanded(child: AbsorbPointer(absorbing: selecting, child: child)),
+                  ],
+                ),
               ),
-              Expanded(child: AbsorbPointer(child: child)),
-            ],
+            ),
           ),
-        ),
-      ),
-      ),
+        );
+      },
     );
   }
 }
@@ -326,8 +411,9 @@ class _HighlightFadeState extends State<HighlightFade> {
 /// The sent text lifts out of the field into its place (HANDOFF section 9): the spring at
 /// Expressive, a 150 ms fade at Subtle, nothing at Off.
 class _Lift extends StatefulWidget {
-  const _Lift({required this.from, required this.child});
+  const _Lift({required this.from, required this.play, required this.child});
   final Rect? Function() from;
+  final bool Function() play;
   final Widget child;
 
   @override
@@ -344,6 +430,10 @@ class _LiftState extends State<_Lift> with SingleTickerProviderStateMixin {
     super.didChangeDependencies();
     if (_level != null) return;
     final level = _level = MsgMotion.levelOf(context);
+    if (!widget.play()) {
+      _c.value = 1;
+      return;
+    }
     switch (level) {
       case MotionLevel.off:
         _c.value = 1;

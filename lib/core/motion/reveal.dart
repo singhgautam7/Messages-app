@@ -55,7 +55,9 @@ class MsgReveal extends StatelessWidget {
                 right: vertical || alignment.x > 0 ? 0 : null,
                 child: IgnorePointer(child: ExcludeSemantics(child: p)),
               ),
-            ?current,
+            // The same wrappers as a leaving one, so that the child keeps its state when it leaves.
+            if (current != null)
+              Positioned(key: current.key, child: IgnorePointer(ignoring: false, child: ExcludeSemantics(excluding: false, child: current))),
           ],
         ),
         child: next,

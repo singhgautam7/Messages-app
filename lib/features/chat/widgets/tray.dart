@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../../core/channel/compose.g.dart';
 import '../../../core/errors/error_table.dart';
 import '../../../core/format/format.dart';
+import '../../../core/motion/motion.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/app_icon_button.dart';
 import 'chat_tokens.dart';
@@ -188,13 +189,28 @@ class RecordingBar extends StatelessWidget {
       child: Row(
         spacing: MsgSpace.sm,
         children: [
-          Icon(compose.sliding ? Icons.delete_outline_rounded : Icons.fiber_manual_record_rounded, color: cs.error),
+          MsgReveal(
+            axis: Axis.horizontal,
+            alignment: Alignment.center,
+            child: Icon(
+              compose.sliding ? Icons.delete_outline_rounded : Icons.fiber_manual_record_rounded,
+              key: ValueKey(compose.sliding),
+              color: cs.error,
+            ),
+          ),
           Text(clockOf(ms), style: theme.textTheme.titleMedium!.copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
           Expanded(
-            child: Text(
-              compose.sliding ? 'Let go to discard' : 'Let go to stop',
-              textAlign: TextAlign.end,
-              style: theme.textTheme.bodyMedium!.copyWith(color: cs.onSurfaceVariant),
+            child: MsgReveal(
+              alignment: Alignment.centerRight,
+              child: SizedBox(
+                key: ValueKey(compose.sliding),
+                width: double.infinity,
+                child: Text(
+                  compose.sliding ? 'Let go to discard' : 'Let go to stop',
+                  textAlign: TextAlign.end,
+                  style: theme.textTheme.bodyMedium!.copyWith(color: cs.onSurfaceVariant),
+                ),
+              ),
             ),
           ),
         ],

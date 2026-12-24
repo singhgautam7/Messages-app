@@ -29,6 +29,12 @@ class ThreadController extends ChangeNotifier {
   /// Called with incoming rows that arrived after the chat was opened.
   void Function()? onIncoming;
 
+  /// Rows an event has just added at the new end: they grow in if they are built at once.
+  final arrived = <ValueNotifier<MessageRow>>{};
+
+  /// Rows on their way out. The list shrinks them and then calls [remove].
+  final leaving = <ValueNotifier<MessageRow>>{};
+
   bool _busyOlder = false, _busyNewer = false, _disposed = false;
   int _pending = 0;
   Future<void> _events = Future.value();
@@ -124,12 +130,14 @@ class ThreadController extends ChangeNotifier {
     final back = {for (final r in rows) r.id};
     var shape = false, incoming = false;
     for (final id in ids) {
-      if (!back.contains(id) && remove(id, notify: false)) shape = true;
+      if (!back.contains(id) && drop(id, notify: false)) shape = true;
     }
     for (final r in rows) {
       final added = put(r);
       shape |= added != null;
       incoming |= added == true && r.incoming;
+      // Not one of ours that a stand-in already shows.
+      if (added == true && (r.incoming || !_ids.any((i) => i < 0))) arrived.add(find(r.id)!);
     }
     if (shape) notifyListeners();
     if (incoming) onIncoming?.call();
@@ -138,7 +146,12 @@ class ThreadController extends ChangeNotifier {
   /// Updates or inserts [r]. Null: updated in place without a change of shape. True: inserted
   /// at the new end. False: the list changed otherwise.
   bool? put(MessageRow r) {
-    final have = find(r.id);
+    var have = find(r.id);
+    // Back while it was leaving (Undo): a new row.
+    if (have != null && leaving.contains(have)) {
+      remove(r.id, notify: false);
+      have = null;
+    }
     if (have != null) {
       final old = have.value;
       have.value = r;
@@ -165,7 +178,16 @@ class ThreadController extends ChangeNotifier {
 
   static bool _after(MessageRow a, MessageRow b) => a.timeMs != b.timeMs ? a.timeMs > b.timeMs : a.id > b.id;
 
+  /// Marks a row to leave.
+  bool drop(int id, {bool notify = true}) {
+    final n = find(id);
+    if (n == null || !leaving.add(n)) return false;
+    if (notify) notifyListeners();
+    return true;
+  }
+
   bool remove(int id, {bool notify = true}) {
+    leaving.removeWhere((n) => n.value.id == id);
     final before = older.length + newer.length;
     older.removeWhere((n) => n.value.id == id);
     newer.removeWhere((n) => n.value.id == id);

@@ -123,9 +123,23 @@ class _CopyCodeButtonState extends State<CopyCodeButton> {
                 children: [
                   AnimatedSwitcher(
                     duration: MsgMotion.levelOf(context) == MotionLevel.off ? Duration.zero : MsgMotion.fast,
+                    // The check lands on springFast; Subtle only fades.
+                    transitionBuilder: (child, a) => FadeTransition(
+                      opacity: a,
+                      child: MsgMotion.levelOf(context) == MotionLevel.expressive
+                          ? ScaleTransition(
+                              scale: a.drive(Tween(begin: 0.5, end: 1.0).chain(CurveTween(curve: MsgMotion.fastCurve))),
+                              child: child,
+                            )
+                          : child,
+                    ),
                     child: Icon(done ? Icons.check_rounded : Icons.content_copy_rounded, key: ValueKey(done), size: 18, color: cs.onPrimary),
                   ),
-                  Text(done ? 'Copied' : 'Copy', style: Theme.of(context).textTheme.labelLarge!.copyWith(color: cs.onPrimary)),
+                  MsgReveal(
+                    axis: Axis.horizontal,
+                    alignment: Alignment.centerLeft,
+                    child: Text(done ? 'Copied' : 'Copy', key: ValueKey(done), style: Theme.of(context).textTheme.labelLarge!.copyWith(color: cs.onPrimary)),
+                  ),
                 ],
               ),
             ),

@@ -12,6 +12,7 @@ import '../../core/data/apis.dart';
 import '../../core/data/events.dart';
 import '../../core/errors/error_table.dart';
 import '../../core/format/format.dart';
+import '../../core/motion/motion.dart';
 import '../../core/settings/settings_store.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/error_banner.dart';
@@ -225,7 +226,7 @@ class _ChatPageState extends ConsumerState<ChatPage> with WidgetsBindingObserver
       case ThreadEvent() when e.chatId == widget.chatId:
         final bottom = _atBottom;
         await _list.changed(e.messageIds);
-        if (bottom) _toBottom();
+        if (bottom) _toBottom(glide: true);
       case ChatsEvent() when e.chatIds.isEmpty || e.chatIds.contains(widget.chatId):
         await _list.loadInfo();
       case StatusEvent():
@@ -245,14 +246,22 @@ class _ChatPageState extends ConsumerState<ChatPage> with WidgetsBindingObserver
     if (_jump && _atBottom) setState(() => _jump = false);
   }
 
-  void _toBottom() => WidgetsBinding.instance.addPostFrameCallback((_) {
-    if (mounted && _scroll.hasClients) _scroll.jumpTo(_scroll.position.minScrollExtent);
+  /// [glide]: scrolls there, when it is near. A sent bubble is not glided to: its lift measures where it lands.
+  void _toBottom({bool glide = false}) => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!mounted || !_scroll.hasClients) return;
+    final p = _scroll.position;
+    final away = p.pixels - p.minScrollExtent;
+    if (glide && away > 0.5 && away < 2 * p.viewportDimension && MsgMotion.levelOf(context) != MotionLevel.off) {
+      _scroll.animateTo(p.minScrollExtent, duration: MsgMotion.reflow, curve: MsgMotion.standardCurve);
+    } else {
+      _scroll.jumpTo(p.minScrollExtent);
+    }
   });
 
   Future<void> _showNewest() async {
     setState(() => _jump = false);
     if (_list.newerCursor != null) await _list.openNewest();
-    _toBottom();
+    _toBottom(glide: true);
   }
 
   // ── Draft and counter ──
@@ -398,7 +407,7 @@ class _ChatPageState extends ConsumerState<ChatPage> with WidgetsBindingObserver
       } finally {
         if (result == null || !result.ok) {
           if (mounted) {
-            _list.remove(stand.value.id);
+            _list.drop(stand.value.id);
             _restore(text);
           } else {
             _thread.saveDraft(chatId, text);
@@ -434,7 +443,7 @@ class _ChatPageState extends ConsumerState<ChatPage> with WidgetsBindingObserver
     final r = await _send.cancel(row.id);
     if (!mounted) return;
     if (!r.ok) return _report(r);
-    _list.remove(row.id);
+    _list.drop(row.id);
     await _compose.addFiles(files);
     // The engine made it the draft. Anything typed since stays after it.
     _saved = row.text;
@@ -654,6 +663,7 @@ class _ChatPageState extends ConsumerState<ChatPage> with WidgetsBindingObserver
         if (!r.ok) return _report(r);
         await _list.changed([row.id]);
       case MessageChoice.select:
+        FocusManager.instance.primaryFocus?.unfocus();
         setState(() => _selected = {row.id});
       case MessageChoice.move:
         final move = await showMsgSheet<MoveChoice>(
@@ -755,6 +765,8 @@ class _ChatPageState extends ConsumerState<ChatPage> with WidgetsBindingObserver
   // ── Search in chat ──
 
   void _openSearch({bool starred = false}) {
+    // The composer stays in the tree, so its keyboard has to be let go.
+    FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       _search = TextEditingController();
       _starredOnly = starred;
@@ -764,10 +776,13 @@ class _ChatPageState extends ConsumerState<ChatPage> with WidgetsBindingObserver
     if (starred) _runSearch('');
   }
 
-  void _closeSearch() => setState(() {
-    _search = null;
-    _highlight = null;
-  });
+  void _closeSearch() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _search = null;
+      _highlight = null;
+    });
+  }
 
   Future<void> _runSearch(String text) async {
     final asked = ++_searchAsked;
@@ -1087,29 +1102,37 @@ class _ChatPageState extends ConsumerState<ChatPage> with WidgetsBindingObserver
         child: LayoutBuilder(
           builder: (context, box) => Column(
             children: [
-              if (selecting)
-                _SelectionHeader(
-                  count: _selected!.length,
-                  onClose: () => setState(() => _selected = null),
-                  onStar: () => _selection(MessageChoice.star),
-                  onDelete: () => _selection(MessageChoice.delete),
-                )
-              else if (_search != null)
-                _SearchHeader(field: _search!, starred: _starredOnly, onChanged: _runSearch, onClose: _closeSearch)
-              else
-                ChatHeader(info: info, onDial: () => _system.dial(info!.address), onMenu: _menu),
-              if (banner != null && info?.canReply != false)
-                ConstrainedBox(
-                  constraints: BoxConstraints(maxHeight: box.maxHeight / 4),
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 20, MsgSpace.sm),
-                    child: ErrorBanner(
-                      message: banner.message,
-                      tone: ErrorBannerTone.warning,
-                      actions: [if (banner.button != null) ErrorBannerAction(banner.button!, () => _fix(banner.fix))],
-                    ),
-                  ),
+              MsgReveal(
+                child: KeyedSubtree(
+                  key: ValueKey(selecting ? 'select' : _search != null ? 'search' : info == null ? 'loading' : 'chat'),
+                  child: selecting
+                      ? _SelectionHeader(
+                          count: _selected!.length,
+                          onClose: () => setState(() => _selected = null),
+                          onStar: () => _selection(MessageChoice.star),
+                          onDelete: () => _selection(MessageChoice.delete),
+                        )
+                      : _search != null
+                      ? _SearchHeader(field: _search!, starred: _starredOnly, onChanged: _runSearch, onClose: _closeSearch)
+                      : ChatHeader(info: info, onDial: () => _system.dial(info!.address), onMenu: _menu),
                 ),
+              ),
+              MsgReveal(
+                child: banner == null || info?.canReply == false
+                    ? null
+                    : ConstrainedBox(
+                        key: ValueKey(banner.message),
+                        constraints: BoxConstraints(maxHeight: box.maxHeight / 4),
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.fromLTRB(20, 0, 20, MsgSpace.sm),
+                          child: ErrorBanner(
+                            message: banner.message,
+                            tone: ErrorBannerTone.warning,
+                            actions: [if (banner.button != null) ErrorBannerAction(banner.button!, () => _fix(banner.fix))],
+                          ),
+                        ),
+                      ),
+              ),
               Expanded(
                 child: Stack(
                   children: [
@@ -1132,46 +1155,67 @@ class _ChatPageState extends ConsumerState<ChatPage> with WidgetsBindingObserver
                                 highlightId: _highlight ?? widget.messageId,
                                 selected: _selected,
                                 onToggle: _toggle,
-                                footer: _scheduledRows(),
+                                footer: MsgReveal(child: _scheduledRows()),
                                 lift: _lift,
                                 liftFrom: () {
                                   final box = _fieldKey.currentContext?.findRenderObject() as RenderBox?;
                                   return box == null ? null : box.localToGlobal(Offset.zero) & box.size;
                                 },
                                 scrollable: _pointers.length < 2,
-                                header: scam == null
-                                    ? null
-                                    : _ScamBox(
-                                        onWhy: () => _scam(scam),
-                                        onNotSpam: () => _scam(scam, choice: ScamChoice.notSpam),
-                                        onBlock: info?.blocked == true ? null : () => _scam(scam, choice: ScamChoice.block),
-                                      ),
+                                header: MsgReveal(
+                                  child: scam == null
+                                      ? null
+                                      : _ScamBox(
+                                          onWhy: () => _scam(scam),
+                                          onNotSpam: () => _scam(scam, choice: ScamChoice.notSpam),
+                                          onBlock: info?.blocked == true ? null : () => _scam(scam, choice: ScamChoice.block),
+                                        ),
+                                ),
                               ),
                       )),
                     ),
-                    if (_jump)
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        bottom: MsgSpace.sm,
-                        child: Center(
-                          child: FilledButton.tonalIcon(
-                            onPressed: _showNewest,
-                            icon: const Icon(Icons.arrow_downward_rounded, size: 18),
-                            label: const Text('New messages'),
-                            style: FilledButton.styleFrom(minimumSize: const Size(MsgSpace.tapTarget, MsgSpace.tapTarget)),
-                          ),
-                        ),
+                    // The first page, and a jump to a hit, fade in from the page's colour.
+                    if (_list.loaded) Positioned.fill(key: ValueKey(('veil', _highlight)), child: const _Veil()),
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: MsgSpace.sm,
+                      child: MsgReveal(
+                        alignment: Alignment.bottomCenter,
+                        child: !_jump
+                            ? null
+                            : Center(
+                                heightFactor: 1,
+                                child: FilledButton.tonalIcon(
+                                  onPressed: _showNewest,
+                                  icon: const Icon(Icons.arrow_downward_rounded, size: 18),
+                                  label: const Text('New messages'),
+                                  style: FilledButton.styleFrom(minimumSize: const Size(MsgSpace.tapTarget, MsgSpace.tapTarget)),
+                                ),
+                              ),
                       ),
+                    ),
                   ],
                 ),
               ),
-              if (selecting)
-                _SelectionBar(onPick: _selection)
-              else if (_search != null)
-                _SearchBar(at: _hit, shown: _hits.length, total: _hitTotal, starred: _starredOnly, onStep: _step)
-              else if (info != null)
-                info.canReply ? _composer(info, box.maxHeight) : const _NoReply(),
+              MsgReveal(
+                alignment: Alignment.bottomCenter,
+                child: selecting
+                    ? _SelectionBar(key: const ValueKey('select'), onPick: _selection)
+                    : _search != null
+                    ? _SearchBar(key: const ValueKey('search'), at: _hit, shown: _hits.length, total: _hitTotal, starred: _starredOnly, onStep: _step)
+                    : null,
+              ),
+              // The composer only folds away, so that its field and its key are never built twice. It is not animated
+              // in with the page: that would move the list under a message it was opened at.
+              if (info != null && info.canReply)
+                ExpandCollapse(
+                  key: const ValueKey('composer'),
+                  expanded: !selecting && _search == null,
+                  child: _composer(info, box.maxHeight),
+                )
+              else if (info != null && !selecting && _search == null)
+                const _NoReply(),
             ],
           ),
         ),
@@ -1218,6 +1262,25 @@ class _ChatPageState extends ConsumerState<ChatPage> with WidgetsBindingObserver
   }
 }
 
+/// Lies over the list and fades away: the list itself gets no opacity layer.
+class _Veil extends StatelessWidget {
+  const _Veil();
+
+  @override
+  Widget build(BuildContext context) {
+    if (MsgMotion.levelOf(context) == MotionLevel.off) return const SizedBox.shrink();
+    final surface = Theme.of(context).colorScheme.surface;
+    return IgnorePointer(
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 1, end: 0),
+        duration: MsgMotion.fxDefault,
+        curve: MsgMotion.curveEffects,
+        builder: (context, v, _) => v == 0 ? const SizedBox.shrink() : ColoredBox(key: const ValueKey('veil'), color: surface.withValues(alpha: v)),
+      ),
+    );
+  }
+}
+
 /// Board ChatScam.
 class _ScamBox extends StatelessWidget {
   const _ScamBox({required this.onWhy, required this.onNotSpam, required this.onBlock});
@@ -1250,7 +1313,11 @@ class _ScamBox extends StatelessWidget {
             children: [
               TextButton(onPressed: onWhy, style: button, child: const Text('Why')),
               TextButton(onPressed: onNotSpam, style: button, child: const Text('Not spam')),
-              if (onBlock != null) TextButton(onPressed: onBlock, style: button, child: const Text('Block')),
+              MsgReveal(
+                axis: Axis.horizontal,
+                alignment: Alignment.centerLeft,
+                child: onBlock == null ? null : TextButton(onPressed: onBlock, style: button, child: const Text('Block')),
+              ),
             ],
           ),
         ],
@@ -1280,7 +1347,12 @@ class _SelectionHeader extends StatelessWidget {
             spacing: MsgSpace.sm,
             children: [
               AppIconButton(icon: Icons.close_rounded, semanticLabel: 'Stop selecting', onPressed: onClose),
-              Expanded(child: Text('$count selected', style: theme.textTheme.titleLarge)),
+              Expanded(
+                child: MsgReveal(
+                  alignment: Alignment.centerLeft,
+                  child: Text('$count selected', key: ValueKey(count), style: theme.textTheme.titleLarge),
+                ),
+              ),
               AppIconButton(icon: Icons.star_border_rounded, semanticLabel: 'Star', onPressed: onStar),
               AppIconButton(icon: Icons.delete_outline_rounded, semanticLabel: 'Delete', onPressed: onDelete),
             ],
@@ -1292,7 +1364,7 @@ class _SelectionHeader extends StatelessWidget {
 }
 
 class _SelectionBar extends StatelessWidget {
-  const _SelectionBar({required this.onPick});
+  const _SelectionBar({super.key, required this.onPick});
   final void Function(MessageChoice) onPick;
 
   @override
@@ -1364,7 +1436,7 @@ class _SearchHeader extends StatelessWidget {
 }
 
 class _SearchBar extends StatelessWidget {
-  const _SearchBar({required this.at, required this.shown, required this.total, required this.starred, required this.onStep});
+  const _SearchBar({super.key, required this.at, required this.shown, required this.total, required this.starred, required this.onStep});
   final int at;
   final int shown;
   final int total;
@@ -1380,9 +1452,14 @@ class _SearchBar extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: Text(
-              shown == 0 ? (starred ? 'Nothing starred here' : 'No matches') : '${at + 1} of $total in this chat',
-              style: Theme.of(context).textTheme.bodyMedium,
+            child: Builder(
+              builder: (context) {
+                final line = shown == 0 ? (starred ? 'Nothing starred here' : 'No matches') : '${at + 1} of $total in this chat';
+                return MsgReveal(
+                  alignment: Alignment.centerLeft,
+                  child: Text(line, key: ValueKey(line), style: Theme.of(context).textTheme.bodyMedium),
+                );
+              },
             ),
           ),
           // Newest first, so up is older.

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/channel/api.g.dart';
 import '../../../core/format/format.dart';
+import '../../../core/motion/motion.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/app_icon_button.dart';
 import 'chat_tokens.dart';
@@ -20,6 +21,15 @@ abstract interface class AttachmentActions {
   /// Says when the player moved.
   ComposeController get audio;
 }
+
+/// A picture from a file cross-fades from [blank] once decoded.
+ImageFrameBuilder fadeInFrom(Widget blank) => (context, image, frame, sync) => sync
+    ? image
+    : AnimatedSwitcher(
+        duration: MsgMotion.levelOf(context) == MotionLevel.off ? Duration.zero : MsgMotion.fxDefault,
+        layoutBuilder: (current, previous) => Stack(fit: StackFit.expand, children: [...previous, ?current]),
+        child: frame == null ? blank : image,
+      );
 
 bool isCard(String mime) => mime.toLowerCase().contains('vcard');
 
@@ -107,7 +117,7 @@ class _VideoState extends State<_Video> {
                 future: _frame,
                 builder: (context, snap) => snap.data == null
                     ? ColoredBox(color: cs.surfaceContainerHighest)
-                    : Image.file(File(snap.data!), cacheWidth: px, fit: BoxFit.cover, errorBuilder: (_, _, _) => ColoredBox(color: cs.surfaceContainerHighest)),
+                    : Image.file(File(snap.data!), cacheWidth: px, fit: BoxFit.cover, frameBuilder: fadeInFrom(ColoredBox(color: cs.surfaceContainerHighest)), errorBuilder: (_, _, _) => ColoredBox(color: cs.surfaceContainerHighest)),
               ),
               Center(child: CircleAvatar(radius: 24, backgroundColor: cs.inverseSurface, child: Icon(Icons.play_arrow_rounded, color: cs.onInverseSurface))),
             ],
@@ -198,7 +208,12 @@ class PictureViewer extends StatelessWidget {
                   if (snap.data == null) {
                     return Center(child: snap.connectionState == ConnectionState.done ? const Text("Couldn't open that file.") : const CircularProgressIndicator());
                   }
-                  return InteractiveViewer(maxScale: 6, child: Center(child: Image.file(File(snap.data!), semanticLabel: 'Picture')));
+                  return InteractiveViewer(
+                    maxScale: 6,
+                    child: Center(
+                      child: Image.file(File(snap.data!), semanticLabel: 'Picture', frameBuilder: fadeInFrom(const Center(child: CircularProgressIndicator()))),
+                    ),
+                  );
                 },
               ),
             ),
