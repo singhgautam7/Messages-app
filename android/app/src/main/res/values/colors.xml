@@ -2,6 +2,6 @@
 <resources>
     <color name="ic_launcher_ground">#DCE9FF</color>
     <color name="splash_ground">#DCE9FF</color>
-    <color name="splash_pocket">#2062CE</color>
-    <color name="splash_flap">#5B99F7</color>
+    <color name="splash_bubble">#0B3B8C</color>
+    <color name="splash_dot">#2F7BEE</color>
 </resources>

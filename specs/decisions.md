@@ -4,6 +4,7 @@ Newest first. This file wins over every other spec. "User" means decided in chat
 
 | # | Decision | By | Notes |
 |---|---|---|---|
+| D56 | The app icon is the open bubble with a new-message dot, in place of the folded bubble: launcher, themed icon, splash, notifications, the app mark, About, app lock, Rate the app, the welcome tour and the Play pictures | **Owner, 24 Dec 2026** | `app-icon/icon.md`. The welcome's first page now shows the launcher icon itself, as `Welcome` does |
 | D55 | "Your icon" offers a grid of 36 icons in place of a field for an emoji, as Kuber's picker does: circles, the chosen one a filled rounded square. No search, as all fit at once. An emoji saved before stays until something else is chosen | **Owner, 24 Dec 2026** | The board `ProfileIcon` has an emoji button and no board for what it opens |
 | D54 | Every page with something to scroll has the floating header, a chat too: there it is a pill wherever messages run on behind it, so also at the newest one, and at rest (64 dp) at the oldest or when the chat fits the screen. The setting "Floating header" governs it. Not: the welcome tour, setup, the picture viewer, and a selection | **Owner, 24 Dec 2026** | Replaces "a chat's header is fixed" of the handoff |
 | D53 | The round buttons of a chat's menu (Pin, Mute, Archive, Move to) leave the menu open and change in place. A row opens something else, so it closes the menu | **Owner, 24 Dec 2026** | Android's Back or a tap beside it closes it |

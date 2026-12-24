@@ -622,7 +622,7 @@ class _ProfileIconSheetState extends ConsumerState<ProfileIconSheet> {
           Row(
             spacing: MsgSpace.md,
             children: [
-              option('mark', 'App mark', Builder(builder: (context) => AppMark(size: 34, color: IconTheme.of(context).color!))),
+              option('mark', 'App mark', Builder(builder: (context) => AppMark(size: 28, color: IconTheme.of(context).color!))),
               option(
                 'initial',
                 'Initial',
@@ -746,67 +746,47 @@ class _Choice extends StatelessWidget {
   }
 }
 
-/// The app's own mark, a folded bubble (specs/design/Messages-design/app-icon/icon.md), in one colour.
+/// The app's own mark, an open bubble with a dot (specs/design/Messages-design/app-icon/icon.md), in one colour.
 class AppMark extends StatelessWidget {
-  /// The launcher icon's own blue, the same in every theme.
-  static const iconFlap = Color(0xFF5B99F7);
-
-  const AppMark({super.key, required this.size, required this.color, this.flap});
+  const AppMark({super.key, required this.size, required this.color});
   final double size;
   final Color color;
 
-  /// The envelope's flap, when it has a colour of its own, as [iconFlap].
-  final Color? flap;
-
   @override
-  Widget build(BuildContext context) => CustomPaint(size: Size.square(size), painter: _Mark(color, flap ?? color));
+  Widget build(BuildContext context) => CustomPaint(size: Size.square(size), painter: _Mark(color));
 }
 
 class _Mark extends CustomPainter {
-  const _Mark(this.color, this.flap);
-  final Color color, flap;
+  const _Mark(this.color);
+  final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
-    // The paths are on the icon's 108 grid; the bubble is 52 wide around (54, 54).
+    // On the icon's 108 grid; the boards show the 60 in the middle.
+    const curve = Radius.circular(13);
     canvas
-      ..scale(size.width / 56)
-      ..translate(-26, -26);
-    final paint = Paint()..color = color;
-    canvas
+      ..scale(size.width / 60)
+      ..translate(-24, -24)
       ..drawPath(
         Path()
-          ..moveTo(28.96, 41.98)
-          ..lineTo(49.04, 55.63)
-          ..quadraticBezierTo(54, 58.95, 58.94, 55.64)
-          ..lineTo(79.04, 41.98)
-          ..cubicTo(79.69, 43.82, 80.04, 45.8, 80.04, 47.86)
-          ..lineTo(80.04, 50.65)
-          ..cubicTo(80.04, 60.41, 72.13, 68.32, 62.37, 68.32)
-          ..lineTo(54.47, 68.32)
-          ..cubicTo(50.74, 72.97, 45.82, 76.32, 39.86, 77.9)
-          ..cubicTo(38.19, 78.37, 37.07, 76.69, 38, 75.3)
-          ..cubicTo(39.58, 72.97, 40.33, 70.37, 40.24, 67.49)
-          ..cubicTo(32.92, 65.14, 27.96, 58.34, 27.96, 50.65)
-          ..lineTo(27.96, 47.86)
-          ..cubicTo(27.96, 45.8, 28.31, 43.82, 28.96, 41.98)
-          ..close(),
-        paint,
+          ..moveTo(57, 33)
+          ..lineTo(47, 33)
+          ..arcToPoint(const Offset(34, 46), radius: curve, clockwise: false)
+          ..lineTo(34, 74)
+          ..lineTo(46, 64.5)
+          ..lineTo(61, 64.5)
+          ..arcToPoint(const Offset(74, 51.5), radius: curve, clockwise: false)
+          ..lineTo(74, 50),
+        Paint()
+          ..color = color
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 9
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round,
       )
-      ..drawPath(
-        Path()
-          ..moveTo(45.63, 30.19)
-          ..lineTo(62.37, 30.19)
-          ..cubicTo(68.48, 30.19, 73.87, 33.3, 77.04, 38.01)
-          ..lineTo(56.5, 51.98)
-          ..quadraticBezierTo(54, 53.65, 51.52, 51.99)
-          ..lineTo(30.96, 38.01)
-          ..cubicTo(34.13, 33.3, 39.52, 30.19, 45.63, 30.19)
-          ..close(),
-        Paint()..color = flap,
-      );
+      ..drawCircle(const Offset(72, 35), 6.5, Paint()..color = color);
   }
 
   @override
-  bool shouldRepaint(_Mark old) => old.color != color || old.flap != flap;
+  bool shouldRepaint(_Mark old) => old.color != color;
 }

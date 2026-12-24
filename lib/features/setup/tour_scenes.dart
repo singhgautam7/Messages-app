@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../home/profile_sheet.dart';
+import '../safety/about_page.dart' show AppIcon;
 import 'tour_beat.dart';
 
 /// The seven pictures of the welcome tour, board `Welcome`: each drawn 360 x 412 and scaled by its page.
@@ -143,7 +144,7 @@ List<Widget> _sorted(_Paint p, Animation<double> t) {
     ),
   );
   return [
-    _at(148, 14, Beat(t, 0, 7.5, scale: .4, child: Container(width: 64, height: 64, alignment: Alignment.center, decoration: p.card(18), child: AppMark(size: 49.8, color: p.cs.primary, flap: AppMark.iconFlap)))),
+    _at(148, 14, Beat(t, 0, 7.5, scale: .4, child: Container(decoration: p.card(18), child: const AppIcon(size: 64)))),
     bubble(12, 60, 6.25, const Offset(120, 60), -14),
     bubble(250, 40, 8.75, const Offset(-60, 150), 12),
     bubble(20, 300, 11.25, const Offset(60, -60), 9),
@@ -252,7 +253,7 @@ List<Widget> _code(_Paint p, Animation<double> t) => [
               child: Row(
                 spacing: 8,
                 children: [
-                  _tile(20, p.cs.primary, Icon(Icons.chat_bubble_rounded, size: 12, color: p.cs.onPrimary)),
+                  _tile(20, p.cs.primary, AppMark(size: 14, color: p.cs.onPrimary)),
                   Expanded(child: Text('Messages · 6:38 PM', style: p.dim)),
                   _tile(24, p.cs.surfaceContainerHighest, Icon(Icons.keyboard_arrow_up_rounded, size: 16, color: p.cs.onSurfaceVariant), height: 20),
                 ],
