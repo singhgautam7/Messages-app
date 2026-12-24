@@ -7,7 +7,7 @@ import com.grs.sms.delivery.Say.*
 internal enum class Tense { DONE, GOING, PLAN, MISSED, NEVER, NONE }
 
 /** [stated] holds the sentences that report something: dates in the others say nothing about the parcel. */
-internal class Reading(val status: ParcelStatus?, val returning: Boolean, val stated: String)
+internal class Reading(val status: ParcelStatus?, val returning: Boolean, val stated: String, val givenToName: Boolean)
 
 private class Fact(val status: ParcelStatus, val at: Int, val now: Boolean)
 
@@ -18,12 +18,17 @@ internal class Reader(private val plain: String, private val sentences: List<Sen
     private var dueToday = false
     private var dueInMinutes = false
     private var released = false
+    private var givenToName = false
     private val all = sentences.filterNot { it.question }.flatMap { it.words }
 
     /** The reader sends something back, as opposed to a parcel going back undelivered. */
-    private val sendsBack = sentences.any { s ->
+    private val sendsBack = sentences.none(::comesHome) && sentences.any { s ->
         !s.question && s.words.withIndex().any { (i, w) -> w.has(CONTEXT) && !isPolicy(s.words, i) && s.words.getOrNull(i - 1)?.has(NOT) != true }
     }
+    /** "The return parcel will be brought to your address": back to whoever sent it. */
+    private fun comesHome(s: Sentence) = s.words.any { it.has(CONTEXT) } && s.words.any { it.has(DOOR) } &&
+        s.words.any { it.event == BRING && !it.has(NOUN) }
+
     private fun says(say: Say) = all.any { it.has(say) }
 
     /** It stands somewhere the reader can go. */
@@ -36,7 +41,7 @@ internal class Reader(private val plain: String, private val sentences: List<Sen
         }
         if (collectable && facts.none { it.status == SHIPPED || it.status.step >= 5 || it.status == HELD }) facts += Fact(READY_FOR_PICKUP, 0, true)
         val status = decide()
-        return Reading(status, status == PICKUP_SCHEDULED || status == PICKED_UP || status == REFUNDED, live.toString())
+        return Reading(status, status == PICKUP_SCHEDULED || status == PICKED_UP || status == REFUNDED, live.toString(), givenToName)
     }
 
     /** "Return within 10 days", "returns accepted": a right, not an event. */
@@ -63,7 +68,8 @@ internal class Reader(private val plain: String, private val sentences: List<Sen
         val planned = has(WILL) || has(NOT)
         if (has(ABSENT) || has(YOU) && has(NOT) && has(AVAILABLE)) fact(FAILED, w, 0)
         if (has(CUSTOMS) && (has(PENDING) || has(WAIT))) fact(HELD, w, 0)
-        if (sendsBack && has(REQUEST) && (has(PAST) || stated.any { it.event == CONFIRM || it.event == GET })) fact(PICKUP_SCHEDULED, w, 0)
+        val approved = has(CONTEXT) && stated.any { it.event == CONFIRM }
+        if (sendsBack && (approved || has(REQUEST) && (has(PAST) || stated.any { it.event == CONFIRM || it.event == GET }))) fact(PICKUP_SCHEDULED, w, 0)
         if (has(KEPT) && has(DOOR) && !has(POINT)) fact(if (has(RIDER)) OUT_FOR_DELIVERY else DELIVERED, w, 0)
         if (!planned) holder(stated, w, events.isEmpty())
         // A place and nothing else is a scan.
@@ -215,6 +221,7 @@ internal class Reader(private val plain: String, private val sentences: List<Sen
         }
         when (self.event) {
             BRING, REACH, GIVE, DROP, GET -> {
+                if (self.event == BRING && comesHome(Sentence(sentence, false, 0, 0, false, false))) return tell(RETURNING)
                 if (tense == Tense.MISSED) {
                     if (!near(MONEY)) tell(FAILED)
                     return
@@ -232,25 +239,26 @@ internal class Reader(private val plain: String, private val sentences: List<Sen
                 }
                 arrived(w, i, around)?.let(::tell)
             }
-            SEND -> if (stated) tell(if (near(RIDER) && !near(SELLER)) OUT_FOR_DELIVERY else SHIPPED)
+            // Sent again today: it is back on the round.
+            SEND -> if (stated) tell(if (near(RIDER) && !near(SELLER) || today && w.any { it.has(AGAIN) }) OUT_FOR_DELIVERY else SHIPPED)
             GO -> if (stated) tell(
                 when {
                     self.low == "left" && w.subList(i + 1, minOf(w.size, i + 3)).any { it.has(THING) } -> DELIVERED
                     quick && !fromCarrier || w.any { it.has(MINUTES) } || w.any { it.has(AGAIN) } && fromCarrier && !w.any { it.has(HUB) } -> OUT_FOR_DELIVERY
                     sentence.any { it.has(BRING) && it.has(NOUN) } || sentence.any { it.has(RIDER) } -> OUT_FOR_DELIVERY
-                    near(SELLER) -> SHIPPED
+                    near(SELLER) || near(POINT) -> SHIPPED
                     near(HUB) || fromCarrier || self.raw.equals("left", true) && near(around.firstOrNull()) -> IN_TRANSIT
                     else -> SHIPPED
                 },
             )
             MOVE -> when {
-                stated && quick && w.none { it.has(HUB) } && !fromCarrier -> tell(OUT_FOR_DELIVERY)
+                stated && (quick && !fromCarrier || sentence.any { it.has(RIDER) }) && w.none { it.has(HUB) } -> tell(OUT_FOR_DELIVERY)
                 stated -> { tell(IN_TRANSIT); if (self.has(RELEASE)) released = true }
                 tense == Tense.MISSED -> tell(HELD)
             }
             OUT -> if (stated) tell(OUT_FOR_DELIVERY)
             PACK -> if (stated) tell(PACKED)
-            CONFIRM -> if (stated && !paid(w, i) && !sendsBack) tell(if (says(COURIER) || fromCarrier && says(THING)) SHIPPED else ORDERED)
+            CONFIRM -> if (stated && !paid(w, i) && !sendsBack) tell(if (says(COURIER) || fromCarrier && (says(THING) || self.low.startsWith("book"))) SHIPPED else ORDERED)
             PICK -> pick(w, i, tense, around)
             TRY -> when {
                 self.has(NOUN) && tense == Tense.PLAN || tense == Tense.PLAN -> if (today) dueToday = true
@@ -304,7 +312,7 @@ internal class Reader(private val plain: String, private val sentences: List<Sen
             event == GIVE || event == DROP -> when {
                 near(RIDER) -> OUT_FOR_DELIVERY
                 near(COURIER) || near(SELLER) -> SHIPPED
-                around.any { it.isName || it.isUnknown && isHindi(it.raw) } && around.any { it.low in TOWARDS } -> if (fromCarrier) DELIVERED else SHIPPED
+                around.any { it.isName || it.isUnknown && isHindi(it.raw) } && around.any { it.low in TOWARDS } -> { givenToName = !fromCarrier; if (fromCarrier) DELIVERED else SHIPPED }
                 else -> DELIVERED
             }
             event == REACH && isTown(w, i, next) -> IN_TRANSIT
@@ -361,7 +369,8 @@ internal class Reader(private val plain: String, private val sentences: List<Sen
             val newer = facts.any { it.status.step >= 3 && (it.now || aside == DELAYED && it.status.step >= 4 && it.at > at) }
             if (!newer && !(aside == HELD && released)) return aside
         }
-        if (main == null) return if (dueToday) OUT_FOR_DELIVERY else null
+        // "Order confirm, coming by 7": due today and no more than ordered.
+        if (main == null) return if (!dueToday) null else if (says(CONFIRM) && all.any { it.has(ORDER) }) ORDERED else OUT_FOR_DELIVERY
         return if (dueInMinutes && main.status.step in 3..4) OUT_FOR_DELIVERY else main.status
     }
 

@@ -310,7 +310,7 @@ internal class Matcher(private val overrides: List<Override>) {
     private fun refundCard(f: Facts): Card? {
         val ids = f.ids.map { it.value }.toSet()
         return cards.lastOrNull { c ->
-            c.returnCard && around(f, c) && c.order in ids && c.order?.let { scoped(it, f, c) } == true
+            c.returnCard && around(f, c) && listOfNotNull(c.order, c.tracking).any { it in ids && scoped(it, f, c) }
         }
     }
 }

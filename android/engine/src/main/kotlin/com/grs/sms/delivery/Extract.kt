@@ -17,6 +17,8 @@ internal class Facts(
     val ids: List<Id>,
     val status: ParcelStatus?,
     val returning: Boolean,
+    /** Handed to somebody by name: the last step when it was already out for delivery. */
+    val givenToName: Boolean,
     val expectedDay: Long?,
     val cash: Cash?,
     val code: String?,
@@ -83,6 +85,7 @@ internal fun extract(t: ParcelText, headers: Set<String>): Facts {
         ids = ids,
         status = status,
         returning = reading.returning,
+        givenToName = reading.givenToName,
         expectedDay = due,
         cash = cashIn(low),
         code = if (t.category == Category.OTP) codeIn(low) else null,
@@ -186,7 +189,7 @@ private fun codeIn(low: String): String? {
 }
 
 private val FOOD = rx(
-    "\\bmeal|lunch|dinner|breakfast|tiffin|टिफिन|नाश्ता|restaurant|\\brider\\b.{0,30}min|\\bfood\\b|grocer|pizza|biryani|burger|paneer|dosa|\\bmilk\\b|sabzi|" +
+    "\\bmeal|lunch|dinner|breakfast|tiffin|टिफिन|नाश्ता|restaurant|\\bcake\\b|केक|\\brider\\b.{0,30}min|\\bfood\\b|grocer|pizza|biryani|burger|paneer|dosa|\\bmilk\\b|sabzi|" +
         "सब्ज|किराना|भोजन|खाना|\\b\\d{1,2} ?(?:min|mins|minute|minutes|मिनट)\\b",
 )
 private val ORDER_WORD = rx("\\border\\b|ऑर्डर")

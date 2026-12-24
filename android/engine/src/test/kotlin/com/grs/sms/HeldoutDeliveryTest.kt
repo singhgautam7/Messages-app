@@ -24,7 +24,7 @@ class HeldoutDeliveryTest {
 
     @Test fun spentHalfB() = spent(1)
 
-    private fun spent(half: Int) = score("Spent set, half ${"AB"[half]}", TestJson.corpus("delivery_design3.json").filterIndexed { i, _ -> i % 2 == half }, false) {
+    private fun spent(half: Int) = score("Spent set, half ${"AB"[half]}", TestJson.corpus("delivery_design3.json").filterIndexed { i, _ -> i % 2 == half }, true) {
         println("MISS ${"AB"[half]} $it")
     }
 
