@@ -58,4 +58,4 @@ It is false for failed, upcoming, balance, statements, card bill payments, own t
 Countries: IN 383, US 18, GB 15, AE 7, DE 6, SG 5, AU 4. Counted in totals 93, scam 18.
 
 ## Bank messages
-`money_design.json` (120, spent on 24 Dec 2026: first score status 71%, amount 88%, direction 89%, due day 33%, name 47%). `money_design2.json` (120, spent the same day, scores in decision D38). The next sealed file is `money_sealed.json`: whoever writes the money rules never opens it, `HeldoutMoneyTest` prints totals only.
+`money_design.json` (120, spent on 24 Dec 2026: first score status 71%, amount 88%, direction 89%, due day 33%, name 47%). `money_design2.json` (120, spent the same day, scores in decision D38). `money_design3.json` (120, spent on 24 Dec 2026, scores in D40). The next sealed file is `money_sealed.json`: whoever writes the money rules never opens it, `HeldoutMoneyTest` prints totals only.

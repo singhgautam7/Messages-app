@@ -1,0 +1,4247 @@
+[
+ {
+  "id": "z001",
+  "title": "Kurta set, Myntra and Delhivery",
+  "tags": [
+   "shop_courier",
+   "shared_id"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z001-1",
+    "sender": "VM-MYNTRA-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-16T13:05:00+05:30",
+    "body": "Your Myntra order 1284-5530912 for Anouk Kurta Set has been shipped via Delhivery, tracking no 1490822317745. Delivery by Sat, 19 Dec.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "shipped",
+    "expected_date": "2026-12-19"
+   },
+   {
+    "id": "z001-2",
+    "sender": "AD-DLHVRY-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-19T09:14:00+05:30",
+    "body": "Your Myntra package (AWB 1490822317745) is out for delivery today. Our delivery executive will reach you by 7 PM.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "out_for_delivery",
+    "expected_date": "2026-12-19"
+   },
+   {
+    "id": "z001-3",
+    "sender": "AD-DLHVRY-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-19T15:40:00+05:30",
+    "body": "Delivered! Shipment 1490822317745 from Myntra was delivered today. Not received? Report at dlv.example/h",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "delivered",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Myntra",
+    "courier": "Delhivery",
+    "item": "Anouk Kurta Set",
+    "tracking": "1490822317745",
+    "order": "1284-5530912",
+    "final_status": "delivered",
+    "state_at_now": "closed",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z002",
+  "title": "Earbuds, Flipkart and Ekart",
+  "tags": [
+   "shop_courier"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z002-1",
+    "sender": "VM-FLPKRT-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-21T10:22:00+05:30",
+    "body": "Order Confirmed: boAt Airdopes 141, Rs.1,299. Order ID OD431882190045. Expected delivery by Thu, Dec 24.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "ordered",
+    "expected_date": "2026-12-24"
+   },
+   {
+    "id": "z002-2",
+    "sender": "VM-FLPKRT-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-22T08:10:00+05:30",
+    "body": "Shipped: boAt Airdopes 141 from order OD431882190045 has been shipped. Tracking ID FMPC3318820447 (Ekart).",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "shipped",
+    "expected_date": null
+   },
+   {
+    "id": "z002-3",
+    "sender": "JD-EKARTL-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-23T07:55:00+05:30",
+    "body": "Ekart: Your shipment FMPC3318820447 has reached the hub nearest to you.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "in_transit",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Flipkart",
+    "courier": "Ekart",
+    "item": "boAt Airdopes 141",
+    "tracking": "FMPC3318820447",
+    "order": "OD431882190045",
+    "final_status": "in_transit",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z003",
+  "title": "Books by courier with docket, late hub text",
+  "tags": [
+   "late",
+   "out_of_order"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z003-1",
+    "sender": "AX-BKSWGN-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-17T16:00:00+05:30",
+    "body": "Bookswagon: Your order BW774120 is dispatched through DTDC, consignment no. D88214470. Thank you for shopping.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "shipped",
+    "expected_date": null
+   },
+   {
+    "id": "z003-2",
+    "sender": "VM-DTDCIN-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-21T09:05:00+05:30",
+    "body": "DTDC: Consignment D88214470 is out for delivery. Please keep your phone reachable.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "out_for_delivery",
+    "expected_date": "2026-12-21"
+   },
+   {
+    "id": "z003-3",
+    "sender": "VM-DTDCIN-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-19T22:40:00+05:30",
+    "body": "DTDC: Consignment D88214470 has arrived at PUNE HUB and is in transit.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "out_for_delivery",
+    "expected_date": null
+   },
+   {
+    "id": "z003-4",
+    "sender": "VM-DTDCIN-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-21T14:18:00+05:30",
+    "body": "Your consignment D88214470 has been delivered. Signed by: Self. -DTDC",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "delivered",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Bookswagon",
+    "courier": "DTDC",
+    "item": null,
+    "tracking": "D88214470",
+    "order": "BW774120",
+    "final_status": "delivered",
+    "state_at_now": "closed",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z004",
+  "title": "Delivered text arrives before out for delivery",
+  "tags": [
+   "out_of_order"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z004-1",
+    "sender": "CP-NYKAAA-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-18T11:00:00+05:30",
+    "body": "Nykaa: Your order NYK-90331245 has been packed and will be handed to our courier partner soon.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "packed",
+    "expected_date": null
+   },
+   {
+    "id": "z004-2",
+    "sender": "CP-NYKAAA-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-20T13:25:00+05:30",
+    "body": "Delivered: Your Nykaa order NYK-90331245 was delivered. Enjoy! Share your review on the app.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "delivered",
+    "expected_date": null
+   },
+   {
+    "id": "z004-3",
+    "sender": "CP-NYKAAA-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-20T09:00:00+05:30",
+    "body": "Out for delivery: Your Nykaa order NYK-90331245 will be delivered today.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "delivered",
+    "expected_date": "2026-12-20"
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Nykaa",
+    "courier": null,
+    "item": null,
+    "tracking": null,
+    "order": "NYK-90331245",
+    "final_status": "delivered",
+    "state_at_now": "closed",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z005",
+  "title": "Watch with three senders",
+  "tags": [
+   "three_senders",
+   "shared_id",
+   "cod"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z005-1",
+    "sender": "VM-AJIOOO-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-18T19:30:00+05:30",
+    "body": "AJIO order FN7730041882 confirmed. Fastrack watch, COD amount Rs.1,695. We will notify you when it ships.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "ordered",
+    "expected_date": null
+   },
+   {
+    "id": "z005-2",
+    "sender": "VM-AJIOOO-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-20T10:12:00+05:30",
+    "body": "Your AJIO order FN7730041882 is on its way with Xpressbees (AWB 134419002817). Estimated delivery 23-12-2026.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "shipped",
+    "expected_date": "2026-12-23"
+   },
+   {
+    "id": "z005-3",
+    "sender": "AD-XPBEES-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-21T23:45:00+05:30",
+    "body": "Xpressbees: Shipment 134419002817 is in transit to NAGPUR.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "in_transit",
+    "expected_date": null
+   },
+   {
+    "id": "z005-4",
+    "sender": "AD-XPBEES-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-23T08:30:00+05:30",
+    "body": "Shipment 134419002817 from AJIO is out for delivery. Keep Rs 1695 ready in cash or pay by UPI.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "out_for_delivery",
+    "expected_date": "2026-12-23"
+   },
+   {
+    "id": "z005-5",
+    "sender": "TM-SHPRKT-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-23T08:41:00+05:30",
+    "body": "Arriving today! Your AJIO package, AWB 134419002817, is out for delivery. Track: trk.example/134419002817",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "out_for_delivery",
+    "expected_date": "2026-12-23"
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "AJIO",
+    "courier": "Xpressbees",
+    "item": "Fastrack watch",
+    "tracking": "134419002817",
+    "order": "FN7730041882",
+    "final_status": "out_for_delivery",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z006",
+  "title": "Saree, seller aggregator and courier",
+  "tags": [
+   "three_senders"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z006-1",
+    "sender": "JX-MEESHO-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-12T14:00:00+05:30",
+    "body": "Meesho: Your order for Cotton Silk Saree (Order no. 88120044731) is shipped. Courier: Shadowfax, AWB SF771204418MS.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "shipped",
+    "expected_date": null
+   },
+   {
+    "id": "z006-2",
+    "sender": "AD-SHDWFX-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-15T10:05:00+05:30",
+    "body": "Shadowfax: Delivery of your Meesho order AWB SF771204418MS was attempted but you were not available. We will try again tomorrow.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "failed",
+    "expected_date": "2026-12-16"
+   },
+   {
+    "id": "z006-3",
+    "sender": "AD-SHDWFX-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-16T11:30:00+05:30",
+    "body": "Your order with AWB SF771204418MS is out for delivery today again.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "out_for_delivery",
+    "expected_date": "2026-12-16"
+   },
+   {
+    "id": "z006-4",
+    "sender": "JX-MEESHO-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-16T17:02:00+05:30",
+    "body": "Your Meesho order 88120044731 has been delivered. Rate your product on the app.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "delivered",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Meesho",
+    "courier": "Shadowfax",
+    "item": "Cotton Silk Saree",
+    "tracking": "SF771204418MS",
+    "order": "88120044731",
+    "final_status": "delivered",
+    "state_at_now": "closed",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z007",
+  "title": "Amazon order split in two",
+  "tags": [
+   "split_order",
+   "same_order"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z007-1",
+    "sender": "JM-AMAZON-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-19T09:30:00+05:30",
+    "body": "Shipped: Your Amazon package with Milton Thermosteel Flask (order 405-8812004-1193344) has been shipped. Tracking ID 362004417790.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "shipped",
+    "expected_date": null
+   },
+   {
+    "id": "z007-2",
+    "sender": "JM-AMAZON-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-19T18:10:00+05:30",
+    "body": "Shipped: Your Amazon package with Philips Trimmer (order 405-8812004-1193344) has been shipped. Tracking ID 362004418815.",
+    "category": "delivery",
+    "parcel": "B",
+    "status_after": "shipped",
+    "expected_date": null
+   },
+   {
+    "id": "z007-3",
+    "sender": "JM-AMAZON-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-21T12:20:00+05:30",
+    "body": "Delivered: Your package with tracking ID 362004417790 was handed to a resident.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "delivered",
+    "expected_date": null
+   },
+   {
+    "id": "z007-4",
+    "sender": "JM-AMAZON-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-23T07:48:00+05:30",
+    "body": "Out for delivery: Package 362004418815 will arrive today.",
+    "category": "delivery",
+    "parcel": "B",
+    "status_after": "out_for_delivery",
+    "expected_date": "2026-12-23"
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Amazon",
+    "courier": null,
+    "item": "Milton Thermosteel Flask",
+    "tracking": "362004417790",
+    "order": "405-8812004-1193344",
+    "final_status": "delivered",
+    "state_at_now": "closed",
+    "return_of": null,
+    "same_order_as": [
+     "B"
+    ]
+   },
+   {
+    "key": "B",
+    "shop": "Amazon",
+    "courier": null,
+    "item": "Philips Trimmer",
+    "tracking": "362004418815",
+    "order": "405-8812004-1193344",
+    "final_status": "out_for_delivery",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": [
+     "A"
+    ]
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z008",
+  "title": "Furniture order in three boxes",
+  "tags": [
+   "split_order",
+   "same_order"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z008-1",
+    "sender": "AD-PEPFRY-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-10T12:00:00+05:30",
+    "body": "Pepperfry: Order PF4471208 part 1 of 3 (Study Table) dispatched via Gati, docket 771204418.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "shipped",
+    "expected_date": null
+   },
+   {
+    "id": "z008-2",
+    "sender": "AD-PEPFRY-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-10T12:01:00+05:30",
+    "body": "Pepperfry: Order PF4471208 part 2 of 3 (Office Chair) dispatched via Gati, docket 771204419.",
+    "category": "delivery",
+    "parcel": "B",
+    "status_after": "shipped",
+    "expected_date": null
+   },
+   {
+    "id": "z008-3",
+    "sender": "AD-PEPFRY-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-11T15:30:00+05:30",
+    "body": "Pepperfry: Order PF4471208 part 3 of 3 (Bookshelf) dispatched via Gati, docket 771204427.",
+    "category": "delivery",
+    "parcel": "C",
+    "status_after": "shipped",
+    "expected_date": null
+   },
+   {
+    "id": "z008-4",
+    "sender": "VM-GATIKW-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-16T14:00:00+05:30",
+    "body": "Gati: Docket 771204418 delivered. Thank you.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "delivered",
+    "expected_date": null
+   },
+   {
+    "id": "z008-5",
+    "sender": "VM-GATIKW-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-18T10:40:00+05:30",
+    "body": "Gati: Docket 771204419 is delayed due to vehicle breakdown. New expected date 24-Dec.",
+    "category": "delivery",
+    "parcel": "B",
+    "status_after": "delayed",
+    "expected_date": "2026-12-24"
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Pepperfry",
+    "courier": "Gati",
+    "item": "Study Table",
+    "tracking": "771204418",
+    "order": "PF4471208",
+    "final_status": "delivered",
+    "state_at_now": "closed",
+    "return_of": null,
+    "same_order_as": [
+     "B",
+     "C"
+    ]
+   },
+   {
+    "key": "B",
+    "shop": "Pepperfry",
+    "courier": "Gati",
+    "item": "Office Chair",
+    "tracking": "771204419",
+    "order": "PF4471208",
+    "final_status": "delayed",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": [
+     "A",
+     "C"
+    ]
+   },
+   {
+    "key": "C",
+    "shop": "Pepperfry",
+    "courier": "Gati",
+    "item": "Bookshelf",
+    "tracking": "771204427",
+    "order": "PF4471208",
+    "final_status": "shipped",
+    "state_at_now": "asking",
+    "return_of": null,
+    "same_order_as": [
+     "A",
+     "B"
+    ]
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z009",
+  "title": "Grocery order with a second shipment",
+  "tags": [
+   "split_order"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z009-1",
+    "sender": "VM-BBSKET-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-20T08:00:00+05:30",
+    "body": "bigbasket: Your order BB-77120443 will come in 2 shipments. Shipment tracking BBN5501882 has been packed.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "packed",
+    "expected_date": null
+   },
+   {
+    "id": "z009-2",
+    "sender": "VM-BBSKET-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-20T08:02:00+05:30",
+    "body": "bigbasket: Order BB-77120443, second shipment BBN5501883 is packed.",
+    "category": "delivery",
+    "parcel": "B",
+    "status_after": "packed",
+    "expected_date": null
+   },
+   {
+    "id": "z009-3",
+    "sender": "VM-BBSKET-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-20T11:15:00+05:30",
+    "body": "Shipment BBN5501882 of order BB-77120443 has been delivered.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "delivered",
+    "expected_date": null
+   },
+   {
+    "id": "z009-4",
+    "sender": "VM-BBSKET-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-20T16:45:00+05:30",
+    "body": "Sorry, shipment BBN5501883 of order BB-77120443 has been cancelled as the item is out of stock. Refund will follow.",
+    "category": "delivery",
+    "parcel": "B",
+    "status_after": "cancelled",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "bigbasket",
+    "courier": null,
+    "item": null,
+    "tracking": "BBN5501882",
+    "order": "BB-77120443",
+    "final_status": "delivered",
+    "state_at_now": "closed",
+    "return_of": null,
+    "same_order_as": [
+     "B"
+    ]
+   },
+   {
+    "key": "B",
+    "shop": "bigbasket",
+    "courier": null,
+    "item": null,
+    "tracking": "BBN5501883",
+    "order": "BB-77120443",
+    "final_status": "cancelled",
+    "state_at_now": "closed",
+    "return_of": null,
+    "same_order_as": [
+     "A"
+    ]
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z010",
+  "title": "Two FirstCry parcels, IDs tell them apart",
+  "tags": [
+   "two_open"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z010-1",
+    "sender": "VM-FCRYIN-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-20T10:00:00+05:30",
+    "body": "FirstCry: Order FC22019884 (Baby Walker) has been shipped. AWB 5520118843.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "shipped",
+    "expected_date": null
+   },
+   {
+    "id": "z010-2",
+    "sender": "VM-FCRYIN-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-21T09:00:00+05:30",
+    "body": "FirstCry: Order FC22031557 (Diaper Pack) has been shipped. AWB 5520127710.",
+    "category": "delivery",
+    "parcel": "B",
+    "status_after": "shipped",
+    "expected_date": null
+   },
+   {
+    "id": "z010-3",
+    "sender": "VM-FCRYIN-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-23T08:20:00+05:30",
+    "body": "Your FirstCry order FC22031557 is out for delivery today.",
+    "category": "delivery",
+    "parcel": "B",
+    "status_after": "out_for_delivery",
+    "expected_date": "2026-12-23"
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "FirstCry",
+    "courier": null,
+    "item": "Baby Walker",
+    "tracking": "5520118843",
+    "order": "FC22019884",
+    "final_status": "shipped",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": []
+   },
+   {
+    "key": "B",
+    "shop": "FirstCry",
+    "courier": null,
+    "item": "Diaper Pack",
+    "tracking": "5520127710",
+    "order": "FC22031557",
+    "final_status": "out_for_delivery",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z011",
+  "title": "Two open Croma parcels, text without ID",
+  "tags": [
+   "two_open",
+   "ambiguous"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z011-1",
+    "sender": "AD-CROMAA-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-20T15:00:00+05:30",
+    "body": "Croma: Your order CRM881204 is confirmed. Delivery expected by 24 Dec.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "ordered",
+    "expected_date": "2026-12-24"
+   },
+   {
+    "id": "z011-2",
+    "sender": "AD-CROMAA-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-21T17:30:00+05:30",
+    "body": "Croma: Your order CRM883017 is confirmed. Delivery expected by 24 Dec.",
+    "category": "delivery",
+    "parcel": "B",
+    "status_after": "ordered",
+    "expected_date": "2026-12-24"
+   },
+   {
+    "id": "z011-3",
+    "sender": "AD-CROMAA-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-23T09:00:00+05:30",
+    "body": "Croma: Good news, your order has been shipped and is on the way to you.",
+    "category": "delivery",
+    "parcel": "C",
+    "status_after": "shipped",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Croma",
+    "courier": null,
+    "item": null,
+    "tracking": null,
+    "order": "CRM881204",
+    "final_status": "ordered",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": []
+   },
+   {
+    "key": "B",
+    "shop": "Croma",
+    "courier": null,
+    "item": null,
+    "tracking": null,
+    "order": "CRM883017",
+    "final_status": "ordered",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": []
+   },
+   {
+    "key": "C",
+    "shop": "Croma",
+    "courier": null,
+    "item": null,
+    "tracking": null,
+    "order": null,
+    "final_status": "shipped",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": [
+   [
+    "A",
+    "C"
+   ],
+   [
+    "B",
+    "C"
+   ]
+  ]
+ },
+ {
+  "id": "z012",
+  "title": "Courier names shop with two open parcels",
+  "tags": [
+   "two_open",
+   "ambiguous"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z012-1",
+    "sender": "VM-LENSKT-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-18T12:00:00+05:30",
+    "body": "Lenskart: We have received your order LK5520018 for Vincent Chase eyeglasses.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "ordered",
+    "expected_date": null
+   },
+   {
+    "id": "z012-2",
+    "sender": "VM-LENSKT-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-19T12:30:00+05:30",
+    "body": "Lenskart: We have received your order LK5527741 for John Jacobs sunglasses.",
+    "category": "delivery",
+    "parcel": "B",
+    "status_after": "ordered",
+    "expected_date": null
+   },
+   {
+    "id": "z012-3",
+    "sender": "AD-BLUDRT-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-22T18:20:00+05:30",
+    "body": "Blue Dart: Shipment 69022187431 from Lenskart has been picked up and is on its way.",
+    "category": "delivery",
+    "parcel": "C",
+    "status_after": "shipped",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Lenskart",
+    "courier": null,
+    "item": "Vincent Chase eyeglasses",
+    "tracking": null,
+    "order": "LK5520018",
+    "final_status": "ordered",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": []
+   },
+   {
+    "key": "B",
+    "shop": "Lenskart",
+    "courier": null,
+    "item": "John Jacobs sunglasses",
+    "tracking": null,
+    "order": "LK5527741",
+    "final_status": "ordered",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": []
+   },
+   {
+    "key": "C",
+    "shop": "Lenskart",
+    "courier": "Blue Dart",
+    "item": null,
+    "tracking": "69022187431",
+    "order": null,
+    "final_status": "shipped",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": [
+   [
+    "A",
+    "C"
+   ],
+   [
+    "B",
+    "C"
+   ]
+  ]
+ },
+ {
+  "id": "z013",
+  "title": "Courier names the only open shop parcel",
+  "tags": [
+   "shop_courier",
+   "name_link"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z013-1",
+    "sender": "VM-MAMART-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-19T20:00:00+05:30",
+    "body": "Mamaearth: Your order ME-4412087 is confirmed and being packed with care.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "ordered",
+    "expected_date": null
+   },
+   {
+    "id": "z013-2",
+    "sender": "AD-DLHVRY-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-21T11:00:00+05:30",
+    "body": "Delhivery: We have picked up your Mamaearth shipment. AWB 2881204417730. Expected by 24 Dec.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "shipped",
+    "expected_date": "2026-12-24"
+   },
+   {
+    "id": "z013-3",
+    "sender": "AD-DLHVRY-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-23T09:05:00+05:30",
+    "body": "Your shipment 2881204417730 is out for delivery.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "out_for_delivery",
+    "expected_date": "2026-12-23"
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Mamaearth",
+    "courier": "Delhivery",
+    "item": null,
+    "tracking": "2881204417730",
+    "order": "ME-4412087",
+    "final_status": "out_for_delivery",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z014",
+  "title": "Courier names shop after more than ten days",
+  "tags": [
+   "name_link",
+   "late"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z014-1",
+    "sender": "VM-CHUMBK-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-05T13:00:00+05:30",
+    "body": "Chumbak: Order CHK20981 received. This is a made to order item, we will update you.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "ordered",
+    "expected_date": null
+   },
+   {
+    "id": "z014-2",
+    "sender": "AD-XPBEES-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-21T16:00:00+05:30",
+    "body": "Xpressbees: Your Chumbak parcel is picked up. AWB 134500778120.",
+    "category": "delivery",
+    "parcel": "B",
+    "status_after": "shipped",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Chumbak",
+    "courier": null,
+    "item": null,
+    "tracking": null,
+    "order": "CHK20981",
+    "final_status": "ordered",
+    "state_at_now": "asking",
+    "return_of": null,
+    "same_order_as": []
+   },
+   {
+    "key": "B",
+    "shop": "Chumbak",
+    "courier": "Xpressbees",
+    "item": null,
+    "tracking": "134500778120",
+    "order": null,
+    "final_status": "shipped",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z015",
+  "title": "Shop names the courier only",
+  "tags": [
+   "maybe_same"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z015-1",
+    "sender": "AD-BLUDRT-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-20T10:00:00+05:30",
+    "body": "Blue Dart: AWB 69033418820 has been picked up. Expected delivery 23-Dec.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "shipped",
+    "expected_date": "2026-12-23"
+   },
+   {
+    "id": "z015-2",
+    "sender": "VM-TANISQ-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-20T18:00:00+05:30",
+    "body": "Tanishq: Your order has been dispatched through Blue Dart and will reach you soon. Please keep a photo ID ready.",
+    "category": "delivery",
+    "parcel": "B",
+    "status_after": "shipped",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": null,
+    "courier": "Blue Dart",
+    "item": null,
+    "tracking": "69033418820",
+    "order": null,
+    "final_status": "shipped",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": []
+   },
+   {
+    "key": "B",
+    "shop": "Tanishq",
+    "courier": "Blue Dart",
+    "item": null,
+    "tracking": null,
+    "order": null,
+    "final_status": "shipped",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": [
+   [
+    "A",
+    "B"
+   ]
+  ]
+ },
+ {
+  "id": "z016",
+  "title": "Passport by speed post and a seller text",
+  "tags": [
+   "maybe_same",
+   "government_post"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z016-1",
+    "sender": "AD-INPOST-G",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-18T17:40:00+05:30",
+    "body": "India Post: Article No EM772041885IN booked at Bengaluru GPO on 18/12/2026.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "shipped",
+    "expected_date": null
+   },
+   {
+    "id": "z016-2",
+    "sender": "AD-INPOST-G",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-22T09:10:00+05:30",
+    "body": "Article No EM772041885IN is out for delivery today. -India Post",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "out_for_delivery",
+    "expected_date": "2026-12-22"
+   },
+   {
+    "id": "z016-3",
+    "sender": "AD-INPOST-G",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-22T16:05:00+05:30",
+    "body": "Item EM772041885IN could not be delivered: door locked. It will be kept at the post office for 7 days.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "failed",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": null,
+    "courier": "India Post",
+    "item": null,
+    "tracking": "EM772041885IN",
+    "order": null,
+    "final_status": "failed",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z017",
+  "title": "Courier number reused after two months",
+  "tags": [
+   "reused_id"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z017-1",
+    "sender": "VM-DTDCIN-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-10-03T10:00:00+05:30",
+    "body": "DTDC: Consignment B44120871 is out for delivery.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "out_for_delivery",
+    "expected_date": "2026-10-03"
+   },
+   {
+    "id": "z017-2",
+    "sender": "VM-DTDCIN-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-10-03T15:00:00+05:30",
+    "body": "DTDC: Consignment B44120871 delivered successfully.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "delivered",
+    "expected_date": null
+   },
+   {
+    "id": "z017-3",
+    "sender": "VM-DTDCIN-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-21T11:00:00+05:30",
+    "body": "DTDC: Consignment B44120871 has been booked and is in transit to DELHI.",
+    "category": "delivery",
+    "parcel": "B",
+    "status_after": "in_transit",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": null,
+    "courier": "DTDC",
+    "item": null,
+    "tracking": "B44120871",
+    "order": null,
+    "final_status": "delivered",
+    "state_at_now": "closed",
+    "return_of": null,
+    "same_order_as": []
+   },
+   {
+    "key": "B",
+    "shop": null,
+    "courier": "DTDC",
+    "item": null,
+    "tracking": "B44120871",
+    "order": null,
+    "final_status": "in_transit",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z018",
+  "title": "Shop order number reused much later",
+  "tags": [
+   "reused_id"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z018-1",
+    "sender": "JD-CHAIPT-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-10-10T09:00:00+05:30",
+    "body": "Chai Point: Your subscription box order #5521 has been shipped.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "shipped",
+    "expected_date": null
+   },
+   {
+    "id": "z018-2",
+    "sender": "JD-CHAIPT-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-10-12T14:00:00+05:30",
+    "body": "Chai Point: Order #5521 delivered. Happy sipping!",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "delivered",
+    "expected_date": null
+   },
+   {
+    "id": "z018-3",
+    "sender": "JD-CHAIPT-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-20T09:30:00+05:30",
+    "body": "Chai Point: Your order #5521 is packed and ready to ship.",
+    "category": "delivery",
+    "parcel": "B",
+    "status_after": "packed",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Chai Point",
+    "courier": null,
+    "item": null,
+    "tracking": null,
+    "order": "5521",
+    "final_status": "delivered",
+    "state_at_now": "closed",
+    "return_of": null,
+    "same_order_as": []
+   },
+   {
+    "key": "B",
+    "shop": "Chai Point",
+    "courier": null,
+    "item": null,
+    "tracking": null,
+    "order": "5521",
+    "final_status": "packed",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z019",
+  "title": "Shoes returned and refunded",
+  "tags": [
+   "return"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z019-1",
+    "sender": "VM-MYNTRA-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-08T14:00:00+05:30",
+    "body": "Delivered: Your Puma Running Shoes (order 1301-7712004) have been delivered.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "delivered",
+    "expected_date": null
+   },
+   {
+    "id": "z019-2",
+    "sender": "VM-MYNTRA-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-10T11:00:00+05:30",
+    "body": "Return request accepted for Puma Running Shoes, order 1301-7712004. Pickup scheduled for 12 Dec.",
+    "category": "delivery",
+    "parcel": "R",
+    "status_after": "pickup_scheduled",
+    "expected_date": "2026-12-12"
+   },
+   {
+    "id": "z019-3",
+    "sender": "VM-MYNTRA-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-12T16:20:00+05:30",
+    "body": "Your return item from order 1301-7712004 has been picked up.",
+    "category": "delivery",
+    "parcel": "R",
+    "status_after": "picked_up",
+    "expected_date": null
+   },
+   {
+    "id": "z019-4",
+    "sender": "VM-MYNTRA-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-16T10:00:00+05:30",
+    "body": "Refund of Rs.2,199 for your returned item (order 1301-7712004) has been processed.",
+    "category": "delivery",
+    "parcel": "R",
+    "status_after": "refunded",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Myntra",
+    "courier": null,
+    "item": "Puma Running Shoes",
+    "tracking": null,
+    "order": "1301-7712004",
+    "final_status": "delivered",
+    "state_at_now": "closed",
+    "return_of": null,
+    "same_order_as": []
+   },
+   {
+    "key": "R",
+    "shop": "Myntra",
+    "courier": null,
+    "item": "Puma Running Shoes",
+    "tracking": null,
+    "order": "1301-7712004",
+    "final_status": "refunded",
+    "state_at_now": "closed",
+    "return_of": "A",
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z020",
+  "title": "Return pickup by courier with its own number",
+  "tags": [
+   "return",
+   "shared_id"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z020-1",
+    "sender": "JM-AMAZON-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-15T13:00:00+05:30",
+    "body": "Delivered: Your Amazon package (order 171-2204418-7712001) was delivered.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "delivered",
+    "expected_date": null
+   },
+   {
+    "id": "z020-2",
+    "sender": "JM-AMAZON-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-20T19:00:00+05:30",
+    "body": "Your return for order 171-2204418-7712001 is confirmed. Pickup on Tuesday, 22 Dec. Keep the item packed.",
+    "category": "delivery",
+    "parcel": "R",
+    "status_after": "pickup_scheduled",
+    "expected_date": "2026-12-22"
+   },
+   {
+    "id": "z020-3",
+    "sender": "JM-AMAZON-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-22T14:35:00+05:30",
+    "body": "Pickup complete for your return of order 171-2204418-7712001. Refund will be issued after quality check.",
+    "category": "delivery",
+    "parcel": "R",
+    "status_after": "picked_up",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Amazon",
+    "courier": null,
+    "item": null,
+    "tracking": null,
+    "order": "171-2204418-7712001",
+    "final_status": "delivered",
+    "state_at_now": "closed",
+    "return_of": null,
+    "same_order_as": []
+   },
+   {
+    "key": "R",
+    "shop": "Amazon",
+    "courier": null,
+    "item": null,
+    "tracking": null,
+    "order": "171-2204418-7712001",
+    "final_status": "picked_up",
+    "state_at_now": "open",
+    "return_of": "A",
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z021",
+  "title": "Return pickup scheduled and gone quiet",
+  "tags": [
+   "return",
+   "quiet"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z021-1",
+    "sender": "VM-AJIOOO-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-01T12:00:00+05:30",
+    "body": "Your AJIO order FN7801224410 has been delivered.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "delivered",
+    "expected_date": null
+   },
+   {
+    "id": "z021-2",
+    "sender": "VM-AJIOOO-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-07T09:30:00+05:30",
+    "body": "AJIO: Return for order FN7801224410 approved. Our partner will pick it up by 9 Dec.",
+    "category": "delivery",
+    "parcel": "R",
+    "status_after": "pickup_scheduled",
+    "expected_date": "2026-12-09"
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "AJIO",
+    "courier": null,
+    "item": null,
+    "tracking": null,
+    "order": "FN7801224410",
+    "final_status": "delivered",
+    "state_at_now": "closed",
+    "return_of": null,
+    "same_order_as": []
+   },
+   {
+    "key": "R",
+    "shop": "AJIO",
+    "courier": null,
+    "item": null,
+    "tracking": null,
+    "order": "FN7801224410",
+    "final_status": "pickup_scheduled",
+    "state_at_now": "asking",
+    "return_of": "A",
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z022",
+  "title": "Refused COD parcel goes back",
+  "tags": [
+   "cod",
+   "rto"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z022-1",
+    "sender": "AD-SNPDL-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-09T10:00:00+05:30",
+    "body": "Snapdeal: COD order 55120887214 (Rs 549) shipped via Ecom Express, AWB 3120448871.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "shipped",
+    "expected_date": null
+   },
+   {
+    "id": "z022-2",
+    "sender": "VM-ECOMEX-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-12T13:10:00+05:30",
+    "body": "Ecom Express: Shipment 3120448871 could not be delivered as it was refused.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "failed",
+    "expected_date": null
+   },
+   {
+    "id": "z022-3",
+    "sender": "VM-ECOMEX-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-13T09:00:00+05:30",
+    "body": "Shipment 3120448871 is being returned to the seller.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "returning",
+    "expected_date": null
+   },
+   {
+    "id": "z022-4",
+    "sender": "VM-ECOMEX-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-18T17:00:00+05:30",
+    "body": "Shipment 3120448871 has been returned to the seller.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "returned",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Snapdeal",
+    "courier": "Ecom Express",
+    "item": null,
+    "tracking": "3120448871",
+    "order": "55120887214",
+    "final_status": "returned",
+    "state_at_now": "closed",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z023",
+  "title": "Parcel on the way back to sender",
+  "tags": [
+   "rto"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z023-1",
+    "sender": "VM-ECOMEX-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-17T11:00:00+05:30",
+    "body": "Ecom Express: Your shipment 3120559012 is held at our facility for address confirmation. Call our helpline.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "held",
+    "expected_date": null
+   },
+   {
+    "id": "z023-2",
+    "sender": "VM-ECOMEX-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-21T12:00:00+05:30",
+    "body": "Shipment 3120559012 marked return to origin as we could not confirm the address.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "returning",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": null,
+    "courier": "Ecom Express",
+    "item": null,
+    "tracking": "3120559012",
+    "order": null,
+    "final_status": "returning",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z024",
+  "title": "Cancelled before shipping",
+  "tags": [
+   "cancelled"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z024-1",
+    "sender": "AD-TATACL-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-14T10:00:00+05:30",
+    "body": "Tata CLiQ: Order TCQ88120457 placed successfully.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "ordered",
+    "expected_date": null
+   },
+   {
+    "id": "z024-2",
+    "sender": "AD-TATACL-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-15T09:00:00+05:30",
+    "body": "As requested, your Tata CLiQ order TCQ88120457 has been cancelled.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "cancelled",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Tata CLiQ",
+    "courier": null,
+    "item": null,
+    "tracking": null,
+    "order": "TCQ88120457",
+    "final_status": "cancelled",
+    "state_at_now": "closed",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z025",
+  "title": "Cancellation then stale packed text",
+  "tags": [
+   "cancelled",
+   "out_of_order"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z025-1",
+    "sender": "VM-FLPKRT-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-18T16:40:00+05:30",
+    "body": "Your order OD431700228815 for Prestige Cooker has been cancelled.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "cancelled",
+    "expected_date": null
+   },
+   {
+    "id": "z025-2",
+    "sender": "VM-FLPKRT-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-18T11:05:00+05:30",
+    "body": "Packed: Prestige Cooker in order OD431700228815 is packed.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "cancelled",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Flipkart",
+    "courier": null,
+    "item": "Prestige Cooker",
+    "tracking": null,
+    "order": "OD431700228815",
+    "final_status": "cancelled",
+    "state_at_now": "closed",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z026",
+  "title": "Amazon delivery code",
+  "tags": [
+   "delivery_code"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z026-1",
+    "sender": "JM-AMAZON-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-23T07:30:00+05:30",
+    "body": "Out for delivery: Your Amazon order 402-7712884-0019283 with Samsung Galaxy M35 will be delivered today.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "out_for_delivery",
+    "expected_date": "2026-12-23"
+   },
+   {
+    "id": "z026-2",
+    "sender": "JM-AMAZON-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-23T07:31:00+05:30",
+    "body": "Share OTP 481920 with the delivery agent only after receiving your package for order 402-7712884-0019283.",
+    "category": "otp",
+    "parcel": "A",
+    "status_after": "out_for_delivery",
+    "expected_date": null
+   },
+   {
+    "id": "z026-3",
+    "sender": "JM-AMAZON-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-23T16:00:00+05:30",
+    "body": "Delivery attempt for order 402-7712884-0019283 was unsuccessful. We will retry tomorrow.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "failed",
+    "expected_date": "2026-12-24"
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Amazon",
+    "courier": null,
+    "item": "Samsung Galaxy M35",
+    "tracking": null,
+    "order": "402-7712884-0019283",
+    "final_status": "failed",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z027",
+  "title": "Courier delivery code without ID, one open parcel",
+  "tags": [
+   "delivery_code",
+   "no_id"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z027-1",
+    "sender": "AD-BLUDRT-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-22T20:00:00+05:30",
+    "body": "Blue Dart: Shipment 69041220087 will be delivered tomorrow, 23-Dec.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "in_transit",
+    "expected_date": "2026-12-23"
+   },
+   {
+    "id": "z027-2",
+    "sender": "AD-BLUDRT-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-23T10:00:00+05:30",
+    "body": "Your Blue Dart OTP is 7720. Share it with the courier at the time of delivery.",
+    "category": "otp",
+    "parcel": "A",
+    "status_after": "in_transit",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": null,
+    "courier": "Blue Dart",
+    "item": null,
+    "tracking": "69041220087",
+    "order": null,
+    "final_status": "in_transit",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z028",
+  "title": "Flipkart open box delivery code",
+  "tags": [
+   "delivery_code"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z028-1",
+    "sender": "VM-FLPKRT-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-21T08:00:00+05:30",
+    "body": "Your HP Laptop from order OD431990117720 is out for delivery. Open Box Delivery: check the item before sharing OTP.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "out_for_delivery",
+    "expected_date": "2026-12-21"
+   },
+   {
+    "id": "z028-2",
+    "sender": "VM-FLPKRT-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-21T08:01:00+05:30",
+    "body": "OTP 330871 for Open Box Delivery of order OD431990117720. Do not share before checking the product.",
+    "category": "otp",
+    "parcel": "A",
+    "status_after": "out_for_delivery",
+    "expected_date": null
+   },
+   {
+    "id": "z028-3",
+    "sender": "VM-FLPKRT-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-21T13:45:00+05:30",
+    "body": "Delivered: HP Laptop, order OD431990117720. Thank you for shopping with Flipkart.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "delivered",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Flipkart",
+    "courier": null,
+    "item": "HP Laptop",
+    "tracking": null,
+    "order": "OD431990117720",
+    "final_status": "delivered",
+    "state_at_now": "closed",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z029",
+  "title": "Locker pickup",
+  "tags": [
+   "pickup"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z029-1",
+    "sender": "JM-AMAZON-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-22T15:00:00+05:30",
+    "body": "Your package (tracking 362100557812) is ready for pickup at Amazon Locker, Phoenix Mall. Collect by 25 Dec.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "ready_for_pickup",
+    "expected_date": null
+   },
+   {
+    "id": "z029-2",
+    "sender": "JM-AMAZON-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-22T15:01:00+05:30",
+    "body": "Pickup code 993041 for package 362100557812. Enter it at the locker.",
+    "category": "otp",
+    "parcel": "A",
+    "status_after": "ready_for_pickup",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Amazon",
+    "courier": null,
+    "item": null,
+    "tracking": "362100557812",
+    "order": null,
+    "final_status": "ready_for_pickup",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z030",
+  "title": "Decathlon click and collect",
+  "tags": [
+   "pickup"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z030-1",
+    "sender": "VM-DCTHLN-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-17T12:00:00+05:30",
+    "body": "Decathlon: Order DEC7712045 is being prepared at our Whitefield store.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "ordered",
+    "expected_date": null
+   },
+   {
+    "id": "z030-2",
+    "sender": "VM-DCTHLN-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-18T17:00:00+05:30",
+    "body": "Your order DEC7712045 is ready for collection at Decathlon Whitefield.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "ready_for_pickup",
+    "expected_date": null
+   },
+   {
+    "id": "z030-3",
+    "sender": "VM-DCTHLN-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-20T11:30:00+05:30",
+    "body": "You have collected order DEC7712045. Enjoy your sport!",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "delivered",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Decathlon",
+    "courier": null,
+    "item": null,
+    "tracking": null,
+    "order": "DEC7712045",
+    "final_status": "delivered",
+    "state_at_now": "closed",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z031",
+  "title": "Swiggy dinner",
+  "tags": [
+   "food"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z031-1",
+    "sender": "VM-SWIGGY-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-21T20:02:00+05:30",
+    "body": "Your Swiggy order #188204417730 from Meghana Foods is confirmed and being prepared.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "ordered",
+    "expected_date": null
+   },
+   {
+    "id": "z031-2",
+    "sender": "VM-SWIGGY-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-21T20:25:00+05:30",
+    "body": "Order #188204417730 picked up! Ramesh is on the way with your food.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "out_for_delivery",
+    "expected_date": null
+   },
+   {
+    "id": "z031-3",
+    "sender": "VM-SWIGGY-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-21T20:44:00+05:30",
+    "body": "Order #188204417730 delivered. Bon appetit!",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "delivered",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Swiggy",
+    "courier": null,
+    "item": null,
+    "tracking": null,
+    "order": "188204417730",
+    "final_status": "delivered",
+    "state_at_now": "closed",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z032",
+  "title": "Zomato order still cooking",
+  "tags": [
+   "food"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z032-1",
+    "sender": "AD-ZOMATO-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-23T17:20:00+05:30",
+    "body": "Zomato: Truffles has accepted your order 6120448712. It will be at your door in about 40 mins.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "ordered",
+    "expected_date": "2026-12-23"
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Zomato",
+    "courier": null,
+    "item": null,
+    "tracking": null,
+    "order": "6120448712",
+    "final_status": "ordered",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z033",
+  "title": "Food order with no final text",
+  "tags": [
+   "food",
+   "quiet"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z033-1",
+    "sender": "AD-ZOMATO-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-23T09:05:00+05:30",
+    "body": "Your Zomato order 6120391177 is out for delivery. Arriving in 15 minutes.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "out_for_delivery",
+    "expected_date": "2026-12-23"
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Zomato",
+    "courier": null,
+    "item": null,
+    "tracking": null,
+    "order": "6120391177",
+    "final_status": "out_for_delivery",
+    "state_at_now": "closed",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z034",
+  "title": "Blinkit order and the rider text from a mobile",
+  "tags": [
+   "quick",
+   "rider_mobile"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z034-1",
+    "sender": "VM-BLNKIT-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-22T18:05:00+05:30",
+    "body": "Blinkit: Your order BLK99120447 is packed and our rider is on the way. Arriving in 9 mins.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "out_for_delivery",
+    "expected_date": "2026-12-22"
+   },
+   {
+    "id": "z034-2",
+    "sender": "+919845012377",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-22T18:11:00+05:30",
+    "body": "sir blinkit order leke gate pe hu, tower B kaunsa hai?",
+    "category": "personal",
+    "parcel": null,
+    "status_after": null,
+    "expected_date": null
+   },
+   {
+    "id": "z034-3",
+    "sender": "VM-BLNKIT-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-22T18:19:00+05:30",
+    "body": "Order BLK99120447 delivered in 14 minutes.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "delivered",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Blinkit",
+    "courier": null,
+    "item": null,
+    "tracking": null,
+    "order": "BLK99120447",
+    "final_status": "delivered",
+    "state_at_now": "closed",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z035",
+  "title": "Zepto order without number",
+  "tags": [
+   "quick",
+   "no_id"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z035-1",
+    "sender": "JD-ZEPTON-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-22T07:10:00+05:30",
+    "body": "Zepto: Order placed! Packing your items now.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "ordered",
+    "expected_date": null
+   },
+   {
+    "id": "z035-2",
+    "sender": "JD-ZEPTON-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-22T07:14:00+05:30",
+    "body": "Zepto: Your order is on its way.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "out_for_delivery",
+    "expected_date": null
+   },
+   {
+    "id": "z035-3",
+    "sender": "JD-ZEPTON-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-22T07:23:00+05:30",
+    "body": "Zepto: Your order has been delivered.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "delivered",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Zepto",
+    "courier": null,
+    "item": null,
+    "tracking": null,
+    "order": null,
+    "final_status": "delivered",
+    "state_at_now": "closed",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z036",
+  "title": "Domino's pizza cancelled",
+  "tags": [
+   "food",
+   "cancelled"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z036-1",
+    "sender": "VM-DOMINO-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-20T21:00:00+05:30",
+    "body": "Domino's: Order 4471 placed. Your pizza is in the oven soon.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "ordered",
+    "expected_date": null
+   },
+   {
+    "id": "z036-2",
+    "sender": "VM-DOMINO-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-20T21:12:00+05:30",
+    "body": "Domino's: We are unable to serve order 4471 today, it has been cancelled. Amount will be refunded.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "cancelled",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Domino's",
+    "courier": null,
+    "item": null,
+    "tracking": null,
+    "order": "4471",
+    "final_status": "cancelled",
+    "state_at_now": "closed",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z037",
+  "title": "Shipped and silent for twelve days",
+  "tags": [
+   "quiet"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z037-1",
+    "sender": "VM-NYKAAA-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-11T12:00:00+05:30",
+    "body": "Nykaa Fashion: Your order NYF-55120874 has been shipped.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "shipped",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Nykaa Fashion",
+    "courier": null,
+    "item": null,
+    "tracking": null,
+    "order": "NYF-55120874",
+    "final_status": "shipped",
+    "state_at_now": "asking",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z038",
+  "title": "Expected date long past",
+  "tags": [
+   "quiet"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z038-1",
+    "sender": "AD-DLHVRY-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-13T10:00:00+05:30",
+    "body": "Delhivery: Shipment 2881330045218 is in transit. Expected delivery by 17 Dec.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "in_transit",
+    "expected_date": "2026-12-17"
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": null,
+    "courier": "Delhivery",
+    "item": null,
+    "tracking": "2881330045218",
+    "order": null,
+    "final_status": "in_transit",
+    "state_at_now": "asking",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z039",
+  "title": "Forgotten parcel from November",
+  "tags": [
+   "quiet",
+   "history"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z039-1",
+    "sender": "JD-EKARTL-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-11-18T09:00:00+05:30",
+    "body": "Ekart: Shipment FMPC2990114420 has been delayed. We regret the inconvenience.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "delayed",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": null,
+    "courier": "Ekart",
+    "item": null,
+    "tracking": "FMPC2990114420",
+    "order": null,
+    "final_status": "delayed",
+    "state_at_now": "history",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z040",
+  "title": "Held at customs and quiet",
+  "tags": [
+   "held",
+   "customs"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z040-1",
+    "sender": "VM-DHLEXP-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-11-27T15:00:00+05:30",
+    "body": "DHL: Shipment 7712045883 is on hold pending customs clearance. Please submit KYC documents.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "held",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": null,
+    "courier": "DHL",
+    "item": null,
+    "tracking": "7712045883",
+    "order": null,
+    "final_status": "held",
+    "state_at_now": "history",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z041",
+  "title": "Delayed with a new date still ahead",
+  "tags": [
+   "delayed"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z041-1",
+    "sender": "AD-BLUDRT-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-14T10:00:00+05:30",
+    "body": "Blue Dart: Waybill 69050112874 picked up.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "shipped",
+    "expected_date": null
+   },
+   {
+    "id": "z041-2",
+    "sender": "AD-BLUDRT-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-22T16:00:00+05:30",
+    "body": "Waybill 69050112874 is delayed due to fog. Revised delivery date: 26 Dec.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "delayed",
+    "expected_date": "2026-12-26"
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": null,
+    "courier": "Blue Dart",
+    "item": null,
+    "tracking": "69050112874",
+    "order": null,
+    "final_status": "delayed",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z042",
+  "title": "Will be delivered by evening is not delivered",
+  "tags": [
+   "wording"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z042-1",
+    "sender": "VM-SNITCH-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-23T06:45:00+05:30",
+    "body": "Snitch: Your order SN220487 will be delivered by 8 PM today.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "out_for_delivery",
+    "expected_date": "2026-12-23"
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Snitch",
+    "courier": null,
+    "item": null,
+    "tracking": null,
+    "order": "SN220487",
+    "final_status": "out_for_delivery",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z043",
+  "title": "Within half an hour, further step wins",
+  "tags": [
+   "near_times",
+   "out_of_order"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z043-1",
+    "sender": "AD-XPBEES-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-22T10:20:00+05:30",
+    "body": "Shipment 134600882145 is out for delivery.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "out_for_delivery",
+    "expected_date": "2026-12-22"
+   },
+   {
+    "id": "z043-2",
+    "sender": "AD-XPBEES-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-22T10:35:00+05:30",
+    "body": "Shipment 134600882145 arrived at your nearest delivery centre.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "out_for_delivery",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": null,
+    "courier": "Xpressbees",
+    "item": null,
+    "tracking": "134600882145",
+    "order": null,
+    "final_status": "out_for_delivery",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z044",
+  "title": "Out for delivery, then rescheduled next day",
+  "tags": [
+   "delayed"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z044-1",
+    "sender": "JD-EKARTL-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-22T08:00:00+05:30",
+    "body": "Ekart: FMPC3320017845 is out for delivery today.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "out_for_delivery",
+    "expected_date": "2026-12-22"
+   },
+   {
+    "id": "z044-2",
+    "sender": "JD-EKARTL-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-22T19:30:00+05:30",
+    "body": "Ekart: We could not deliver FMPC3320017845 today. It is rescheduled for 24 Dec.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "failed",
+    "expected_date": "2026-12-24"
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": null,
+    "courier": "Ekart",
+    "item": null,
+    "tracking": "FMPC3320017845",
+    "order": null,
+    "final_status": "failed",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z045",
+  "title": "Boutique with no numbers at all",
+  "tags": [
+   "no_id"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z045-1",
+    "sender": "VM-SUTAIN-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-17T13:00:00+05:30",
+    "body": "Suta: We've got your order! Your sarees are being packed.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "packed",
+    "expected_date": null
+   },
+   {
+    "id": "z045-2",
+    "sender": "VM-SUTAIN-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-19T11:00:00+05:30",
+    "body": "Suta: Your order has left our studio.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "shipped",
+    "expected_date": null
+   },
+   {
+    "id": "z045-3",
+    "sender": "VM-SUTAIN-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-21T15:00:00+05:30",
+    "body": "Suta: Your order has been delivered. Wear it with love.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "delivered",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Suta",
+    "courier": null,
+    "item": null,
+    "tracking": null,
+    "order": null,
+    "final_status": "delivered",
+    "state_at_now": "closed",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z046",
+  "title": "Pharmacy with one open order and a no-ID follow up",
+  "tags": [
+   "no_id"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z046-1",
+    "sender": "AD-TATAMG-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-22T09:00:00+05:30",
+    "body": "Tata 1mg: Order PO55120884 confirmed. Delivery by 23 Dec.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "ordered",
+    "expected_date": "2026-12-23"
+   },
+   {
+    "id": "z046-2",
+    "sender": "AD-TATAMG-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-23T11:00:00+05:30",
+    "body": "Tata 1mg: Your medicines are out for delivery. Please keep Rs.612 ready (COD).",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "out_for_delivery",
+    "expected_date": "2026-12-23"
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Tata 1mg",
+    "courier": null,
+    "item": null,
+    "tracking": null,
+    "order": "PO55120884",
+    "final_status": "out_for_delivery",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z047",
+  "title": "New order after an old delivered one, no IDs",
+  "tags": [
+   "no_id"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z047-1",
+    "sender": "JD-LICIOU-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-10T08:00:00+05:30",
+    "body": "Licious: Your order is out for delivery.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "out_for_delivery",
+    "expected_date": "2026-12-10"
+   },
+   {
+    "id": "z047-2",
+    "sender": "JD-LICIOU-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-10T09:10:00+05:30",
+    "body": "Licious: Order delivered. Refrigerate right away.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "delivered",
+    "expected_date": null
+   },
+   {
+    "id": "z047-3",
+    "sender": "JD-LICIOU-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-20T18:00:00+05:30",
+    "body": "Licious: Order received. We will deliver it on 24 Dec.",
+    "category": "delivery",
+    "parcel": "B",
+    "status_after": "ordered",
+    "expected_date": "2026-12-24"
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Licious",
+    "courier": null,
+    "item": null,
+    "tracking": null,
+    "order": null,
+    "final_status": "delivered",
+    "state_at_now": "closed",
+    "return_of": null,
+    "same_order_as": []
+   },
+   {
+    "key": "B",
+    "shop": "Licious",
+    "courier": null,
+    "item": null,
+    "tracking": null,
+    "order": null,
+    "final_status": "ordered",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z048",
+  "title": "Offers with free delivery",
+  "tags": [
+   "offer"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z048-1",
+    "sender": "AD-MYNTRA-P",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-20T10:00:00+05:30",
+    "body": "End of Season Sale! 50-80% off + FREE delivery on your first order. Shop now: myn.example/eoss",
+    "category": "promotional",
+    "parcel": null,
+    "status_after": null,
+    "expected_date": null
+   },
+   {
+    "id": "z048-2",
+    "sender": "VM-SWIGGY-P",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-21T13:00:00+05:30",
+    "body": "Hungry? Free delivery on all orders above Rs.199 till midnight. Order now!",
+    "category": "promotional",
+    "parcel": null,
+    "status_after": null,
+    "expected_date": null
+   },
+   {
+    "id": "z048-3",
+    "sender": "JD-BBSKET-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-22T09:00:00+05:30",
+    "body": "Weekend offer: free delivery + Rs.100 cashback on orders above Rs.600. T&C apply.",
+    "category": "promotional",
+    "parcel": null,
+    "status_after": null,
+    "expected_date": null
+   }
+  ],
+  "parcels": [],
+  "maybe_same": []
+ },
+ {
+  "id": "z049",
+  "title": "Promotional header pretending a parcel",
+  "tags": [
+   "offer",
+   "promo_suffix"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z049-1",
+    "sender": "VM-LUXDLS-P",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-22T12:00:00+05:30",
+    "body": "Your gift parcel is waiting! Order today and it ships free. Claim: lux.example/g",
+    "category": "promotional",
+    "parcel": null,
+    "status_after": null,
+    "expected_date": null
+   },
+   {
+    "id": "z049-2",
+    "sender": "AD-KARTDL-P",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-23T12:00:00+05:30",
+    "body": "Your package of savings is out for delivery! Extra 20% off, today only.",
+    "category": "promotional",
+    "parcel": null,
+    "status_after": null,
+    "expected_date": null
+   }
+  ],
+  "parcels": [],
+  "maybe_same": []
+ },
+ {
+  "id": "z050",
+  "title": "Cart reminder",
+  "tags": [
+   "offer"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z050-1",
+    "sender": "VM-NYKAAA-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-22T19:00:00+05:30",
+    "body": "You left something behind! Your cart is waiting. Order now and get it delivered by 25 Dec.",
+    "category": "promotional",
+    "parcel": null,
+    "status_after": null,
+    "expected_date": null
+   }
+  ],
+  "parcels": [],
+  "maybe_same": []
+ },
+ {
+  "id": "z051",
+  "title": "Fake India Post address link",
+  "tags": [
+   "scam"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z051-1",
+    "sender": "+918812004477",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-21T11:00:00+05:30",
+    "body": "India Post: Your package is held due to incomplete address. Update within 12 hours or it will be returned: indiapost-update.example/in",
+    "category": "others",
+    "parcel": null,
+    "status_after": null,
+    "expected_date": null
+   }
+  ],
+  "parcels": [],
+  "maybe_same": []
+ },
+ {
+  "id": "z052",
+  "title": "Fake customs fee",
+  "tags": [
+   "scam"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z052-1",
+    "sender": "+447700900318",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-22T04:00:00+05:30",
+    "body": "DHL: Parcel 8812004 awaiting customs fee of Rs 49. Pay now to avoid return: dhl-fee.example/pay",
+    "category": "others",
+    "parcel": null,
+    "status_after": null,
+    "expected_date": null
+   }
+  ],
+  "parcels": [],
+  "maybe_same": []
+ },
+ {
+  "id": "z053",
+  "title": "Fake courier asks to call",
+  "tags": [
+   "scam"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z053-1",
+    "sender": "+917428001992",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-19T14:00:00+05:30",
+    "body": "Dear customer your FedEx parcel is seized for illegal items. Call officer immediately 7428001992 to avoid arrest.",
+    "category": "others",
+    "parcel": null,
+    "status_after": null,
+    "expected_date": null
+   }
+  ],
+  "parcels": [],
+  "maybe_same": []
+ },
+ {
+  "id": "z054",
+  "title": "Real parcel beside a lookalike scam",
+  "tags": [
+   "scam"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z054-1",
+    "sender": "AD-DLHVRY-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-22T09:00:00+05:30",
+    "body": "Delhivery: Shipment 2881405512087 is in transit and will reach you by 24 Dec.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "in_transit",
+    "expected_date": "2026-12-24"
+   },
+   {
+    "id": "z054-2",
+    "sender": "+919310045872",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-22T15:00:00+05:30",
+    "body": "Delhivery: AWB 2881405512087 delivery failed. Pay Rs 5 redelivery charge at dlvry-help.example",
+    "category": "others",
+    "parcel": null,
+    "status_after": null,
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": null,
+    "courier": "Delhivery",
+    "item": null,
+    "tracking": "2881405512087",
+    "order": null,
+    "final_status": "in_transit",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z055",
+  "title": "Delivery rider calls ahead",
+  "tags": [
+   "rider_mobile"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z055-1",
+    "sender": "JM-AMAZON-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-23T08:00:00+05:30",
+    "body": "Out for delivery: Package 362200913478 will arrive today.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "out_for_delivery",
+    "expected_date": "2026-12-23"
+   },
+   {
+    "id": "z055-2",
+    "sender": "+918105522314",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-23T12:30:00+05:30",
+    "body": "Madam Amazon parcel hai, ghar pe koi hai? Nahi to security ko de du",
+    "category": "personal",
+    "parcel": null,
+    "status_after": null,
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Amazon",
+    "courier": null,
+    "item": null,
+    "tracking": "362200913478",
+    "order": null,
+    "final_status": "out_for_delivery",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z056",
+  "title": "Rider says left at door",
+  "tags": [
+   "rider_mobile"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z056-1",
+    "sender": "+916362004418",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-20T17:00:00+05:30",
+    "body": "Hi, your courier is delivered at your door. Please check. Delivery boy.",
+    "category": "personal",
+    "parcel": null,
+    "status_after": null,
+    "expected_date": null
+   }
+  ],
+  "parcels": [],
+  "maybe_same": []
+ },
+ {
+  "id": "z057",
+  "title": "Friend talking about a parcel",
+  "tags": [
+   "personal"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z057-1",
+    "sender": "+919900412218",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-21T20:00:00+05:30",
+    "body": "maine parcel bhej diya hai DTDC se, mil jaye toh bata dena",
+    "category": "personal",
+    "parcel": null,
+    "status_after": null,
+    "expected_date": null
+   },
+   {
+    "id": "z057-2",
+    "sender": "+919900412218",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-23T09:00:00+05:30",
+    "body": "pahuncha kya?",
+    "category": "personal",
+    "parcel": null,
+    "status_after": null,
+    "expected_date": null
+   }
+  ],
+  "parcels": [],
+  "maybe_same": []
+ },
+ {
+  "id": "z058",
+  "title": "UPS package in the US",
+  "tags": [
+   "foreign"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z058-1",
+    "sender": "UPS",
+    "contact": false,
+    "country": "US",
+    "sent": "2026-12-18T20:00:00-05:00",
+    "body": "UPS: Your package 1Z88A41E0390017742 from Best Buy is on the way. Scheduled delivery: Tue 12/22.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "in_transit",
+    "expected_date": "2026-12-22"
+   },
+   {
+    "id": "z058-2",
+    "sender": "UPS",
+    "contact": false,
+    "country": "US",
+    "sent": "2026-12-21T22:00:00-05:00",
+    "body": "UPS: Delivered. Package 1Z88A41E0390017742 was left at Front Door.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "delivered",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Best Buy",
+    "courier": "UPS",
+    "item": null,
+    "tracking": "1Z88A41E0390017742",
+    "order": null,
+    "final_status": "delivered",
+    "state_at_now": "closed",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z059",
+  "title": "USPS tracking and a toll scam",
+  "tags": [
+   "foreign",
+   "scam"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z059-1",
+    "sender": "28777",
+    "contact": false,
+    "country": "US",
+    "sent": "2026-12-21T15:00:00-05:00",
+    "body": "USPS: Item 9400111899223100457721, expected delivery on December 24. Reply STOP to cancel.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "in_transit",
+    "expected_date": "2026-12-24"
+   },
+   {
+    "id": "z059-2",
+    "sender": "+12135550147",
+    "contact": false,
+    "country": "US",
+    "sent": "2026-12-22T09:00:00-05:00",
+    "body": "USPS: Your package is at our warehouse with a wrong address. Confirm here: usps-redeliver.example/x",
+    "category": "others",
+    "parcel": null,
+    "status_after": null,
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": null,
+    "courier": "USPS",
+    "item": null,
+    "tracking": "9400111899223100457721",
+    "order": null,
+    "final_status": "in_transit",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z060",
+  "title": "Royal Mail card left",
+  "tags": [
+   "foreign",
+   "pickup"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z060-1",
+    "sender": "RoyalMail",
+    "contact": false,
+    "country": "GB",
+    "sent": "2026-12-17T14:00:00+00:00",
+    "body": "Royal Mail: We couldn't deliver your parcel RM448120773GB as no one was in. Check the card left at your door for next steps.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "failed",
+    "expected_date": null
+   },
+   {
+    "id": "z060-2",
+    "sender": "RoyalMail",
+    "contact": false,
+    "country": "GB",
+    "sent": "2026-12-18T15:30:00+00:00",
+    "body": "Royal Mail: Your parcel RM448120773GB is now ready to collect from your local delivery office.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "ready_for_pickup",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": null,
+    "courier": "Royal Mail",
+    "item": null,
+    "tracking": "RM448120773GB",
+    "order": null,
+    "final_status": "ready_for_pickup",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z061",
+  "title": "ASOS via Evri",
+  "tags": [
+   "foreign",
+   "shop_courier"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z061-1",
+    "sender": "ASOS",
+    "contact": false,
+    "country": "GB",
+    "sent": "2026-12-16T11:00:00+00:00",
+    "body": "ASOS: Order 882004417 has been dispatched with Evri. Tracking H00ABC4471209.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "shipped",
+    "expected_date": null
+   },
+   {
+    "id": "z061-2",
+    "sender": "Evri",
+    "contact": false,
+    "country": "GB",
+    "sent": "2026-12-19T08:00:00+00:00",
+    "body": "Evri: Your ASOS parcel H00ABC4471209 is with your courier and is out for delivery today.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "out_for_delivery",
+    "expected_date": "2026-12-19"
+   },
+   {
+    "id": "z061-3",
+    "sender": "Evri",
+    "contact": false,
+    "country": "GB",
+    "sent": "2026-12-19T13:20:00+00:00",
+    "body": "Evri: Your parcel H00ABC4471209 has been delivered to your safe place.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "delivered",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "ASOS",
+    "courier": "Evri",
+    "item": null,
+    "tracking": "H00ABC4471209",
+    "order": "882004417",
+    "final_status": "delivered",
+    "state_at_now": "closed",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z062",
+  "title": "DPD one hour slot",
+  "tags": [
+   "foreign"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z062-1",
+    "sender": "DPD",
+    "contact": false,
+    "country": "GB",
+    "sent": "2026-12-23T07:00:00+00:00",
+    "body": "Your John Lewis parcel will be delivered today between 13:02-14:02 by DPD driver Sam. Parcel no 15501988204417.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "out_for_delivery",
+    "expected_date": "2026-12-23"
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "John Lewis",
+    "courier": "DPD",
+    "item": null,
+    "tracking": "15501988204417",
+    "order": null,
+    "final_status": "out_for_delivery",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z063",
+  "title": "Aramex in Dubai with code",
+  "tags": [
+   "foreign",
+   "delivery_code",
+   "cod"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z063-1",
+    "sender": "Aramex",
+    "contact": false,
+    "country": "AE",
+    "sent": "2026-12-22T10:00:00+04:00",
+    "body": "Aramex: Your Noon shipment 44120078832 is out for delivery. Please have AED 135 ready.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "out_for_delivery",
+    "expected_date": "2026-12-22"
+   },
+   {
+    "id": "z063-2",
+    "sender": "Aramex",
+    "contact": false,
+    "country": "AE",
+    "sent": "2026-12-22T10:01:00+04:00",
+    "body": "Aramex delivery PIN for shipment 44120078832 is 5518.",
+    "category": "otp",
+    "parcel": "A",
+    "status_after": "out_for_delivery",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Noon",
+    "courier": "Aramex",
+    "item": null,
+    "tracking": "44120078832",
+    "order": null,
+    "final_status": "out_for_delivery",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z064",
+  "title": "SingPost popstation",
+  "tags": [
+   "foreign",
+   "pickup"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z064-1",
+    "sender": "SingPost",
+    "contact": false,
+    "country": "SG",
+    "sent": "2026-12-19T12:00:00+08:00",
+    "body": "SingPost: Your item RR481200774SG is ready for collection at POPStation Tampines Hub.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "ready_for_pickup",
+    "expected_date": null
+   },
+   {
+    "id": "z064-2",
+    "sender": "SingPost",
+    "contact": false,
+    "country": "SG",
+    "sent": "2026-12-21T18:00:00+08:00",
+    "body": "SingPost: Item RR481200774SG has been collected. Thank you.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "delivered",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": null,
+    "courier": "SingPost",
+    "item": null,
+    "tracking": "RR481200774SG",
+    "order": null,
+    "final_status": "delivered",
+    "state_at_now": "closed",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z065",
+  "title": "AusPost from JB Hi-Fi",
+  "tags": [
+   "foreign"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z065-1",
+    "sender": "AusPost",
+    "contact": false,
+    "country": "AU",
+    "sent": "2026-12-20T09:00:00+11:00",
+    "body": "AusPost: Your JB Hi-Fi delivery 33XKP4471208 is coming Wed 23 Dec.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "in_transit",
+    "expected_date": "2026-12-23"
+   },
+   {
+    "id": "z065-2",
+    "sender": "AusPost",
+    "contact": false,
+    "country": "AU",
+    "sent": "2026-12-23T07:30:00+11:00",
+    "body": "AusPost: 33XKP4471208 is onboard for delivery today.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "out_for_delivery",
+    "expected_date": "2026-12-23"
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "JB Hi-Fi",
+    "courier": "AusPost",
+    "item": null,
+    "tracking": "33XKP4471208",
+    "order": null,
+    "final_status": "out_for_delivery",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z066",
+  "title": "DHL Germany Packstation",
+  "tags": [
+   "foreign",
+   "pickup"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z066-1",
+    "sender": "DHL",
+    "contact": false,
+    "country": "DE",
+    "sent": "2026-12-22T16:00:00+01:00",
+    "body": "DHL: Ihre Sendung 00340434887120044 liegt in der Packstation 147 zur Abholung bereit.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "ready_for_pickup",
+    "expected_date": null
+   },
+   {
+    "id": "z066-2",
+    "sender": "DHL",
+    "contact": false,
+    "country": "DE",
+    "sent": "2026-12-22T16:01:00+01:00",
+    "body": "Ihr Abholcode für die Sendung 00340434887120044 lautet 6620.",
+    "category": "otp",
+    "parcel": "A",
+    "status_after": "ready_for_pickup",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": null,
+    "courier": "DHL",
+    "item": null,
+    "tracking": "00340434887120044",
+    "order": null,
+    "final_status": "ready_for_pickup",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z067",
+  "title": "FedEx delay in the US",
+  "tags": [
+   "foreign",
+   "delayed"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z067-1",
+    "sender": "FedEx",
+    "contact": false,
+    "country": "US",
+    "sent": "2026-12-19T21:00:00-05:00",
+    "body": "FedEx: Package 772004418890 from Chewy is delayed due to weather. New estimated delivery 12/24.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "delayed",
+    "expected_date": "2026-12-24"
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Chewy",
+    "courier": "FedEx",
+    "item": null,
+    "tracking": "772004418890",
+    "order": null,
+    "final_status": "delayed",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z068",
+  "title": "Printed photo book, maker then courier by order number",
+  "tags": [
+   "shared_id",
+   "shop_courier"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z068-1",
+    "sender": "VM-ZOOMIN-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-15T11:00:00+05:30",
+    "body": "Zoomin: Your photo book (order ZM881204) is printed and packed.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "packed",
+    "expected_date": null
+   },
+   {
+    "id": "z068-2",
+    "sender": "AD-BLUDRT-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-17T19:00:00+05:30",
+    "body": "Blue Dart: Order ZM881204 from Zoomin picked up, AWB 69061200458.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "shipped",
+    "expected_date": null
+   },
+   {
+    "id": "z068-3",
+    "sender": "AD-BLUDRT-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-20T12:10:00+05:30",
+    "body": "Blue Dart: AWB 69061200458 delivered. Received by: Security.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "delivered",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Zoomin",
+    "courier": "Blue Dart",
+    "item": "photo book",
+    "tracking": "69061200458",
+    "order": "ZM881204",
+    "final_status": "delivered",
+    "state_at_now": "closed",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z069",
+  "title": "Gas cylinder booking",
+  "tags": [
+   "utility_delivery"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z069-1",
+    "sender": "VM-INDANE-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-18T09:00:00+05:30",
+    "body": "Indane: Refill booked. Booking no 771204. Cylinder will be delivered in 2-3 days.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "ordered",
+    "expected_date": null
+   },
+   {
+    "id": "z069-2",
+    "sender": "VM-INDANE-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-20T10:00:00+05:30",
+    "body": "Indane: Cash memo generated for booking 771204. Your cylinder is out for delivery, DAC 4417. Share DAC only on delivery.",
+    "category": "otp",
+    "parcel": "A",
+    "status_after": "out_for_delivery",
+    "expected_date": null
+   },
+   {
+    "id": "z069-3",
+    "sender": "VM-INDANE-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-20T14:00:00+05:30",
+    "body": "Indane: Your refill against booking 771204 has been delivered.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "delivered",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Indane",
+    "courier": null,
+    "item": "Cylinder",
+    "tracking": null,
+    "order": "771204",
+    "final_status": "delivered",
+    "state_at_now": "closed",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z070",
+  "title": "Debit card by speed post",
+  "tags": [
+   "bank_dispatch"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z070-1",
+    "sender": "AD-HDFCBK-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-18T13:00:00+05:30",
+    "body": "Your HDFC Bank Debit Card has been dispatched via Blue Dart AWB 69072004411. It will reach you in 5 working days.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "shipped",
+    "expected_date": null
+   },
+   {
+    "id": "z070-2",
+    "sender": "AD-BLUDRT-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-21T09:00:00+05:30",
+    "body": "Blue Dart: AWB 69072004411 is out for delivery. Keep your ID proof ready.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "out_for_delivery",
+    "expected_date": "2026-12-21"
+   },
+   {
+    "id": "z070-3",
+    "sender": "AD-BLUDRT-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-21T12:00:00+05:30",
+    "body": "Blue Dart: AWB 69072004411 delivered.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "delivered",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "HDFC Bank",
+    "courier": "Blue Dart",
+    "item": "Debit Card",
+    "tracking": "69072004411",
+    "order": null,
+    "final_status": "delivered",
+    "state_at_now": "closed",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z071",
+  "title": "Two couriers, two shops, same day",
+  "tags": [
+   "mixed"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z071-1",
+    "sender": "VM-AJIOOO-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-21T10:00:00+05:30",
+    "body": "AJIO: Order FN7899120045 shipped with Ecom Express AWB 3120771204.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "shipped",
+    "expected_date": null
+   },
+   {
+    "id": "z071-2",
+    "sender": "CP-NYKAAA-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-21T10:30:00+05:30",
+    "body": "Nykaa: Order NYK-90551208 shipped with Ecom Express AWB 3120771388.",
+    "category": "delivery",
+    "parcel": "B",
+    "status_after": "shipped",
+    "expected_date": null
+   },
+   {
+    "id": "z071-3",
+    "sender": "VM-ECOMEX-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-23T09:00:00+05:30",
+    "body": "Ecom Express: 3120771388 is out for delivery.",
+    "category": "delivery",
+    "parcel": "B",
+    "status_after": "out_for_delivery",
+    "expected_date": "2026-12-23"
+   },
+   {
+    "id": "z071-4",
+    "sender": "VM-ECOMEX-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-22T20:00:00+05:30",
+    "body": "Ecom Express: 3120771204 is in transit.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "in_transit",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "AJIO",
+    "courier": "Ecom Express",
+    "item": null,
+    "tracking": "3120771204",
+    "order": "FN7899120045",
+    "final_status": "in_transit",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": []
+   },
+   {
+    "key": "B",
+    "shop": "Nykaa",
+    "courier": "Ecom Express",
+    "item": null,
+    "tracking": "3120771388",
+    "order": "NYK-90551208",
+    "final_status": "out_for_delivery",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z072",
+  "title": "Hindi updates for a mixer",
+  "tags": [
+   "hindi"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z072-1",
+    "sender": "VM-FLPKRT-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-19T10:00:00+05:30",
+    "body": "आपका ऑर्डर OD432100448871 (Bajaj Mixer) भेज दिया गया है।",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "shipped",
+    "expected_date": null
+   },
+   {
+    "id": "z072-2",
+    "sender": "VM-FLPKRT-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-22T08:30:00+05:30",
+    "body": "ऑर्डर OD432100448871 आज डिलीवरी के लिए निकल चुका है।",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "out_for_delivery",
+    "expected_date": "2026-12-22"
+   },
+   {
+    "id": "z072-3",
+    "sender": "VM-FLPKRT-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-22T19:00:00+05:30",
+    "body": "ऑर्डर OD432100448871 आज डिलीवर नहीं हो सका। कल फिर कोशिश करेंगे।",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "failed",
+    "expected_date": "2026-12-23"
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Flipkart",
+    "courier": null,
+    "item": "Bajaj Mixer",
+    "tracking": null,
+    "order": "OD432100448871",
+    "final_status": "failed",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z073",
+  "title": "Three parcels from one shop, one delivered",
+  "tags": [
+   "two_open",
+   "no_id"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z073-1",
+    "sender": "VM-PURPLE-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-20T09:00:00+05:30",
+    "body": "Purplle: Order PPL44120 is shipped.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "shipped",
+    "expected_date": null
+   },
+   {
+    "id": "z073-2",
+    "sender": "VM-PURPLE-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-20T09:05:00+05:30",
+    "body": "Purplle: Order PPL44121 is shipped.",
+    "category": "delivery",
+    "parcel": "B",
+    "status_after": "shipped",
+    "expected_date": null
+   },
+   {
+    "id": "z073-3",
+    "sender": "VM-PURPLE-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-21T16:00:00+05:30",
+    "body": "Purplle: Order PPL44120 has been delivered.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "delivered",
+    "expected_date": null
+   },
+   {
+    "id": "z073-4",
+    "sender": "VM-PURPLE-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-23T08:00:00+05:30",
+    "body": "Purplle: Your order is out for delivery today.",
+    "category": "delivery",
+    "parcel": "B",
+    "status_after": "out_for_delivery",
+    "expected_date": "2026-12-23"
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Purplle",
+    "courier": null,
+    "item": null,
+    "tracking": null,
+    "order": "PPL44120",
+    "final_status": "delivered",
+    "state_at_now": "closed",
+    "return_of": null,
+    "same_order_as": []
+   },
+   {
+    "key": "B",
+    "shop": "Purplle",
+    "courier": null,
+    "item": null,
+    "tracking": null,
+    "order": "PPL44121",
+    "final_status": "out_for_delivery",
+    "state_at_now": "open",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ },
+ {
+  "id": "z074",
+  "title": "Plant order with a late packing text",
+  "tags": [
+   "late",
+   "out_of_order"
+  ],
+  "now": "2026-12-23T18:00:00+05:30",
+  "messages": [
+   {
+    "id": "z074-1",
+    "sender": "VM-UGAOOO-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-20T09:00:00+05:30",
+    "body": "Ugaoo: Your plants (order UG44120) are on the way with Delhivery, AWB 2881600714420.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "shipped",
+    "expected_date": null
+   },
+   {
+    "id": "z074-2",
+    "sender": "AD-DLHVRY-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-22T08:40:00+05:30",
+    "body": "Delhivery: AWB 2881600714420 from Ugaoo is out for delivery today.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "out_for_delivery",
+    "expected_date": "2026-12-22"
+   },
+   {
+    "id": "z074-3",
+    "sender": "VM-UGAOOO-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-19T18:00:00+05:30",
+    "body": "Ugaoo: Order UG44120 is packed with care.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "out_for_delivery",
+    "expected_date": null
+   },
+   {
+    "id": "z074-4",
+    "sender": "AD-DLHVRY-S",
+    "contact": false,
+    "country": "IN",
+    "sent": "2026-12-22T14:10:00+05:30",
+    "body": "Delhivery: AWB 2881600714420 delivered. Thank you.",
+    "category": "delivery",
+    "parcel": "A",
+    "status_after": "delivered",
+    "expected_date": null
+   }
+  ],
+  "parcels": [
+   {
+    "key": "A",
+    "shop": "Ugaoo",
+    "courier": "Delhivery",
+    "item": "plants",
+    "tracking": "2881600714420",
+    "order": "UG44120",
+    "final_status": "delivered",
+    "state_at_now": "closed",
+    "return_of": null,
+    "same_order_as": []
+   }
+  ],
+  "maybe_same": []
+ }
+]
