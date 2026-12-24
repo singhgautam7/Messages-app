@@ -27,10 +27,16 @@ class HeldoutMoneyTest {
 
     /** money_design2.json, in two halves by id so that one could be scored before it was read. */
     @Test
-    fun design2() {
+    fun design2() = halves("money_design2.json")
+
+    /** money_design3.json, the same way; half B prints totals only. */
+    @Test
+    fun design3() = halves("money_design3.json", listB = false)
+
+    private fun halves(file: String, listB: Boolean = true) {
         val odd = { id: String -> id.last().digitToInt() % 2 == 1 }
-        println("SCORE half A"); score("money_design2.json", odd) { id, field -> println("MISS $id $field") }
-        println("SCORE half B"); score("money_design2.json", { !odd(it) }) { id, field -> println("MISS $id $field") }
+        println("SCORE half A"); score(file, odd) { id, field -> println("MISS $id $field") }
+        println("SCORE half B"); score(file, { !odd(it) }) { id, field -> if (listB) println("MISS $id $field") }
     }
 
     private fun score(file: String, take: (String) -> Boolean = { true }, miss: (String, String) -> Unit): Map<String, IntArray> {
