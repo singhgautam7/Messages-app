@@ -15,10 +15,11 @@ class HeldoutSortingTest {
 
     @Test
     fun meetsTheTargets() {
-        val scores = Category.entries.associateWith { Score() }
+        val scores = (Category.entries - Category.BILLS).associateWith { Score() }
         var scams = 0; var caught = 0; var falseScams = 0; var plain = 0
         for (m in TestJson.corpus("heldout_sorting.json")) {
             val want = m["category"].toString().let { if (it == "transaction") "transactions" else it }.uppercase().let(Category::valueOf)
+            // The labels are older than Bills, which was split off from Others.
             val got = Sorter.sort(
                 SortInput(
                     address = m["sender"] as String, body = m["body"] as String, incoming = true,
@@ -27,8 +28,9 @@ class HeldoutSortingTest {
                 ),
             )
             scores.getValue(want).wanted++
-            scores.getValue(got.category).given++
-            if (want == got.category) scores.getValue(want).hit++
+            val category = got.category.takeIf { it != Category.BILLS } ?: Category.OTHERS
+            scores.getValue(category).given++
+            if (want == category) scores.getValue(want).hit++
             if (m["scam"] == true) { scams++; if (got.scam) caught++ } else { plain++; if (got.scam) falseScams++ }
             // Hard gates, on any set.
             val number = (m["sender"] as String).startsWith("+")

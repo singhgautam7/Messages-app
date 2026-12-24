@@ -69,7 +69,7 @@ class SorterCorpusTest {
         val targets = mapOf(
             Category.PERSONAL to (100 to 99), Category.OTP to (100 to 100), Category.TRANSACTIONS to (99 to 99),
             Category.GOVERNMENT to (100 to 100), Category.PROMOTIONAL to (97 to 95), Category.OTHERS to (95 to 95),
-            Category.DELIVERY to (95 to 95),
+            Category.DELIVERY to (95 to 95), Category.BILLS to (100 to 100),
         )
         val report = StringBuilder("$file, senders ${if (hyphens) "as written" else "without hyphens"}, ${rows.size} inbox\n")
         val failed = mutableListOf<String>()

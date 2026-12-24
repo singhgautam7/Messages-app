@@ -222,8 +222,8 @@ class MoveSheet extends StatefulWidget {
 
   /// In the board's order.
   static List<Chip> chips(bool mobile) => [
-    for (final c in const [Chip.personal, Chip.transactions, Chip.otp, Chip.delivery, Chip.promotional, Chip.government, Chip.others])
-      if (!(mobile && (c == Chip.transactions || c == Chip.government))) c,
+    for (final c in const [Chip.personal, Chip.transactions, Chip.bills, Chip.otp, Chip.delivery, Chip.promotional, Chip.government, Chip.others])
+      if (!(mobile && (c == Chip.transactions || c == Chip.bills || c == Chip.government))) c,
   ];
 
   @override

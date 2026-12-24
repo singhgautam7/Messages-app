@@ -204,6 +204,9 @@ abstract final class MsgMotion {
   static const double pressScaleSubtle = 0.99;
   static const double pressScaleFab = 0.96;
   static const double pressScaleChip = 0.96;
+
+  /// The size a menu grows from, at its button.
+  static const double menuFrom = 0.8;
   static const double buttonGroupWiden = 0.15;
 
   /// Android's animator duration scale reaches Flutter only as

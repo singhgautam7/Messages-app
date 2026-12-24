@@ -4,6 +4,7 @@
     <string name="channel_personal">Personal</string>
     <string name="channel_otp">OTP</string>
     <string name="channel_transactions">Transactions</string>
+    <string name="channel_bills">Bills</string>
     <string name="channel_delivery">Delivery</string>
     <string name="channel_government">Government</string>
     <string name="channel_others">Others</string>

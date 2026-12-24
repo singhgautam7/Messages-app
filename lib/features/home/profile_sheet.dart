@@ -234,8 +234,8 @@ class ProfileIconSheet extends ConsumerStatefulWidget {
 class _ProfileIconSheetState extends ConsumerState<ProfileIconSheet> {
   late final String _was = ref.read(profileIconProvider);
   late String _kind = _was.split(':').first;
-  late final _initial = TextEditingController(text: _kind == 'initial' ? _was.substring(8) : 'M');
-  late final _emoji = TextEditingController(text: _kind == 'emoji' ? _was.substring(6) : '🙂');
+  late final _initial = TextEditingController(text: _was.startsWith('initial:') ? _was.substring(8) : 'M');
+  late final _emoji = TextEditingController(text: _was.startsWith('emoji:') ? _was.substring(6) : '🙂');
 
   @override
   void dispose() {

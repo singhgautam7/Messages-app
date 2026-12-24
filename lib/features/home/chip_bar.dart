@@ -13,10 +13,12 @@ import '../../shared/widgets/msg_ink_well.dart';
 import '../settings/settings_model.dart' show chipsPage;
 import 'chat_tile.dart' show largeText;
 
+/// In the order they are offered in; `Chip.values` is the order of the stored ids.
 const chipLabels = {
   Chip.all: 'All',
   Chip.personal: 'Personal',
   Chip.transactions: 'Transactions',
+  Chip.bills: 'Bills',
   Chip.otp: 'OTP',
   Chip.delivery: 'Delivery',
   Chip.promotional: 'Promotional',
@@ -28,6 +30,7 @@ const chipIcons = {
   Chip.all: Icons.forum_outlined,
   Chip.personal: Icons.person_outline_rounded,
   Chip.transactions: Icons.account_balance_wallet_outlined,
+  Chip.bills: Icons.receipt_long_outlined,
   Chip.otp: Icons.password_rounded,
   Chip.delivery: Icons.local_shipping_outlined,
   Chip.promotional: Icons.local_offer_outlined,
@@ -39,19 +42,20 @@ const _chipAbout = {
   Chip.all: 'Every message from every sender',
   Chip.personal: 'People you talk to',
   Chip.transactions: 'Bank and wallet alerts',
+  Chip.bills: 'Bills, recharges and plans',
   Chip.otp: 'One-time codes',
   Chip.delivery: 'Parcels and food orders',
   Chip.promotional: 'Offers and sales',
   Chip.government: 'Official notices',
-  Chip.others: 'Travel, bills and the rest',
+  Chip.others: 'Travel, bookings and the rest',
 };
 
-/// The chips in the setting's order, without the hidden ones. Government waits for its
-/// first message ([counts] not yet read counts as none).
+/// The chips in the setting's order, without the hidden ones. Bills and Government
+/// wait for their first message ([counts] not yet read counts as none).
 List<Chip> visibleChips(List<String> order, Map<Chip, ChipCount> counts, Chip current) => [
   for (final name in order)
     if (Chip.values.asNameMap()[name] case final c?)
-      if (c != Chip.government || (counts[c]?.totalChats ?? (current == c ? 1 : 0)) > 0) c,
+      if ((c != Chip.bills && c != Chip.government) || (counts[c]?.totalChats ?? (current == c ? 1 : 0)) > 0) c,
 ];
 
 /// The right end of the row: the category button, and a short soft fade before its disc.

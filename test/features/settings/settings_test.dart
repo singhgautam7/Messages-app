@@ -49,7 +49,7 @@ void main() {
       ],
       swipePage: ['Swipe right', 'Swipe left'],
       'Notifications': [
-        'Personal', 'OTP', 'Transactions', 'Delivery', 'Government', 'Promotional', 'Others', 'Rules', //
+        'Personal', 'OTP', 'Transactions', 'Bills', 'Delivery', 'Government', 'Promotional', 'Others', 'Rules', //
         'On the lock screen', 'Show code on lock screen', 'Sound and vibration', 'Check notifications',
       ],
       'Sorting': ['Sender rules', 'Moved messages', 'Scam warnings', 'Sort all messages again'],

@@ -4,7 +4,7 @@ import com.grs.sms.Category
 
 /** specs/engine.md, "Sorting order": first match wins. */
 object Sorter {
-    const val VERSION = 2
+    const val VERSION = 3
 
     private val SIX_DIGITS = Regex("\\d{6}")
 
@@ -46,6 +46,8 @@ object Sorter {
         val header = Senders.header(input.address, country)
         return when {
             header.suffix == 'P' || (country == "IN" && SIX_DIGITS.matches(header.name)) -> by(8, Category.PROMOTIONAL)
+            // Before money: a biller may name an amount and a balance of its own. Rule 13 is newer than the rest.
+            Bills.matches(facts, input.address, country) && !Delivery.matches(facts, input.address, country) -> by(13, Category.BILLS)
             facts.transaction -> by(9, Category.TRANSACTIONS)
             Delivery.matches(facts, input.address, country) -> by(10, Category.DELIVERY)
             facts.offer -> by(11, Category.PROMOTIONAL)

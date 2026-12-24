@@ -34,7 +34,7 @@ Future<Boot> bootSettings({AssetBundle? bundle}) async =>
 
 Object? _readPref(SharedPreferences prefs, SettingDef d) {
   final raw = prefs.get(d.key);
-  final v = raw is List ? raw.cast<String>() : raw;
+  final v = d.upgraded(raw is List ? raw.cast<String>() : raw);
   return v != null && d.isValid(v) ? v : null;
 }
 

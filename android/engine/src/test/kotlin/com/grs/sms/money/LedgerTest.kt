@@ -62,6 +62,23 @@ class LedgerTest {
         assertEquals(totals.out, totals.inn)
     }
 
+    @Test fun `a company that bills or recharges is not a bank`() {
+        val bill = "BESCOM: Bill for RR No. XX0000 is Rs.1,847. Due date 24-Oct-26. Pay online to avoid disconnection fee."
+        val rows = rows(txn(bill, "2026-10-14T10:00:00", "VM-BESCOM-S", Category.BILLS))
+        val today = day("2026-10-15")
+        assertTrue(Ledger.banks(rows, today).isEmpty())
+        assertEquals(184700L, Ledger.upcoming(rows, today).single().amount)
+        for (body in listOf(
+            "DTH recharge of Rs.350 done for Subscriber ID 0000000123. Balance Rs.362.40.",
+            "Recharge of Rs.719 successful on 90000 00001. Validity 84 days. Txn AF000998877.",
+            "BESCOM: Payment of Rs.1,847 received for RR No. XX0000. Thank you.",
+        )) {
+            val facts = MoneyReader.read(input(body, "2026-10-14T10:00:00", "AD-AIRFON-S", Category.BILLS)) ?: continue
+            val row = Ledger.rows(listOf(StoredTxn(1, "a", "AIRFON", 1_791_000_000_000, facts)))
+            assertTrue(body, Ledger.banks(row, today).isEmpty())
+        }
+    }
+
     @Test fun `edits apply over what was read`() {
         val t = txn("Rs.500.00 debited from HDFC Bank A/c XX4821.", "2026-05-01T10:00:00")
         val edited = StoredTxn(t.id, t.senderKey, t.header, t.timeMs, t.facts, Edit(amount = 100, excluded = true))

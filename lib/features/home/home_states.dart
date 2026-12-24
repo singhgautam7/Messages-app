@@ -13,11 +13,12 @@ const _empty = {
   Chip.all: ('No messages yet', 'Everything you send and receive shows here.'),
   Chip.personal: ('No personal chats yet', 'Messages from people and saved contacts land here.'),
   Chip.transactions: ('No bank messages yet', 'Alerts from banks, cards and wallets land here.'),
+  Chip.bills: ('No bills', 'Bills, recharges and plans about to end land here. This chip appears with the first one.'),
   Chip.otp: ('No codes yet', 'One-time codes land here, ready to copy.'),
   Chip.delivery: ('Nothing on its way', 'Parcel and food order updates land here.'),
   Chip.promotional: ('No offers', 'Offers and sales land here without a sound.'),
   Chip.government: ('No notices', 'Notices from official senders land here. This chip appears with the first one.'),
-  Chip.others: ('Nothing else', 'Travel, bills and anything not sorted elsewhere land here.'),
+  Chip.others: ('Nothing else', 'Travel, bookings and anything not sorted elsewhere land here.'),
 };
 
 class HomeEmpty extends StatelessWidget {

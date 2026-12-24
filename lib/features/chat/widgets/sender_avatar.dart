@@ -7,6 +7,7 @@ import '../../../shared/widgets/person_avatar.dart';
 const _senderIcons = {
   Chip.otp: Icons.password_rounded,
   Chip.transactions: Icons.account_balance_wallet_rounded,
+  Chip.bills: Icons.receipt_long_rounded,
   Chip.delivery: Icons.local_shipping_rounded,
   Chip.promotional: Icons.local_offer_rounded,
   Chip.government: Icons.account_balance_rounded,

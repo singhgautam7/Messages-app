@@ -85,6 +85,7 @@ First match wins. The number is stored with the message and shown in Message inf
 | 6 | Government sender (§2.2) | Government |
 | 7 | Ordinary number | Scam check hit: Others. Miss: Personal |
 | 8 | Suffix `P`, or six-digit header on an Indian SIM | Promotional |
+| 13 | Bill or recharge (D46). Tried here, before 9; the number is newer | Bills |
 | 9 | Transaction (§2.3) | Transactions |
 | 10 | Delivery (kickoff prompt §7.1) | Delivery |
 | 11 | Offer wording (§2.4) | Promotional |

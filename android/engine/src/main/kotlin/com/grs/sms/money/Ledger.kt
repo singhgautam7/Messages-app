@@ -195,6 +195,9 @@ object Ledger {
                 else -> GroupKind.UNKNOWN
             }
             BankGroup(bank, group, totals(of, month), accounts, of.maxOf { it.timeMs })
+        }.filterNot { g ->
+            // A company that only sent a bill is not a bank. Its due is under Upcoming.
+            g.kind == GroupKind.UNKNOWN && g.accounts.all { it.rows.isEmpty() && it.balance == null && it.limit == null }
         }.sortedWith(compareByDescending<BankGroup> { it.latestMs }.thenBy { it.name })
     }
 

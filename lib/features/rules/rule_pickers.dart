@@ -136,7 +136,7 @@ Future<void> editCondition(BuildContext context, WidgetRef ref, RuleCondition c,
       final chip = await showMsgSheet<Chip>(
         context,
         builder: (_) => _Choice<Chip>("Sender's chip is", [
-          for (final chip in Chip.values.skip(1)) (chip, chipIcons[chip]!, chipLabels[chip]!, null),
+          for (final chip in chipLabels.keys.skip(1)) (chip, chipIcons[chip]!, chipLabels[chip]!, null),
         ]),
       );
       if (chip != null) rule.chip = chip.index;

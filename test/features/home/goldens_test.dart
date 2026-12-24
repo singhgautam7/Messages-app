@@ -4,6 +4,7 @@ import 'package:flutter/material.dart' hide Chip;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:messages/core/channel/api.g.dart';
 import 'package:messages/features/home/chat_tile.dart';
+import 'package:messages/features/home/chip_bar.dart' show chipLabels;
 import 'package:messages/features/home/home_states.dart';
 import 'package:messages/shared/widgets/msg_extended_fab.dart';
 import 'package:mocktail/mocktail.dart';
@@ -72,6 +73,7 @@ void main() {
   board('chip_otp', prefs: {'home.openChip': 'otp', 'ui.header': 'normal'});
   board('chip_promo', prefs: {'home.openChip': 'promotional', 'ui.header': 'normal'});
   board('chip_gov', prefs: {'home.openChip': 'government', 'ui.header': 'normal'});
+  board('chip_bills', engine: () => sampleEngine(bills: true), prefs: {'home.openChip': 'bills', 'ui.header': 'normal'});
   board('chip_others', prefs: {'home.openChip': 'others', 'ui.header': 'normal'});
   board('home_unread', prefs: {'ui.header': 'normal'}, open: (t) async {
     await t.tap(find.text('Unread only'));
@@ -188,11 +190,11 @@ void main() {
     });
 
     testWidgets('empty_states ${b.name}', (t) async {
-      await sheet(t, 'empty_states', const Size(1240, 664), Wrap(
+      await sheet(t, 'empty_states', const Size(1240, 990), Wrap(
         spacing: 16,
         runSpacing: 16,
         children: [
-          for (final c in Chip.values)
+          for (final c in chipLabels.keys)
             SizedBox(width: 290, height: 310, child: HomeEmpty(chip: c, unreadOnly: false)),
         ],
       ));

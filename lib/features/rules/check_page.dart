@@ -24,6 +24,7 @@ const _kinds = {
   'personal': 'Personal',
   'otp': 'OTP',
   'transactions': 'Transactions',
+  'bills': 'Bills',
   'delivery': 'Delivery',
   'government': 'Government',
   'promotional': 'Promotional',

@@ -2,6 +2,7 @@ package com.grs.sms.sorting
 
 import com.grs.sms.Category
 import com.grs.sms.Category.DELIVERY
+import com.grs.sms.Category.BILLS
 import com.grs.sms.Category.OTHERS
 import com.grs.sms.Category.OTP
 import com.grs.sms.Category.PERSONAL
@@ -24,6 +25,7 @@ class SorterFamiliesTest {
     private fun o(body: String, address: String = shop) = Case(OTP, address, body)
     private fun p(body: String, address: String = shop) = Case(PROMOTIONAL, address, body)
     private fun x(body: String, address: String = shop) = Case(OTHERS, address, body)
+    private fun b(body: String, address: String = shop) = Case(BILLS, address, body)
     private fun scam(body: String) = Case(OTHERS, number, body, true)
     private fun chat(body: String) = Case(PERSONAL, number, body)
 
@@ -46,9 +48,9 @@ class SorterFamiliesTest {
         t("Txn of Rs.450 on your Zeta card was successful"),
         t("Statement for card XX2210: total amount due Rs 4,310"),
         t("Avl bal in Ac X7781 is Rs 902.10"),
-        x("Bill of Rs.640 for consumer no XX4412 is generated"),
-        x("We received your payment of Rs.640 for consumer no XX4412. Thank you"),
-        x("Your data pack of Rs.99 is now active"),
+        b("Bill of Rs.640 for consumer no XX4412 is generated"),
+        b("We received your payment of Rs.640 for consumer no XX4412. Thank you"),
+        b("Your data pack of Rs.99 is now active"),
         p("Get a personal loan of Rs 3,00,000 credited to your account in 5 minutes. Apply now", bank),
         p("Spend Rs 5,000 on your credit card and get Rs 500 cashback", bank),
         p("Rs 2 lakh pre-approved loan on your account. T&C apply", bank),
@@ -94,7 +96,7 @@ class SorterFamiliesTest {
         p("सभी कपड़ों पर 50% तक की छूट"),
         p("Buy 2 get 1 free at our stores"),
         p("Save up to AED 40 on groceries"),
-        x("Your plan ends tomorrow. Recharge now", "VM-TELCOM-S"),
+        b("Your plan ends tomorrow. Recharge now", "VM-TELCOM-S"),
         // scams from numbers, and ordinary chat
         scam("Your account will be suspended. Verify at http://bk.example/v"),
         scam("Police case registered against your number. Speak to officer 90000 00999 immediately"),

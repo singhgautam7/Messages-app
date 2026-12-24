@@ -18,7 +18,7 @@ Sorted SMS is a default SMS and MMS app. On your phone it appears as "Messages".
 The app has no internet permission. Your messages are read and sorted on your phone. No account, no ads, no analytics.
 
 SORTED INTO CHIPS
-- All, Personal, Transactions, OTP, Delivery, Promotional, Government and Others
+- All, Personal, Transactions, Bills, OTP, Delivery, Promotional, Government and Others
 - Every message you receive stays under All. Only senders you block go elsewhere, and you can still read them
 - Wrong chip? Move one message, or everything from a sender
 - Sorting is built around Indian senders and bank texts, and it can be wrong. You can always correct it

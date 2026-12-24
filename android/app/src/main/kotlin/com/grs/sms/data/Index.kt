@@ -1,8 +1,6 @@
 package com.grs.sms.data
 
-import android.content.Context
 import android.provider.Telephony.Sms
-import android.telephony.SubscriptionManager
 import androidx.room.withTransaction
 import com.grs.sms.Category
 import com.grs.sms.notify.Notifier
@@ -11,12 +9,6 @@ import com.grs.sms.sorting.SortInput
 import com.grs.sms.sorting.Sorted
 import com.grs.sms.sorting.Sorter
 import com.grs.sms.store.StoreRow
-
-/** The ISO country of a SIM, upper case, or empty. */
-fun simCountry(context: Context, subId: Int): String = runCatching {
-    @Suppress("MissingPermission")
-    context.getSystemService(SubscriptionManager::class.java).getActiveSubscriptionInfo(subId)?.countryIso?.uppercase()
-}.getOrNull().orEmpty()
 
 /** A message Android's store now says something else about. */
 class StoreUpdate(val id: Long, val read: Boolean, val box: Int)
@@ -43,7 +35,7 @@ class Index(
     private val changes: Changes,
     private val contacts: Contacts,
     private val keepArchived: () -> Boolean,
-    /** The SIM's country, see [simCountry]. */
+    /** The SIM's country, see `Sims.countryIso`. */
     private val country: (Int) -> String,
     private val sort: (SortInput) -> Sorted = Sorter::sort,
     private val keyOf: (String) -> String = contacts.keyOf,

@@ -74,9 +74,17 @@ void main() {
       'delivery.hideFood': 4,
     };
     expect({for (final k in expected.keys) k: catalog[k].defaultValue}, expected);
-    for (final k in ['personal', 'otp', 'transactions', 'delivery', 'government', 'promotional', 'others']) {
+    for (final k in ['personal', 'otp', 'transactions', 'bills', 'delivery', 'government', 'promotional', 'others']) {
       expect(catalog['notify.$k'].defaultValue, true);
     }
+  });
+
+  test('an order saved before a chip existed keeps its order and gets the chip', () async {
+    final c = await container(RecordingApi(), {
+      'home.chips': ['personal', 'all', '-otp', '-transactions', 'delivery', 'promotional', 'government', 'others'],
+    });
+    expect(c.read(settingsProvider)['home.chips'],
+        ['personal', 'all', '-otp', '-transactions', 'bills', 'delivery', 'promotional', 'government', 'others']);
   });
 
   test('no removed setting, no em dash', () {

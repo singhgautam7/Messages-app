@@ -91,10 +91,23 @@ class SystemTest {
         assertTrue(Role(app).wasHeld)
     }
 
+    @Test fun withoutASimTheCountryIsTheTimeZones() {
+        val before = java.util.TimeZone.getDefault()
+        fun at(zone: String) = java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone(zone)).let { Sims(app).countryIso(1) }
+        try {
+            assertEquals("IN", at("Asia/Kolkata"))
+            assertEquals("GB", at("Europe/London"))
+            assertEquals("", at("UTC"))
+            shadowOf(app.getSystemService(android.telephony.TelephonyManager::class.java)).setSimCountryIso("ae")
+            assertEquals("AE", at("Asia/Kolkata"))
+        } finally {
+            java.util.TimeZone.setDefault(before)
+        }
+    }
+
     @Test fun simsWithoutPermissionAreNone() {
         shadowOf(app).denyPermissions(Manifest.permission.READ_PHONE_STATE)
         assertTrue(Sims(app).active().isEmpty())
-        assertEquals("", Sims(app).countryIso(1))
         Sims(app).smsManager(1)
     }
 

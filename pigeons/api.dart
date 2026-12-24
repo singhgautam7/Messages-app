@@ -13,7 +13,7 @@ import 'package:pigeon/pigeon.dart';
 // ── Shared ───────────────────────────────────────────────────────────────
 
 /// `index` is the stored category id. `all` is 0.
-enum Chip { all, personal, transactions, delivery, otp, promotional, government, others }
+enum Chip { all, personal, transactions, delivery, otp, promotional, government, others, bills }
 
 /// Expected problems come back here, with an id from specs/channel-api.md.
 class Result {
@@ -98,7 +98,7 @@ class ChipCount {
   Chip chip;
   int unreadChats;
 
-  /// 0 keeps Government hidden.
+  /// 0 keeps Bills and Government hidden.
   int totalChats;
 }
 

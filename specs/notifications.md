@@ -18,7 +18,7 @@ A rule set to Loud or Full screen passes through a muted chat and a switch that 
 ## Channels
 | Channel | Importance |
 |---|---|
-| Personal, OTP, Transactions, Delivery, Government, Others | High |
+| Personal, OTP, Transactions, Bills, Delivery, Government, Others | High |
 | Promotional | Low |
 | Reminders, Sending problems | High |
 | Full screen alerts | High |
@@ -30,7 +30,7 @@ Android fixes a channel's sound once it is made, so changing a rule's sound make
 | Kind | Tag | What updates it |
 |---|---|---|
 | Personal chat | `chat:<chatId>` | Each new message joins the conversation |
-| OTP, Transactions, Government, Others | `msg:<messageId>` | Only the same message. Grouped by chat |
+| OTP, Transactions, Bills, Government, Others | `msg:<messageId>` | Only the same message. Grouped by chat |
 | Delivery | `parcel:<parcelId>` | Every message of that parcel |
 | Promotional | `promo` | One grouped line with counts |
 | Reminders, failures | `due:<id>`, `fail:<messageId>` | |

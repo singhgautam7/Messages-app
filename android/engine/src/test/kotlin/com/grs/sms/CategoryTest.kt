@@ -7,8 +7,8 @@ class CategoryTest {
     /** Stored ids. Changing one would move people's messages to another chip. */
     @Test
     fun idsNeverChange() = assertEquals(
-        listOf(1, 2, 3, 4, 5, 6, 7),
-        listOf(Category.PERSONAL, Category.TRANSACTIONS, Category.DELIVERY, Category.OTP, Category.PROMOTIONAL, Category.GOVERNMENT, Category.OTHERS).map { it.id },
+        listOf(1, 2, 3, 4, 5, 6, 7, 8),
+        listOf(Category.PERSONAL, Category.TRANSACTIONS, Category.DELIVERY, Category.OTP, Category.PROMOTIONAL, Category.GOVERNMENT, Category.OTHERS, Category.BILLS).map { it.id },
     )
 }
 

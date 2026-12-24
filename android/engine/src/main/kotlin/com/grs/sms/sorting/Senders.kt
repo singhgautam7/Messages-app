@@ -10,7 +10,7 @@ object Senders {
     private val BANK = words(
         "bank|bnk|bk(?:[stpg]|$)|sbi|hdfc|icici|axis|kotak|citi|hsbc|amex|paytm|pytm|phon?pe|gpay|payzap|payl|pay$|pay[stpg]$|upi|wallet|fastag|c(?:a)?rd(?:[stpg]|$)|" +
             "barclay|monzo|revolut|starling|natwest|lloyds|halifax|santander|nationwide|n26|sparkasse|volksbank|commerz|paypal|venmo|chase|wellsfargo|bofa|" +
-            "^(?:dbs|uob|ocbc|posb|fab|adcb|adib|cimb|anz|nab|ing|wise)|mashreq|maybank|rakbank|jupitr|slice|mobikw",
+            "^(?:dbs|uob|ocbc|posb|fab|adcb|adib|cimb|anz|nab|ing|wise)|mashreq|maybank|rakbank|jupitr|slice|mobikw|lazyp|^cred(?:in|cl|club)|^si?mplp?|zestmn|kreditb",
     )
     /** Parcel companies, and shops whose whole business is bringing food or groceries. */
     private val COURIER = words(
@@ -18,6 +18,16 @@ object Senders {
             "ninja|inpost|indpost|^gls|poslaju|j&?t ?exp|lalamove|shprkt|swiggy|zomato|blinki?t|blnkit|zepto|dunzo|domino|pizza|talabat|deliveroo|foodpanda|doordash|" +
             "ubereats|grubhub|instacart|bigb[sa]?k|courier|parcel|eatsur|porter|pharme",
     )
+
+    /** Companies whose whole business is a service paid by the month: power, water, gas, phone, internet, TV. Evidence only. */
+    private val SUPPLIER = words(
+        "jio(?!p?b)|airtel|^vi(?:care|info|post|pre)|vodaf|^idea|bsnl|mtnl|actfi|actgrp|hathwa|tatapl|tplay|tatasky|dishtv|d2h|sundth|sundir|bescom|mescom|hescom|gescom|msedcl|mahadis|mahavit|mseb|kseb|tneb|tanged|" +
+            "bses|tatapw|tpddl|torent|torrn|torrpw|adanie|uppcl|pspcl|dhbvn|uhbvn|jvvnl|avvnl|jdvvnl|cesc|wbsed|apspd|tsspd|tgspd|apepd|pgvcl|mgvcl|ugvcl|dgvcl|wssb|jalbo|^djb|mahgas|^igl|iglgas|gujgas|adanig|^adgas|" +
+            "asiant|excite?l|airdth|netflx|netflix|spot[iy]?f|hotstr|ytprem|^dewa|^sewa|^addc|etisalat|^e&|^du$|thames|brit(?:ish)?gas|octopus|^edf|^eon|e\\.on|^o2|^ee$|^bt$|^three|telekom|singtel|starhub|^m1$|spgroup|verizon|t-?mobile|at&t|comcast|xfinity|spectrum",
+    )
+
+    internal fun isSupplier(address: String, country: String) =
+        type(address) == Type.LETTERS && SUPPLIER.containsMatchIn(header(address, country).name)
 
     /** A bank's insurance, funds or broking arm sells and bills like anybody else. */
     private val NOT_BANK = words("(?:li|lif|life|ergo|ins|insu|mf|sec|direct)[stpg]?$")

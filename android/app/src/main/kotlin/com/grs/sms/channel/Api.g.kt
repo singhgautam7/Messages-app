@@ -414,7 +414,8 @@ enum class Chip(val raw: Int) {
   OTP(4),
   PROMOTIONAL(5),
   GOVERNMENT(6),
-  OTHERS(7);
+  OTHERS(7),
+  BILLS(8);
 
   companion object {
     private val pigeonValues = values()
@@ -725,7 +726,7 @@ data class ChatPage (
 data class ChipCount (
   val chip: Chip,
   val unreadChats: Long,
-  /** 0 keeps Government hidden. */
+  /** 0 keeps Bills and Government hidden. */
   val totalChats: Long
 )
  {

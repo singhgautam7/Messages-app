@@ -1,0 +1,1602 @@
+[
+ {
+  "id": "bu001",
+  "sender": "AT-AIRTEL-S",
+  "body": "Alert! 90% of your daily 2GB data is used. Speed will reduce after 100%. Get more data: example.com/data",
+  "time": "2026-11-18T17:39:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "data used up with upsell link"
+ },
+ {
+  "id": "bu002",
+  "sender": "VA-MARUTI-S",
+  "body": "Your vehicle KA01XX1234 is ready for delivery at the workshop. Approx invoice Rs 6,850. Please collect before 7 PM.",
+  "time": "2026-10-11T10:08:00+05:30",
+  "country": "IN",
+  "category": "others",
+  "contact_name": null,
+  "kind": "hard: car service ready"
+ },
+ {
+  "id": "bu003",
+  "sender": "BZ-WBSEDC-S",
+  "body": "Your quarterly energy bill is ready. Gross Rs 3,120 / Rebate Rs 31. Consumer ID XXXXXX208",
+  "time": "2026-11-28T16:47:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "bill ready"
+ },
+ {
+  "id": "bu004",
+  "sender": "AX-TOIPAP-S",
+  "body": "Your newspaper subscription amount of Rs 265 for September is pending. Vendor: CityNews Distributors Pvt Ltd.",
+  "time": "2026-11-19T19:10:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "newspaper dues"
+ },
+ {
+  "id": "bu005",
+  "sender": "VM-VIOFFR",
+  "body": "Your number is eligible for a special Rs 199 recharge with 3GB extra. Valid till midnight only!",
+  "time": "2026-11-26T20:37:00+05:30",
+  "country": "IN",
+  "category": "promotional",
+  "contact_name": null,
+  "kind": "hard: recharge offer without -P"
+ },
+ {
+  "id": "bu006",
+  "sender": "VM-TNEBLT-S",
+  "body": "TANGEDCO: SC No 04-XXX-XXX-219 Bill Amt:Rs.640 Last Date:12-11-26. Paid already? Pls ignore",
+  "time": "2026-09-07T15:47:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "terse electricity bill"
+ },
+ {
+  "id": "bu007",
+  "sender": "VM-TATAPW-S",
+  "body": "Tata Power-DDL: Bill for CA XXXXXXX4410 amt Rs 2,775 sent by post. Due dt 05-12-26.",
+  "time": "2026-12-09T19:36:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "electricity bill by post"
+ },
+ {
+  "id": "bu008",
+  "sender": "VK-VICARE",
+  "body": "Outgoing services on your Vi number 90000 03456 are suspended due to non payment of Rs 799. Pay now to resume.",
+  "time": "2026-11-11T14:41:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "postpaid suspended"
+ },
+ {
+  "id": "bu009",
+  "sender": "VMDGVCL",
+  "body": "DGVCL Cons No XXXXX01234 Bill Dt 02-10-26 Amt 1765 Due Dt 12-10-26",
+  "time": "2026-10-21T14:48:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "bare hyphenless electricity bill"
+ },
+ {
+  "id": "bu010",
+  "sender": "VM-BESCOM-S",
+  "body": "Dear Consumer, your electricity bill for A/c ID XXXXXX4821 for Aug-26 is Rs.1,846.00. Due date 22-09-2026. Pay at example.com/bescom to avoid disconnection. -BESCOM",
+  "time": "2026-10-21T09:46:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "electricity bill generated"
+ },
+ {
+  "id": "bu011",
+  "sender": "DBS",
+  "body": "DBS: GIRO payment of SGD 128.60 to SP SERVICES from a/c ending 4471 was successful.",
+  "time": "2026-11-01T18:49:00+08:00",
+  "country": "SG",
+  "category": "transaction",
+  "contact_name": null,
+  "kind": "hard: SG bank GIRO"
+ },
+ {
+  "id": "bu012",
+  "sender": "VA-POLBAZ-P",
+  "body": "Your car insurance may be expiring soon! Compare 20+ insurers & save upto 85%. example.net/pb",
+  "time": "2026-10-22T09:03:00+05:30",
+  "country": "IN",
+  "category": "promotional",
+  "contact_name": null,
+  "kind": "hard: aggregator selling renewal"
+ },
+ {
+  "id": "bu013",
+  "sender": "Aramex",
+  "body": "Aramex: Shipment XXXXX7710 from du is out for delivery. COD amount AED 0. Share PIN with courier only.",
+  "time": "2026-09-25T09:08:00+04:00",
+  "country": "AE",
+  "category": "delivery",
+  "contact_name": null,
+  "kind": "UAE courier with SIM or router"
+ },
+ {
+  "id": "bu014",
+  "sender": "VA-TTABRD-S",
+  "body": "Tikona: Dear sub, plan 100Mbps renewal dt 01/11. Amt 825. Pls pay to avoid auto discon...",
+  "time": "2026-09-27T15:31:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "truncated broadband renewal"
+ },
+ {
+  "id": "bu015",
+  "sender": "AD-LAZYPY-S",
+  "body": "LazyPay: Rs 2,075 due on 03 Nov. Autopay will pull from your bank.",
+  "time": "2026-09-21T09:52:00+05:30",
+  "country": "IN",
+  "category": "transaction",
+  "contact_name": null,
+  "kind": "hard: pay later due"
+ },
+ {
+  "id": "bu016",
+  "sender": "72345",
+  "body": "VZW Free Msg: Your bill of $96.14 is due 10/22. AutoPay is off. Pay at example.com/vz or reply PMT",
+  "time": "2026-10-14T18:15:00-05:00",
+  "country": "US",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "US wireless bill"
+ },
+ {
+  "id": "bu017",
+  "sender": "CP-CULTFT-S",
+  "body": "cult pass for 90000 05678 expires in 5 days. Renew before 19 Oct to keep your streak.",
+  "time": "2026-09-07T09:44:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "gym membership expiring"
+ },
+ {
+  "id": "bu018",
+  "sender": "CP-BSNLPR-S",
+  "body": "BSNL Diwali offer: recharge Rs 599, get 4G data + 30 days extra validity. Hurry!",
+  "time": "2026-09-01T17:40:00+05:30",
+  "country": "IN",
+  "category": "promotional",
+  "contact_name": null,
+  "kind": "hard: telco offer from -S header"
+ },
+ {
+  "id": "bu019",
+  "sender": "CP-AIRFBR-T",
+  "body": "Airtel Xstream Fiber: we noticed your bill of Rs 942 is unpaid. Services may be barred after 18/10. Already paid? Allow 24 hrs.",
+  "time": "2026-09-20T17:09:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "broadband overdue"
+ },
+ {
+  "id": "bu020",
+  "sender": "VM-KIDZEE-S",
+  "body": "Namaste, Riya ki November fees Rs 3,500 abhi baki hai. Kripya 7 tarikh tak jama karein. -Kidzee",
+  "time": "2026-09-13T14:12:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "Hinglish school fee"
+ },
+ {
+  "id": "bu021",
+  "sender": "AX-CREDIN-S",
+  "body": "CRED: your electricity bill payment of Rs 2,310 to MSEDCL is processing. It may take 2 working days.",
+  "time": "2026-11-18T08:26:00+05:30",
+  "country": "IN",
+  "category": "transaction",
+  "contact_name": null,
+  "kind": "hard: fintech app bill payment"
+ },
+ {
+  "id": "bu022",
+  "sender": "VM-PRSTGE-S",
+  "body": "Prestige Lakeview OWA: Maintenance for Q3 flat B-XX4 is Rs.9,600. Kindly pay by 10th Oct. Late fee Rs 500 after.",
+  "time": "2026-09-10T11:32:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "society maintenance"
+ },
+ {
+  "id": "bu023",
+  "sender": "ROYALMAIL",
+  "body": "Royal Mail: your parcel with your new broadband hub will be delivered today between 11:00 and 13:00.",
+  "time": "2026-11-18T14:25:00+00:00",
+  "country": "GB",
+  "category": "delivery",
+  "contact_name": null,
+  "kind": "UK parcel with hub"
+ },
+ {
+  "id": "bu024",
+  "sender": "AX-SBILIF-S",
+  "body": "Thank you. Premium of Rs 25,000 for SBI Life policy XXXXX128 received on 03-10-26. Receipt emailed.",
+  "time": "2026-09-20T18:49:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "hard: premium received, bank-like name"
+ },
+ {
+  "id": "bu025",
+  "sender": "Monzo",
+  "body": "You paid Octopus Energy £92.00 by Direct Debit. Balance: £XXX.XX",
+  "time": "2026-10-03T13:55:00+00:00",
+  "country": "GB",
+  "category": "transaction",
+  "contact_name": null,
+  "kind": "hard: UK bank direct debit"
+ },
+ {
+  "id": "bu026",
+  "sender": "VM-LICIND-S",
+  "body": "Your LIC policy XXXXX3391 premium of Rs.12,458 is due on 28/10/2026. Grace period 30 days.",
+  "time": "2026-11-17T14:12:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "insurance premium due"
+ },
+ {
+  "id": "bu027",
+  "sender": "Singtel",
+  "body": "Singtel: Your number port-in request is received. SIM will be activated on 12 Oct after 2pm.",
+  "time": "2026-10-31T10:05:00+08:00",
+  "country": "SG",
+  "category": "others",
+  "contact_name": null,
+  "kind": "SG port in"
+ },
+ {
+  "id": "bu028",
+  "sender": "AD-NOBRKR-P",
+  "body": "Society maintenance can now earn you points. Pay rent & maintenance by card on NoBroker. Zero fee for first txn",
+  "time": "2026-09-15T16:19:00+05:30",
+  "country": "IN",
+  "category": "promotional",
+  "contact_name": null,
+  "kind": "hard: maintenance payment promo"
+ },
+ {
+  "id": "bu029",
+  "sender": "BZ-BIGBSK-S",
+  "body": "BB order XXXX992 delivered. Invoice of Rs 1,204.50 has been emailed. Missing items? Tap example.com/bb",
+  "time": "2026-10-30T16:11:00+05:30",
+  "country": "IN",
+  "category": "delivery",
+  "contact_name": null,
+  "kind": "grocery delivered with invoice"
+ },
+ {
+  "id": "bu030",
+  "sender": "VK-KOTAKB-S",
+  "body": "NACH debit of Rs.12,458.00 towards LIC OF INDIA from a/c XX5521 successful. Bal Rs XX,XXX.",
+  "time": "2026-11-01T13:19:00+05:30",
+  "country": "IN",
+  "category": "transaction",
+  "contact_name": null,
+  "kind": "hard: mandate debit for premium"
+ },
+ {
+  "id": "bu031",
+  "sender": "JD-TPDDL",
+  "body": "Reminder!! Your CA No 600XXXX1187 has an outstanding of Rs.3,402. Last date was 10/09/26. Supply is liable to be disconnected without further notice. Ignore if paid.",
+  "time": "2026-09-11T10:27:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "electricity overdue disconnection"
+ },
+ {
+  "id": "bu032",
+  "sender": "24273",
+  "body": "Chase: Your Freedom card statement is ready. Min payment $35.00 due 11/04. Reply STOP to opt out.",
+  "time": "2026-09-14T20:47:00-05:00",
+  "country": "US",
+  "category": "transaction",
+  "contact_name": null,
+  "kind": "hard: US card statement"
+ },
+ {
+  "id": "bu033",
+  "sender": "AD-MYGATE-S",
+  "body": "MyGate: Your society Green Acres raised invoice Rs 3,250 (Maintenance Oct) for flat A-XX2. Due 15 Oct.",
+  "time": "2026-10-14T20:38:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "society invoice via app"
+ },
+ {
+  "id": "bu034",
+  "sender": "JD-HATHWY-S",
+  "body": "Your Hathway internet pack expires in 3 days. Renew to avoid disruption. User ID XXXX221",
+  "time": "2026-10-04T16:10:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "broadband expiring"
+ },
+ {
+  "id": "bu035",
+  "sender": "AX-CROMAR-P",
+  "body": "Mega Sale: ACs from Rs 26,990. Cut your power bill with 5 star inverter models. No cost EMI.",
+  "time": "2026-11-28T10:45:00+05:30",
+  "country": "IN",
+  "category": "promotional",
+  "contact_name": null,
+  "kind": "hard: appliance sale mentioning power bill"
+ },
+ {
+  "id": "bu036",
+  "sender": "VM-HDFCBK-S",
+  "body": "Rs.1,846.00 debited from A/c XX4410 on 20-09-26 to BESCOM via BillPay. Ref XXXXXX8812. Not you? Call 90000 00111",
+  "time": "2026-11-06T08:23:00+05:30",
+  "country": "IN",
+  "category": "transaction",
+  "contact_name": null,
+  "kind": "hard: bank debit for electricity bill"
+ },
+ {
+  "id": "bu037",
+  "sender": "JD-ICLOUD-S",
+  "body": "Your 200 GB storage plan couldn't be renewed. Backups will stop in 7 days unless payment is updated.",
+  "time": "2026-09-27T17:00:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "cloud storage renewal failed"
+ },
+ {
+  "id": "bu038",
+  "sender": "Vodafone",
+  "body": "Vodafone: SIM-only for £12 a month, 100GB. Switch today: example.com/vf Opt out: text STOP",
+  "time": "2026-10-17T10:30:00+00:00",
+  "country": "GB",
+  "category": "promotional",
+  "contact_name": null,
+  "kind": "UK plan sales"
+ },
+ {
+  "id": "bu039",
+  "sender": "BRGAS",
+  "body": "British Gas: Your latest bill of £84.20 is ready to view. We'll collect it by Direct Debit on 18 Oct.",
+  "time": "2026-11-28T17:16:00+00:00",
+  "country": "GB",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "UK energy bill"
+ },
+ {
+  "id": "bu040",
+  "sender": "AD-PNBSMS-S",
+  "body": "A/c XX8830 credited Rs.45,000.00 on 01-10-26 by NEFT. Clr Bal Rs.XXXXX.XX -PNB",
+  "time": "2026-09-04T20:56:00+05:30",
+  "country": "IN",
+  "category": "transaction",
+  "contact_name": null,
+  "kind": "salary credit"
+ },
+ {
+  "id": "bu041",
+  "sender": "VK-TPLAYP-P",
+  "body": "Sirf Rs 99 extra mein HD pack! Aaj hi recharge karein aur 1 mahina free dekhein.",
+  "time": "2026-11-07T13:05:00+05:30",
+  "country": "IN",
+  "category": "promotional",
+  "contact_name": null,
+  "kind": "DTH pack offer"
+ },
+ {
+  "id": "bu042",
+  "sender": "VM-BESCOM-S",
+  "body": "Planned power outage in Indiranagar 2nd Stage on 18-09-26 from 10AM to 4PM for line maintenance. Inconvenience regretted.",
+  "time": "2026-11-22T09:33:00+05:30",
+  "country": "IN",
+  "category": "others",
+  "contact_name": null,
+  "kind": "hard: power cut notice"
+ },
+ {
+  "id": "bu043",
+  "sender": "BZ-ACTOFR-P",
+  "body": "Refer a friend to ACT & get 1 month FREE on your next bill. T&C apply.",
+  "time": "2026-11-29T12:27:00+05:30",
+  "country": "IN",
+  "category": "promotional",
+  "contact_name": null,
+  "kind": "hard: broadband referral"
+ },
+ {
+  "id": "bu044",
+  "sender": "VM-AXISBK-S",
+  "body": "Axis Bank Credit Card XX9912 statement: Total due Rs 14,220.50, Min due Rs 711. Pay by 08-10-26.",
+  "time": "2026-11-06T14:15:00+05:30",
+  "country": "IN",
+  "category": "transaction",
+  "contact_name": null,
+  "kind": "credit card bill due"
+ },
+ {
+  "id": "bu045",
+  "sender": "AX-DISHTV-S",
+  "body": "DishTV VC XXXXXX7741 recharge of Rs.300 successful. Next recharge date 14 Nov.",
+  "time": "2026-09-22T14:04:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "DTH recharge done"
+ },
+ {
+  "id": "bu046",
+  "sender": "AD-MSEDCL-S",
+  "body": "MSEDCL: Consumer No. 1700XXXXX392, bill amt Rs 2310 for SEP26, due dt 28-SEP-26. Pay before due date & get prompt payment discount of Rs 20.",
+  "time": "2026-12-08T11:48:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "electricity bill with discount wording"
+ },
+ {
+  "id": "bu047",
+  "sender": "AD-HPGASC-S",
+  "body": "HP Gas: refill booked on 02-10 has been billed. Bill amt Rs.903. Cylinder will reach you in 2 days.",
+  "time": "2026-11-08T17:14:00+05:30",
+  "country": "IN",
+  "category": "delivery",
+  "contact_name": null,
+  "kind": "hard: gas cylinder billed, on the way"
+ },
+ {
+  "id": "bu048",
+  "sender": "AD-SMARTB-S",
+  "body": "Prepaid smart meter XXXX552: balance Rs -45. Supply will cut at 10AM tomorrow. Recharge now.",
+  "time": "2026-12-09T16:34:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "prepaid meter negative balance"
+ },
+ {
+  "id": "bu049",
+  "sender": "VM-BYJUSP-P",
+  "body": "Fee hike se pehle admission lijiye! NEET 2027 batch, 40% scholarship. Call 90000 07788",
+  "time": "2026-10-13T18:51:00+05:30",
+  "country": "IN",
+  "category": "promotional",
+  "contact_name": null,
+  "kind": "coaching sales"
+ },
+ {
+  "id": "bu050",
+  "sender": "AD-SPOTFY-S",
+  "body": "Premium renewed. We charged Rs 119 for Spotify Individual. Next billing 04/11.",
+  "time": "2026-09-29T18:27:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "streaming renewed"
+ },
+ {
+  "id": "bu051",
+  "sender": "VK-MCDPTX-G",
+  "body": "MCD: Payment of Rs 6,240 received towards property tax, UPIC XXXXXXXX012. Receipt available online.",
+  "time": "2026-12-07T11:19:00+05:30",
+  "country": "IN",
+  "category": "government",
+  "contact_name": null,
+  "kind": "hard: tax payment received"
+ },
+ {
+  "id": "bu052",
+  "sender": "VM-TPLAYI-S",
+  "body": "Tata Play: Balance on Sub ID 10XXXXXX54 is Rs 18. Recharge by 12-10-26 to keep watching.",
+  "time": "2026-10-01T14:50:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "DTH low balance"
+ },
+ {
+  "id": "bu053",
+  "sender": "giffgaff",
+  "body": "Your £10 plan has been renewed. You've got unlimited calls and 15GB till 12 Dec.",
+  "time": "2026-12-04T11:52:00+00:00",
+  "country": "GB",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "UK plan renewed"
+ },
+ {
+  "id": "bu054",
+  "sender": "AX-PHONPE-S",
+  "body": "Payment of Rs.783 to Indraprastha Gas successful from PhonePe. Txn ID TXXXXXXXXX219.",
+  "time": "2026-09-26T16:50:00+05:30",
+  "country": "IN",
+  "category": "transaction",
+  "contact_name": null,
+  "kind": "hard: wallet app bill payment"
+ },
+ {
+  "id": "bu055",
+  "sender": "AD-RYANSC",
+  "body": "Fee receipt: Rs.18,000 received towards Q3 tuition fee of your ward. Regards, Accounts Office",
+  "time": "2026-11-03T14:04:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "school fee received"
+ },
+ {
+  "id": "bu056",
+  "sender": "28849",
+  "body": "ConEd: Payment of $74.02 received for acct ending 0093. Thanks! Reply STOP to end.",
+  "time": "2026-12-03T08:29:00-05:00",
+  "country": "US",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "hard: US utility payment received"
+ },
+ {
+  "id": "bu057",
+  "sender": "DEWA",
+  "body": "DEWA: Scheduled interruption of water supply in Al Barsha 1 on 09/10 from 11PM to 5AM.",
+  "time": "2026-09-04T12:46:00+04:00",
+  "country": "AE",
+  "category": "others",
+  "contact_name": null,
+  "kind": "hard: UAE water interruption"
+ },
+ {
+  "id": "bu058",
+  "sender": "AMEXIN",
+  "body": "Amex: INR 1,061.00 charged to card ending 2005 at ACT FIBERNET on 6 Oct.",
+  "time": "2026-10-31T12:25:00+05:30",
+  "country": "IN",
+  "category": "transaction",
+  "contact_name": null,
+  "kind": "hard: card spend on broadband"
+ },
+ {
+  "id": "bu059",
+  "sender": "VK-ADANIE-S",
+  "body": "We have received Rs.1,275.00 against CA No. 15XXXXX88 on 05-10-2026. Thank you for being a valued customer. Adani Electricity",
+  "time": "2026-09-25T19:49:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "hard: payment received by biller"
+ },
+ {
+  "id": "bu060",
+  "sender": "BZ-BSESRP-S",
+  "body": "Priya ji, aapka BSES bill Rs 960 ka ban gaya hai. CA: XXXXX7712. Antim tithi 17-10-2026. Samay par bhugtan karein.",
+  "time": "2026-11-17T13:52:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "Hinglish electricity bill"
+ },
+ {
+  "id": "bu061",
+  "sender": "VM-EDUNXT-S",
+  "body": "Reminder: hostel & mess fee pending Rs 31,000. Pay through ERP portal before exam form closes. -St. Xavier College",
+  "time": "2026-10-28T20:20:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "college hostel fee"
+ },
+ {
+  "id": "bu062",
+  "sender": "88022",
+  "body": "T-Mobile Deals: Add a line, get the phone on us w/ eligible plan. Reply STOP to quit",
+  "time": "2026-10-15T14:13:00-05:00",
+  "country": "US",
+  "category": "promotional",
+  "contact_name": null,
+  "kind": "US add-a-line offer"
+ },
+ {
+  "id": "bu063",
+  "sender": "VK-IGLDEL-S",
+  "body": "IGL technician will visit on 24-09 between 2-5 PM for annual safety check of your PNG connection. No charge.",
+  "time": "2026-09-11T11:45:00+05:30",
+  "country": "IN",
+  "category": "others",
+  "contact_name": null,
+  "kind": "service visit"
+ },
+ {
+  "id": "bu064",
+  "sender": "CP-URBNCO-S",
+  "body": "Job done! AC service completed by Ramesh. Estimated bill Rs 1,299, pay the professional after checking. Rate us example.com/uc",
+  "time": "2026-09-14T11:52:00+05:30",
+  "country": "IN",
+  "category": "others",
+  "contact_name": null,
+  "kind": "repair done with estimated bill"
+ },
+ {
+  "id": "bu065",
+  "sender": "BZ-APOLLO-S",
+  "body": "Appt confirmed: Dr. Mehta, 26 Sep 11:15 AM, Apollo Clinic HSR. Carry previous reports & bills.",
+  "time": "2026-10-31T11:21:00+05:30",
+  "country": "IN",
+  "category": "others",
+  "contact_name": null,
+  "kind": "hard: clinic appointment"
+ },
+ {
+  "id": "bu066",
+  "sender": "VM-INDANE-S",
+  "body": "Your LPG refill (Cash Memo XXXXX21) is out for delivery today. Amount payable Rs 853.00. DAC XXXX. -Indane",
+  "time": "2026-10-14T11:29:00+05:30",
+  "country": "IN",
+  "category": "delivery",
+  "contact_name": null,
+  "kind": "hard: gas cylinder out for delivery"
+ },
+ {
+  "id": "bu067",
+  "sender": "VM-AMZPAY-S",
+  "body": "Rs 420 added to Amazon Pay balance as refund for your cancelled DTH recharge.",
+  "time": "2026-11-01T18:39:00+05:30",
+  "country": "IN",
+  "category": "transaction",
+  "contact_name": null,
+  "kind": "hard: wallet refund for recharge"
+ },
+ {
+  "id": "bu068",
+  "sender": "VM-AIRTEL-P",
+  "body": "Unlimited 5G + Netflix at just Rs 449! Recharge now on the Thanks app: example.com/offer T&C",
+  "time": "2026-11-18T08:01:00+05:30",
+  "country": "IN",
+  "category": "promotional",
+  "contact_name": null,
+  "kind": "recharge offer"
+ },
+ {
+  "id": "bu069",
+  "sender": "VK-HOTSTR-S",
+  "body": "Your JioHotstar Super subscription ends on 30 Sep. Renew to continue streaming.",
+  "time": "2026-11-01T19:08:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "streaming expiring"
+ },
+ {
+  "id": "bu070",
+  "sender": "JD-PAYTMB-S",
+  "body": "Your recharge of Rs 299 for 90000 03456 failed. Money Rs 299 will be refunded to your Paytm wallet in 24 hrs.",
+  "time": "2026-10-15T18:58:00+05:30",
+  "country": "IN",
+  "category": "transaction",
+  "contact_name": null,
+  "kind": "hard: failed recharge payment"
+ },
+ {
+  "id": "bu071",
+  "sender": "AD-INDIGO-S",
+  "body": "6E XXX BLR-DEL on 03Nov: web check-in is open. Boarding gate closes 25 min before departure.",
+  "time": "2026-09-11T19:16:00+05:30",
+  "country": "IN",
+  "category": "others",
+  "contact_name": null,
+  "kind": "flight checkin"
+ },
+ {
+  "id": "bu072",
+  "sender": "Telekom",
+  "body": "Telekom Angebot: Jetzt DSL wechseln, 6 Monate nur 19,95 EUR. Infos: example.com/dsl",
+  "time": "2026-09-16T14:37:00+01:00",
+  "country": "DE",
+  "category": "promotional",
+  "contact_name": null,
+  "kind": "German DSL offer"
+ },
+ {
+  "id": "bu073",
+  "sender": "AX-DJBGOV-G",
+  "body": "Delhi Jal Board: Water bill waiver scheme for arrears open till 31-12-26. Pay principal, LPSC waived. KNo XXXXXX4409",
+  "time": "2026-12-01T20:48:00+05:30",
+  "country": "IN",
+  "category": "government",
+  "contact_name": null,
+  "kind": "hard: government water dues scheme"
+ },
+ {
+  "id": "bu074",
+  "sender": "AX-UPPCL-S",
+  "body": "प्रिय उपभोक्ता, खाता संख्या XXXXXX5540 का बिजली बिल रु 1432 है। अंतिम तिथि 25/10/2026 है। कृपया समय पर भुगतान करें।",
+  "time": "2026-09-26T16:09:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "Hindi electricity bill"
+ },
+ {
+  "id": "bu075",
+  "sender": "9000008123",
+  "body": "Bhaiya aapka fridge theek ho gaya hai, bill 850 hua. Shaam ko aa jaiye lene. - Raju Electronics",
+  "time": "2026-09-23T15:24:00+05:30",
+  "country": "IN",
+  "category": "others",
+  "contact_name": null,
+  "kind": "hard: shop person mobile message"
+ },
+ {
+  "id": "bu076",
+  "sender": "CP-GUJGAS-S",
+  "body": "Gujarat Gas: Customer XXXXXX44, invoice 1,012.00 due 14.11.26. Pay via any UPI app or our website.",
+  "time": "2026-11-21T13:40:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "gas bill mentioning UPI"
+ },
+ {
+  "id": "bu077",
+  "sender": "VI-ViCARE-S",
+  "body": "Aapka pack kal khatam ho raha hai. Rs 299 se recharge karein aur sewa jari rakhein. Number 90000 03456",
+  "time": "2026-09-12T20:19:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "Hinglish pack expiring"
+ },
+ {
+  "id": "bu078",
+  "sender": "BZ-HDFCBK-S",
+  "body": "ALERT: Your HDFC Bank Credit Card bill of Rs.6,310 is OVERDUE. Late charges apply. Pay immediately.",
+  "time": "2026-10-21T15:54:00+05:30",
+  "country": "IN",
+  "category": "transaction",
+  "contact_name": null,
+  "kind": "card overdue"
+ },
+ {
+  "id": "bu079",
+  "sender": "BP-BSNLMB-S",
+  "body": "BSNL: Your prepaid validity expired on 01-10-2026. Recharge within 7 days to retain your number 90000 04567.",
+  "time": "2026-10-22T20:41:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "prepaid validity expired"
+ },
+ {
+  "id": "bu080",
+  "sender": "ADPSPCL",
+  "body": "PSPCL: bill for A/c 30XXXXXX11 Rs.2,940 due 24/09/26. Surcharge after due date.",
+  "time": "2026-09-11T20:22:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "hyphenless electricity bill"
+ },
+ {
+  "id": "bu081",
+  "sender": "BT-YTPREM-S",
+  "body": "Your family plan payment of Rs 299 was declined. We'll retry in 3 days; update billing to avoid losing Premium.",
+  "time": "2026-09-21T10:54:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "subscription declined card"
+ },
+ {
+  "id": "bu082",
+  "sender": "JM-DTHSUP-S",
+  "body": "Complaint no XXXXX440 for no signal is resolved. If issue persists reply NO. -Tata Play",
+  "time": "2026-09-17T08:28:00+05:30",
+  "country": "IN",
+  "category": "others",
+  "contact_name": null,
+  "kind": "complaint resolved"
+ },
+ {
+  "id": "bu083",
+  "sender": "VK-ZOMATO-S",
+  "body": "Your order from Meghana Foods is on the way. Bill total Rs 642. Rider Imran will reach in 18 min.",
+  "time": "2026-09-20T18:04:00+05:30",
+  "country": "IN",
+  "category": "delivery",
+  "contact_name": null,
+  "kind": "hard: food order with bill"
+ },
+ {
+  "id": "bu084",
+  "sender": "VK-ASIANT-S",
+  "body": "Asianet: your cable + net plan for Sub Code XXXXX18 ends on 22/11. Amt Rs 699. Pay to your operator or online.",
+  "time": "2026-10-30T19:11:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "cable broadband renewal"
+ },
+ {
+  "id": "bu085",
+  "sender": "JD-ACTFBR-S",
+  "body": "Thank you for your interest. New connection request SR XXXXX901 registered. Our executive will call you.",
+  "time": "2026-09-19T18:26:00+05:30",
+  "country": "IN",
+  "category": "others",
+  "contact_name": null,
+  "kind": "new connection request"
+ },
+ {
+  "id": "bu086",
+  "sender": "AD-TRAFPL-G",
+  "body": "Challan No KA XXXXXXXX881 of Rs 500 issued for vehicle KA01XX1234 (signal jumping). Pay at example.com/echallan",
+  "time": "2026-11-16T16:05:00+05:30",
+  "country": "IN",
+  "category": "government",
+  "contact_name": null,
+  "kind": "traffic challan"
+ },
+ {
+  "id": "bu087",
+  "sender": "JX-NETFLX-S",
+  "body": "Your Netflix payment didn't go through. Update your payment details to keep watching: example.com/nf",
+  "time": "2026-11-24T13:58:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "hard: subscription payment failed"
+ },
+ {
+  "id": "bu088",
+  "sender": "JD-JIOPRM-P",
+  "body": "Upgrade to JioFiber 300 Mbps at Rs 1499/m. 15 OTT apps free. Book today example.net/jf",
+  "time": "2026-09-20T17:21:00+05:30",
+  "country": "IN",
+  "category": "promotional",
+  "contact_name": null,
+  "kind": "plan upgrade"
+ },
+ {
+  "id": "bu089",
+  "sender": "EE",
+  "body": "EE: Your monthly bill is £32.00 and will be taken on or around 3 November. View it: example.com/ee",
+  "time": "2026-11-10T10:14:00+00:00",
+  "country": "GB",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "UK mobile bill"
+ },
+ {
+  "id": "bu090",
+  "sender": "VM-IDFCFB-S",
+  "body": "Autopay alert: Rs 1499 will be debited from your IDFC FIRST a/c on 12-12-26 for Amazon Prime mandate.",
+  "time": "2026-09-03T08:14:00+05:30",
+  "country": "IN",
+  "category": "transaction",
+  "contact_name": null,
+  "kind": "hard: bank mandate pre-debit notice"
+ },
+ {
+  "id": "bu091",
+  "sender": "TM-DMARTX",
+  "body": "Weekend dhamaka at StarBazaar!! Atta, oil, detergent upto 50% off. Show this SMS at billing counter.",
+  "time": "2026-12-02T19:05:00+05:30",
+  "country": "IN",
+  "category": "promotional",
+  "contact_name": null,
+  "kind": "retail sale with billing word"
+ },
+ {
+  "id": "bu092",
+  "sender": "JM-DJBWTR",
+  "body": "Delhi Jal Board: KNo XXXXXX4409 bill of Rs 1,020 is overdue. LPSC will be levied. Pay online example.net/djb",
+  "time": "2026-09-14T16:59:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "water overdue"
+ },
+ {
+  "id": "bu093",
+  "sender": "VK-GPAYIN",
+  "body": "You paid ₹650.00 to Sharma Cable Network using UPI. UPI Ref XXXXXXXX5567",
+  "time": "2026-12-05T10:22:00+05:30",
+  "country": "IN",
+  "category": "transaction",
+  "contact_name": null,
+  "kind": "hard: UPI to cable operator"
+ },
+ {
+  "id": "bu094",
+  "sender": "VM-BAJAJF-S",
+  "body": "EMI of Rs 3,499 for Loan A/c XXXXXX771 is due on 02-10-26. Keep sufficient balance. Bajaj Finserv",
+  "time": "2026-10-26T11:19:00+05:30",
+  "country": "IN",
+  "category": "transaction",
+  "contact_name": null,
+  "kind": "hard: loan EMI due"
+ },
+ {
+  "id": "bu095",
+  "sender": "Etisalat",
+  "body": "Get 10GB weekend data for only AED 25. Dial *170# to subscribe. To opt out send STOP",
+  "time": "2026-09-28T08:28:00+04:00",
+  "country": "AE",
+  "category": "promotional",
+  "contact_name": null,
+  "kind": "UAE data offer"
+ },
+ {
+  "id": "bu096",
+  "sender": "VM-PRSTGE-S",
+  "body": "Residents: AGM on Sunday 11 AM at clubhouse. Agenda incl. maintenance charges revision. -Secretary",
+  "time": "2026-10-03T11:37:00+05:30",
+  "country": "IN",
+  "category": "others",
+  "contact_name": null,
+  "kind": "hard: society meeting"
+ },
+ {
+  "id": "bu097",
+  "sender": "VMUIDAIG",
+  "body": "Aadhaar update reminder: documents in Aadhaar issued 10+ years ago should be updated. Visit nearest centre.",
+  "time": "2026-10-08T16:33:00+05:30",
+  "country": "IN",
+  "category": "government",
+  "contact_name": null,
+  "kind": "hyphenless G advisory"
+ },
+ {
+  "id": "bu098",
+  "sender": "TX-PRIMEV-S",
+  "body": "Your Prime membership will auto-renew on 12-12-26 for Rs.1499. Manage at example.com/prime",
+  "time": "2026-10-01T18:00:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "subscription auto renew"
+ },
+ {
+  "id": "bu099",
+  "sender": "VM-JIOSVC-S",
+  "body": "Hurry! Only 2 days left. Your annual plan on 90000 06789 ends 30-12. Rs 3599 recharge continues your benefits.",
+  "time": "2026-10-12T12:25:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "expiry with sales tone"
+ },
+ {
+  "id": "bu100",
+  "sender": "AD-SWIGYP-P",
+  "body": "Your bill, halved. 50% off up to Rs 100 on orders tonight. Code HALF",
+  "time": "2026-11-09T15:09:00+05:30",
+  "country": "IN",
+  "category": "promotional",
+  "contact_name": null,
+  "kind": "hard: food offer with bill word"
+ },
+ {
+  "id": "bu101",
+  "sender": "VI-ViCARE-S",
+  "body": "Low balance! Main bal Rs 1.20. Dear customer pls recharge to make calls.",
+  "time": "2026-09-17T09:02:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "prepaid low balance"
+ },
+ {
+  "id": "bu102",
+  "sender": "VK-DPSRKP-S",
+  "body": "Dear Parent, Term 2 fee of Rs 42,500 for Aarav (Adm XXX77) is due by 10-10-2026. Fine Rs 50/day thereafter.",
+  "time": "2026-12-04T14:02:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "school fee due"
+ },
+ {
+  "id": "bu103",
+  "sender": "BP-CANBNK-S",
+  "body": "आपके खाते XX3301 से रु 640.00 TNEB बिजली बिल हेतु डेबिट किए गए। शेष रु XXXX। -केनरा बैंक",
+  "time": "2026-10-29T19:18:00+05:30",
+  "country": "IN",
+  "category": "transaction",
+  "contact_name": null,
+  "kind": "hard: Hindi bank debit for power bill"
+ },
+ {
+  "id": "bu104",
+  "sender": "JD-BLUDRT-S",
+  "body": "Shipment XXXXXX4481 containing your Airtel SIM is out for delivery. Keep ID proof ready.",
+  "time": "2026-11-14T16:49:00+05:30",
+  "country": "IN",
+  "category": "delivery",
+  "contact_name": null,
+  "kind": "hard: courier with SIM"
+ },
+ {
+  "id": "bu105",
+  "sender": "THAMESWTR",
+  "body": "Thames Water: we haven't received your payment of £46.75. Please pay now to avoid further action. example.net/tw",
+  "time": "2026-10-24T16:33:00+00:00",
+  "country": "GB",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "UK water overdue"
+ },
+ {
+  "id": "bu106",
+  "sender": "StarHub",
+  "body": "Re-contract now & get a $100 bill rebate + free router upgrade. Ends 31 Oct. T&Cs: example.net/sh",
+  "time": "2026-09-17T17:04:00+08:00",
+  "country": "SG",
+  "category": "promotional",
+  "contact_name": null,
+  "kind": "hard: SG re-contract rebate"
+ },
+ {
+  "id": "bu107",
+  "sender": "AX-ACKOIN-S",
+  "body": "Your bike insurance with ACKO lapsed yesterday. Renew today, no inspection needed. Policy XXXX991",
+  "time": "2026-09-20T16:56:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "insurance lapsed"
+ },
+ {
+  "id": "bu108",
+  "sender": "VK-EXCITL-S",
+  "body": "Dear user, you have consumed 100% of your FUP limit. Speed now 2 Mbps till 01-11-26. -Excitel",
+  "time": "2026-11-05T08:19:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "broadband data limit"
+ },
+ {
+  "id": "bu109",
+  "sender": "Vodafone",
+  "body": "Vodafone: Ihre Rechnung über 39,99 EUR ist online. Abbuchung am 15.10.2026.",
+  "time": "2026-10-27T11:07:00+01:00",
+  "country": "DE",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "German mobile bill"
+ },
+ {
+  "id": "bu110",
+  "sender": "CP-TORRNT-S",
+  "body": "Autopay successful: Torrent Power has collected Rs.2,089 for service no XXXX3310 through the AutoPay you set up with us. No action needed.",
+  "time": "2026-11-17T08:04:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "autopay by biller"
+ },
+ {
+  "id": "bu111",
+  "sender": "Etisalat",
+  "body": "Dear customer, we received AED 210.00 for account 05X XXX 4471. Thank you.",
+  "time": "2026-12-09T10:33:00+04:00",
+  "country": "AE",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "hard: UAE telco payment received"
+ },
+ {
+  "id": "bu112",
+  "sender": "VA-CESCLT-S",
+  "body": "CESC e-bill for Cust ID XXXXX90214 (Oct 2026) sent to your registered email. Net payable Rs 1188, rebate date 04-11-26.",
+  "time": "2026-09-23T10:24:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "e-bill sent"
+ },
+ {
+  "id": "bu113",
+  "sender": "JX-FASTAG-S",
+  "body": "FASTag recharge of Rs.500 successful for KA01XX1234. Wallet bal Rs 642. - IDFC FIRST Bank",
+  "time": "2026-10-31T18:33:00+05:30",
+  "country": "IN",
+  "category": "transaction",
+  "contact_name": null,
+  "kind": "hard: FASTag recharge"
+ },
+ {
+  "id": "bu114",
+  "sender": "DEWA",
+  "body": "DEWA: Bill for account XXXXXX3102, month Sep 2026, is AED 412.35. Due date 30/09/2026.",
+  "time": "2026-12-02T10:03:00+04:00",
+  "country": "AE",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "UAE utility bill"
+ },
+ {
+  "id": "bu115",
+  "sender": "VM-IRCTCS-S",
+  "body": "PNR 45XXXXXX12, Trn 12627, DOJ 14-10-26, B2 34 CNF. Happy journey.",
+  "time": "2026-11-11T09:03:00+05:30",
+  "country": "IN",
+  "category": "others",
+  "contact_name": null,
+  "kind": "train ticket"
+ },
+ {
+  "id": "bu116",
+  "sender": "VM-ZEEFIV-S",
+  "body": "ZEE5: pack expired!! Aapka subscription khatam. Dobara shuru karein example.net/z5",
+  "time": "2026-10-12T19:38:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "subscription expired"
+ },
+ {
+  "id": "bu117",
+  "sender": "VM-BBMPTX-G",
+  "body": "BBMP: Property tax for PID XXX-XX-219 for FY 2026-27 is pending Rs 4,812. Pay before 30-11-26 to avoid penalty.",
+  "time": "2026-11-06T17:03:00+05:30",
+  "country": "IN",
+  "category": "government",
+  "contact_name": null,
+  "kind": "property tax due"
+ },
+ {
+  "id": "bu118",
+  "sender": "AD-ICICIT-T",
+  "body": "INR 588.82 spent on ICICI Bank Card XX7003 on 12-Sep-26 at AIRTEL POSTPAID. Avl Lmt INR 84,120.",
+  "time": "2026-11-11T16:14:00+05:30",
+  "country": "IN",
+  "category": "transaction",
+  "contact_name": null,
+  "kind": "hard: card spend on postpaid"
+ },
+ {
+  "id": "bu119",
+  "sender": "AD-BWSSBK-S",
+  "body": "No water supply on 21st Sep in Wards 80-82 due to pipeline repair. Please store water.",
+  "time": "2026-12-09T09:48:00+05:30",
+  "country": "IN",
+  "category": "others",
+  "contact_name": null,
+  "kind": "water supply notice"
+ },
+ {
+  "id": "bu120",
+  "sender": "VM-JIOSVC-S",
+  "body": "Your new Jio SIM for 90000 02222 is now active. Restart your phone to use services. Recharge not required for 24 hrs.",
+  "time": "2026-11-11T08:58:00+05:30",
+  "country": "IN",
+  "category": "others",
+  "contact_name": null,
+  "kind": "hard: SIM activation"
+ },
+ {
+  "id": "bu121",
+  "sender": "TM-MGLGAS-S",
+  "body": "MGL reminder: gas bill Rs 645 for CA XXXX5521 unpaid. Kindly pay by 30 Sep to continue uninterrupted supply.",
+  "time": "2026-10-02T11:15:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "piped gas reminder"
+ },
+ {
+  "id": "bu122",
+  "sender": "OPENREACH",
+  "body": "Openreach: your engineer is booked for Tue 6 Oct, 8am-1pm, to install your new line. Someone over 18 must be in.",
+  "time": "2026-10-06T08:43:00+00:00",
+  "country": "GB",
+  "category": "others",
+  "contact_name": null,
+  "kind": "UK install visit"
+ },
+ {
+  "id": "bu123",
+  "sender": "CP-SIMPLP-S",
+  "body": "Your Simpl bill of Rs 1,140 is due today. Pay to avoid late fee & keep 1-tap checkout.",
+  "time": "2026-12-08T09:40:00+05:30",
+  "country": "IN",
+  "category": "transaction",
+  "contact_name": null,
+  "kind": "hard: pay later bill"
+ },
+ {
+  "id": "bu124",
+  "sender": "Sparkasse",
+  "body": "Sparkasse: Lastschrift 39,99 EUR Vodafone GmbH von Konto XX4402 gebucht.",
+  "time": "2026-11-04T15:43:00+01:00",
+  "country": "DE",
+  "category": "transaction",
+  "contact_name": null,
+  "kind": "hard: German bank debit"
+ },
+ {
+  "id": "bu125",
+  "sender": "du",
+  "body": "Your du Home bill of AED 389.00 is overdue. Please pay to avoid service suspension.",
+  "time": "2026-11-11T08:28:00+04:00",
+  "country": "AE",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "UAE broadband overdue"
+ },
+ {
+  "id": "bu126",
+  "sender": "BP-STARHI-S",
+  "body": "Star Health: Renewal premium Rs 18,230 for policy XXXXXX/01 falls due 20 Dec. Ignore if paid.",
+  "time": "2026-12-07T09:04:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "health premium due"
+ },
+ {
+  "id": "bu127",
+  "sender": "SPGroup",
+  "body": "SP: Your utilities bill of $128.60 for Oct is ready. GIRO deduction on 25 Oct.",
+  "time": "2026-10-27T13:33:00+08:00",
+  "country": "SG",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "SG utilities bill"
+ },
+ {
+  "id": "bu128",
+  "sender": "BZ-AIRDTH-S",
+  "body": "Oops! Your Digital TV account has run out of balance. Channels stopped. Customer ID 30XXXXXX12",
+  "time": "2026-11-18T16:37:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "DTH balance exhausted"
+ },
+ {
+  "id": "bu129",
+  "sender": "JD-HDFCLI-S",
+  "body": "HDFC Life: Premium for policy XXXX7810 not received. Policy will LAPSE on 05-11-26. Pay now: example.com/hl",
+  "time": "2026-11-17T16:44:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "premium overdue lapse"
+ },
+ {
+  "id": "bu130",
+  "sender": "32665",
+  "body": "Xfinity: Outage in your area is resolved. Restart your modem if you're still offline.",
+  "time": "2026-09-26T19:49:00-05:00",
+  "country": "US",
+  "category": "others",
+  "contact_name": null,
+  "kind": "US outage resolved"
+ },
+ {
+  "id": "bu131",
+  "sender": "Singtel",
+  "body": "Singtel: You've used 100% of your local data. Extra usage charged at $10.70/GB, capped. Manage at example.com/st",
+  "time": "2026-10-06T15:43:00+08:00",
+  "country": "SG",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "SG data used up"
+ },
+ {
+  "id": "bu132",
+  "sender": "VK-NOBRKR-S",
+  "body": "Receipt: Rs 4,100 received by Sai Residency Association for flat 3XX maintenance. Download receipt example.net/r/9k",
+  "time": "2026-11-05T17:06:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "hard: maintenance received"
+ },
+ {
+  "id": "bu133",
+  "sender": "AD-HMWSSB-S",
+  "body": "Thank u. HMWSSB recd Rs 420/- towards CAN XXXXX883 vide rcpt no 77XXXX on 02/11/26.",
+  "time": "2026-11-01T16:39:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "hard: water payment receipt"
+ },
+ {
+  "id": "bu134",
+  "sender": "JD-JIOFBR-S",
+  "body": "JioFiber ID XXXXXXXX3321: Your postpaid statement of Rs 1,178.82 is ready. Pay by 25-Oct.",
+  "time": "2026-10-02T19:55:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "statement wording, broadband"
+ },
+ {
+  "id": "bu135",
+  "sender": "BZ-ITDEPT-G",
+  "body": "Your ITR for AY 2026-27 has been processed u/s 143(1). Check your registered email for the intimation.",
+  "time": "2026-11-06T12:25:00+05:30",
+  "country": "IN",
+  "category": "government",
+  "contact_name": null,
+  "kind": "income tax processed"
+ },
+ {
+  "id": "bu136",
+  "sender": "JD-BSNLGV-G",
+  "body": "सरकारी सूचना: साइबर ठगी से बचें। बिजली कटने के नाम पर आए फर्जी कॉल या लिंक पर भरोसा न करें।",
+  "time": "2026-11-11T11:27:00+05:30",
+  "country": "IN",
+  "category": "government",
+  "contact_name": null,
+  "kind": "hard: Hindi fraud advisory"
+ },
+ {
+  "id": "bu137",
+  "sender": "AX-DPSRKP-S",
+  "body": "School will remain closed tomorrow due to heavy rain. Online classes as per timetable.",
+  "time": "2026-10-28T10:20:00+05:30",
+  "country": "IN",
+  "category": "others",
+  "contact_name": null,
+  "kind": "school closure"
+ },
+ {
+  "id": "bu138",
+  "sender": "AT-AIRTEL-S",
+  "body": "Payment of Rs 588.82 received for your Airtel mobile 90000 01234 on 12-Sep. Txn ID XXXX8821.",
+  "time": "2026-10-24T10:04:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "hard: telco payment received with txn id"
+ },
+ {
+  "id": "bu139",
+  "sender": "VA-SUNDTH",
+  "body": "Sun Direct: pack validity mudiyum naal 16-10-2026. Smart card XXXXX4432. Recharge seiyavum.",
+  "time": "2026-10-21T15:32:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "Tamil English DTH expiry"
+ },
+ {
+  "id": "bu140",
+  "sender": "AIRTEL",
+  "body": "Your Airtel Postpaid bill for 90000 01234 is Rs.588.82, due on 14-Sep-26. View bill: example.com/at",
+  "time": "2026-10-11T09:14:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "postpaid bill"
+ },
+ {
+  "id": "bu141",
+  "sender": "AX-PHONPE-P",
+  "body": "Bill due? Pay DTH recharge via PhonePe, win rewards up to Rs 200.",
+  "time": "2026-11-25T12:06:00+05:30",
+  "country": "IN",
+  "category": "promotional",
+  "contact_name": null,
+  "kind": "hard: bill payment cashback"
+ },
+ {
+  "id": "bu142",
+  "sender": "VM-MTNLDL",
+  "body": "MTNL Delhi: payment of Rs.354.00 for tel no 2XXX8810 received. Thanks.",
+  "time": "2026-10-25T09:14:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "hard: landline payment received"
+ },
+ {
+  "id": "bu143",
+  "sender": "VK-APSPDC-S",
+  "body": "APSPDCL: Service no XXXXXXXX7781, units 212, bill Rs 1,390, due 09-11-2026.",
+  "time": "2026-09-28T19:25:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "electricity units bill"
+ },
+ {
+  "id": "bu144",
+  "sender": "JX-JIOPAY-S",
+  "body": "Recharge successful! Rs.349 plan activated on Jio number 90000 02222. Validity 28 days, 2GB/day.",
+  "time": "2026-10-09T10:05:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "recharge done"
+ },
+ {
+  "id": "bu145",
+  "sender": "AD-PAYTMO",
+  "body": "Pay your electricity bill on Paytm & get flat Rs 50 cashback! Use code BIJLI50. Due date aane se pehle try karein",
+  "time": "2026-12-09T10:38:00+05:30",
+  "country": "IN",
+  "category": "promotional",
+  "contact_name": null,
+  "kind": "hard: cashback on bill payment, no -P"
+ },
+ {
+  "id": "bu146",
+  "sender": "JX-HDFCLF-P",
+  "body": "Secure your family with 1 Cr term cover at premium of Rs 490/month*. Get quote example.com/term",
+  "time": "2026-12-01T18:58:00+05:30",
+  "country": "IN",
+  "category": "promotional",
+  "contact_name": null,
+  "kind": "insurance sales with premium"
+ },
+ {
+  "id": "bu147",
+  "sender": "BT-BSNLLL-S",
+  "body": "Landline 0XX-2XXX5678 bill for Sep 2026: Rs 471. Pay by 21/10/26. BSNL",
+  "time": "2026-11-24T14:14:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "landline bill"
+ },
+ {
+  "id": "bu148",
+  "sender": "VM-BWSSBK-S",
+  "body": "BWSSB water bill: RR No E-XXXX21, amount Rs.512, due 15-10-2026. Water connection will be disconnected if unpaid.",
+  "time": "2026-09-19T12:19:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "water bill due"
+ },
+ {
+  "id": "bu149",
+  "sender": "VM-KSEBOF-S",
+  "body": "KSEB: Disconnection notice. Consumer 11XXXXXXXX906 has arrears of Rs 874. Supply will be disconnected on or after 29-10-26.",
+  "time": "2026-09-18T15:58:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "utility disconnection warning"
+ },
+ {
+  "id": "bu150",
+  "sender": "AX-AIRTEL-S",
+  "body": "We are facing a network issue in your area. Our team is on it; expected restoration by 6 PM.",
+  "time": "2026-09-29T20:44:00+05:30",
+  "country": "IN",
+  "category": "others",
+  "contact_name": null,
+  "kind": "network outage"
+ },
+ {
+  "id": "bu151",
+  "sender": "VM-ADNGAS-T",
+  "body": "Payment of Rs.910 towards your Adani Total Gas bill (CRN XXXXX312) has been received. Thank you!",
+  "time": "2026-09-13T14:47:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "hard: piped gas payment received"
+ },
+ {
+  "id": "bu152",
+  "sender": "AX-DLHVRY-S",
+  "body": "Your ACT router is arriving today by 8 PM. Delhivery agent will call. Track example.net/t/88",
+  "time": "2026-11-02T10:46:00+05:30",
+  "country": "IN",
+  "category": "delivery",
+  "contact_name": null,
+  "kind": "courier with router"
+ },
+ {
+  "id": "bu153",
+  "sender": "VM-BOBTXN-S",
+  "body": "Rs 2,000 withdrawn from ATM using card XX1102 on 14/10. If not done by you block card now.",
+  "time": "2026-11-25T11:49:00+05:30",
+  "country": "IN",
+  "category": "transaction",
+  "contact_name": null,
+  "kind": "ATM withdrawal"
+ },
+ {
+  "id": "bu154",
+  "sender": "AD-ACTFBR-S",
+  "body": "Hi! Invoice INV-XX8812 of Rs 1,061 for your ACT broadband is generated. Due: 07 Oct. Autodebit not set.",
+  "time": "2026-09-21T20:03:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "broadband invoice"
+ },
+ {
+  "id": "bu155",
+  "sender": "VK-MSEDCL-S",
+  "body": "Meter reading for consumer XXXXX392 will be taken on 02-10. Kindly keep premises accessible.",
+  "time": "2026-10-26T16:47:00+05:30",
+  "country": "IN",
+  "category": "others",
+  "contact_name": null,
+  "kind": "hard: meter reading visit"
+ },
+ {
+  "id": "bu156",
+  "sender": "JD-JIOINF-S",
+  "body": "Your Jio plan expires today at 23:59 hrs. Recharge now to enjoy uninterrupted services on 90000 02222.",
+  "time": "2026-10-22T13:47:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "plan expiring today"
+ },
+ {
+  "id": "bu157",
+  "sender": "VK-IGLDEL-S",
+  "body": "IGL: Your PNG bill for BP XXXXXX2201 is Rs.783.45, due on 19-09-2026. Submit self meter reading next cycle at example.com/igl",
+  "time": "2026-10-24T11:20:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "piped gas bill"
+ },
+ {
+  "id": "bu158",
+  "sender": "EmiratesNBD",
+  "body": "AED 412.35 has been debited from a/c XXX210XXX for DEWA bill payment.",
+  "time": "2026-10-16T13:26:00+04:00",
+  "country": "AE",
+  "category": "transaction",
+  "contact_name": null,
+  "kind": "hard: UAE bank bill debit"
+ },
+ {
+  "id": "bu159",
+  "sender": "VM-ICICIL-S",
+  "body": "ICICI Lombard: Motor policy XXXX/55XX for KA01XX1234 expires on 09-10-2026. Renew to stay covered and keep your 35% NCB.",
+  "time": "2026-09-12T20:19:00+05:30",
+  "country": "IN",
+  "category": "bills",
+  "contact_name": null,
+  "kind": "insurance renewal"
+ },
+ {
+  "id": "bu160",
+  "sender": "VK-SBIUPI",
+  "body": "Dear UPI user A/C X2291 debited by 349.0 on date 05Oct26 trf to MOBILE RECHARGE HUB Refno XXXXXX4402 -SBI",
+  "time": "2026-10-17T08:19:00+05:30",
+  "country": "IN",
+  "category": "transaction",
+  "contact_name": null,
+  "kind": "hard: UPI to recharge shop"
+ }
+]

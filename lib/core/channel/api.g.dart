@@ -311,7 +311,8 @@ enum Chip {
   otp,
   promotional,
   government,
-  others;
+  others,
+  bills;
 }
 
 enum SenderKind {
@@ -625,7 +626,7 @@ class ChipCount {
 
   int unreadChats;
 
-  /// 0 keeps Government hidden.
+  /// 0 keeps Bills and Government hidden.
   int totalChats;
 
   List<Object?> _toList() {

@@ -775,7 +775,7 @@ class _PickSheet extends StatelessWidget {
     child: Wrap(
       spacing: MsgSpace.sm,
       children: [
-        for (final c in Chip.values)
+        for (final c in chipLabels.keys)
           if (c != Chip.all) MsgChip(label: chipLabels[c]!, showCheck: false, onTap: () => Navigator.of(context).pop(c)),
       ],
     ),

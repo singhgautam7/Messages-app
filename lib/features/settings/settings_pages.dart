@@ -296,7 +296,7 @@ class ChipsPage extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: MsgSpace.lg),
-        const MsgInfoLine(text: 'Government stays hidden until its first message.'),
+        const MsgInfoLine(text: 'Bills and Government stay hidden until their first message.'),
       ],
     );
   }

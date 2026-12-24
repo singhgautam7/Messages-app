@@ -660,6 +660,7 @@ class Notifier(
                 NotificationChannel(PERSONAL, string(R.string.channel_personal), high),
                 NotificationChannel("otp", string(R.string.channel_otp), high),
                 NotificationChannel("transactions", string(R.string.channel_transactions), high),
+                NotificationChannel("bills", string(R.string.channel_bills), high),
                 NotificationChannel("delivery", string(R.string.channel_delivery), high),
                 NotificationChannel("government", string(R.string.channel_government), high),
                 NotificationChannel("others", string(R.string.channel_others), high),

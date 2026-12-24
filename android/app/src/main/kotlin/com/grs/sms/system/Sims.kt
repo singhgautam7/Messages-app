@@ -4,6 +4,7 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
+import android.icu.util.TimeZone
 import android.os.Build
 import android.telephony.SmsManager
 import android.telephony.SubscriptionInfo
@@ -45,10 +46,20 @@ class Sims(private val context: Context) {
         }
     }.getOrDefault(SimState.OTHER)
 
-    /** ISO code in upper case, empty when not known. */
-    fun countryIso(subId: Int): String = runCatching {
-        context.getSystemService(TelephonyManager::class.java).createForSubscriptionId(subId).simCountryIso
-    }.getOrNull().orEmpty().uppercase(Locale.ROOT)
+    /**
+     * ISO code in upper case, empty when not known. Without that SIM (none in the phone, or an old message of one
+     * taken out) it is another SIM's, the network's, or the time zone's: Indian senders are read by their suffix.
+     */
+    fun countryIso(subId: Int): String {
+        val phone = runCatching { context.getSystemService(TelephonyManager::class.java) }.getOrNull()
+        return sequenceOf<() -> String?>(
+            { phone?.createForSubscriptionId(subId)?.simCountryIso },
+            { phone?.simCountryIso },
+            { phone?.networkCountryIso },
+            // "001" for a zone of no country.
+            { TimeZone.getRegion(java.util.TimeZone.getDefault().id).takeIf { it.length == 2 } },
+        ).firstNotNullOfOrNull { read -> runCatching(read).getOrNull()?.ifBlank { null } }.orEmpty().uppercase(Locale.ROOT)
+    }
 
     @Suppress("DEPRECATION")
     fun smsManager(subId: Int): SmsManager =

@@ -54,8 +54,10 @@ class MsgMenuEntry<T> {
 /// The anchored menu (components/overflow-menu.md): surfaceContainer, radius 20,
 /// 1dp outlineVariant, no shadow, padding 8, 200 to 320 wide; rows min 48.
 ///
-/// One panel in one route: a 150 ms fade and an 8 dp drop. (`showMenu` fades
-/// every row on its own layer, Part N4.) It scrolls when taller than the screen.
+/// One panel in one route: it grows out of its button on the fast spring, as Kuber's, and
+/// fades out at once. (`showMenu` fades every row on its own layer, Part N4.) It scrolls
+/// when taller than the screen. A text field lets go of the keyboard first, or closing
+/// the menu would open it again.
 Future<T?> showMsgMenu<T>({
   required BuildContext context,
   required List<MsgMenuEntry<T>> entries,
@@ -65,13 +67,14 @@ Future<T?> showMsgMenu<T>({
   final button = context.findRenderObject()! as RenderBox;
   final overlay = nav.overlay!.context.findRenderObject()! as RenderBox;
   final anchor = button.localToGlobal(Offset.zero, ancestor: overlay) & button.size;
+  FocusManager.instance.primaryFocus?.unfocus();
   return nav.push(_MenuRoute<T>(
     anchor: anchor,
     entries: entries,
     minWidth: minWidth,
     themes: InheritedTheme.capture(from: context, to: nav.context),
     label: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-    off: MsgMotion.levelOf(context) == MotionLevel.off,
+    level: MsgMotion.levelOf(context),
   ));
 }
 
@@ -82,7 +85,7 @@ class _MenuRoute<T> extends PopupRoute<T> {
     required this.minWidth,
     required this.themes,
     required this.label,
-    required this.off,
+    required this.level,
   });
 
   final Rect anchor;
@@ -90,7 +93,8 @@ class _MenuRoute<T> extends PopupRoute<T> {
   final double minWidth;
   final CapturedThemes themes;
   final String label;
-  final bool off;
+  final MotionLevel level;
+  late final _spring = MsgMotion.spatialCurve(level, MsgMotion.fastCurve);
 
   @override
   Color? get barrierColor => null;
@@ -99,12 +103,15 @@ class _MenuRoute<T> extends PopupRoute<T> {
   @override
   String get barrierLabel => label;
   @override
-  Duration get transitionDuration => off ? MsgMotion.fxInstant : MsgMotion.fxFast;
+  Duration get transitionDuration => level == MotionLevel.off ? MsgMotion.fxInstant : _spring.settle;
+  @override
+  Duration get reverseTransitionDuration => MsgMotion.fxInstant;
 
   @override
   Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondary) {
     return CustomSingleChildLayout(
-      delegate: _MenuLayout(anchor, MediaQuery.viewPaddingOf(context) + MediaQuery.viewInsetsOf(context)),
+      // Not above the keyboard: it is on its way out, and the menu would move with it.
+      delegate: _MenuLayout(anchor, MediaQuery.viewPaddingOf(context)),
       child: themes.wrap(Builder(builder: (context) => _panel(context))),
     );
   }
@@ -172,16 +179,23 @@ class _MenuRoute<T> extends PopupRoute<T> {
 
   @override
   Widget buildTransitions(BuildContext context, Animation<double> animation, Animation<double> secondary, Widget child) {
-    final a = CurvedAnimation(parent: animation, curve: MsgMotion.curveEffects);
+    if (level == MotionLevel.off) return FadeTransition(opacity: animation, child: child);
+    final size = MediaQuery.sizeOf(context);
+    final right = anchor.center.dx > size.width / 2;
+    final fade = MsgMotion.fxFast.inMilliseconds / _spring.settle.inMilliseconds;
     return FadeTransition(
-      opacity: a,
-      child: off
-          ? child
-          : AnimatedBuilder(
-              animation: a,
-              child: child,
-              builder: (_, c) => Transform.translate(offset: Offset(0, -8 * (1 - a.value)), child: c),
-            ),
+      opacity: CurvedAnimation(
+        parent: animation,
+        curve: Interval(0, fade.clamp(0, 1), curve: MsgMotion.curveEffects),
+        reverseCurve: MsgMotion.curveEffects.flipped,
+      ),
+      child: ScaleTransition(
+        // Out of the button's near side. Closing only fades: the panel keeps its size.
+        scale: CurvedAnimation(parent: animation, curve: _spring.clamped, reverseCurve: const Threshold(0))
+            .drive(Tween(begin: MsgMotion.menuFrom, end: 1)),
+        alignment: FractionalOffset(right ? anchor.right / size.width : anchor.left / size.width, anchor.center.dy / size.height),
+        child: child,
+      ),
     );
   }
 }

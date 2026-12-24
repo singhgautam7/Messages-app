@@ -89,6 +89,18 @@ class SettingDef {
         v.any((e) => !(e as String).startsWith('-'));
   }
 
+  /// [v] with the options that came after it was saved, each behind the one it follows by default.
+  Object? upgraded(Object? v) {
+    if (type != SettingType.order || v is! List || v.any((e) => e is! String)) return v;
+    final out = v.cast<String>().toList(), all = (defaultValue as List).cast<String>();
+    for (final (i, name) in all.indexed) {
+      if (out.contains(name) || out.contains('-$name')) continue;
+      final before = i == 0 ? -1 : out.indexWhere((e) => e == all[i - 1] || e == '-${all[i - 1]}');
+      out.insert(before + 1, name);
+    }
+    return out;
+  }
+
   /// The value as the row shows it.
   String display(Object? v) => switch (type) {
     SettingType.toggle => v == true ? 'On' : 'Off',

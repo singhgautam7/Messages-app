@@ -37,7 +37,7 @@ object Sql {
     const val COUNTS =
         "SELECT s.category, COUNT(*) AS total, SUM(s.unread > 0) AS unread " +
             "FROM chat_summary s CROSS JOIN chat c ON c.id = s.chat_id " +
-            "WHERE s.category IN (0,1,2,3,4,5,6,7) AND c.place = 0 GROUP BY s.category"
+            "WHERE s.category IN (0,1,2,3,4,5,6,7,8) AND c.place = 0 GROUP BY s.category"
 
     const val OLDER =
         "SELECT * FROM message WHERE chat_id = :chatId AND date_ms <= :date AND (date_ms < :date OR id < :id) " +

@@ -98,7 +98,10 @@ final sample = <Chip, List<ChatRow>>{
   Chip.others: [
     scam,
     row(15, 'VK-RAILWY-S', 'Mysuru, Sat 16 Jan, 6:15 AM. Coach C2 seat 41', at(9, 0, 7), kind: SenderKind.letters, color: 3, chip: Chip.others),
-    row(16, 'VM-CTYPWR-S', 'Bill of Rs.1,240 received. Thank you', at(9, 0, 5), kind: SenderKind.letters, color: 1, chip: Chip.others),
+  ],
+  Chip.bills: [
+    row(17, 'AD-AIRFON-S', 'Your plan ends tomorrow. Recharge to keep it', at(12, 20), kind: SenderKind.letters, color: 4, unread: 1, chip: Chip.bills),
+    row(16, 'VM-CTYPWR-S', 'Bill of Rs.1,240 received. Thank you', at(9, 0, 5), kind: SenderKind.letters, color: 1, chip: Chip.bills),
   ],
   Chip.transactions: [bank],
   Chip.delivery: [swift],
@@ -112,11 +115,13 @@ const _unread = {
   Chip.delivery: (1, 1),
   Chip.promotional: (3, 4),
   Chip.government: (1, 1),
-  Chip.others: (1, 3),
+  Chip.others: (1, 2),
+  // The boards are older than Bills, which hides while empty.
+  Chip.bills: (0, 0),
 };
 
 /// A fake engine holding the boards' sample world.
-FakeEngine sampleEngine({Map<Chip, List<ChatRow>>? rows}) {
+FakeEngine sampleEngine({Map<Chip, List<ChatRow>>? rows, bool bills = false}) {
   final e = FakeEngine();
   final data = rows ?? sample;
   when(() => e.chats.page(any(), any(), any(), any())).thenAnswer((i) async {
@@ -125,7 +130,11 @@ FakeEngine sampleEngine({Map<Chip, List<ChatRow>>? rows}) {
     return ChatPage(rows: [for (final r in data[chip] ?? const <ChatRow>[]) if (!unreadOnly || r.unread > 0) r]);
   });
   when(e.chats.counts).thenAnswer((_) async => [
-    for (final c in Chip.values) ChipCount(chip: c, unreadChats: _unread[c]!.$1, totalChats: _unread[c]!.$2),
+    for (final c in Chip.values)
+      if (bills && c == Chip.bills)
+        ChipCount(chip: c, unreadChats: 1, totalChats: 2)
+      else
+        ChipCount(chip: c, unreadChats: _unread[c]!.$1, totalChats: _unread[c]!.$2),
   ]);
   return e;
 }

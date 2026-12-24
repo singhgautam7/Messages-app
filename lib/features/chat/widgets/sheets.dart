@@ -222,6 +222,7 @@ class MessageSheet extends StatelessWidget {
 const chipNames = {
   Chip.personal: 'Personal',
   Chip.transactions: 'Transactions',
+  Chip.bills: 'Bills',
   Chip.delivery: 'Delivery',
   Chip.otp: 'OTP',
   Chip.promotional: 'Promotional',
@@ -242,6 +243,7 @@ String? sortedWhy(MessageRow row) => switch (row.rule) {
   10 => 'It reads as a delivery update',
   11 => 'It has offer wording',
   12 => 'Nothing else matched',
+  13 => 'It reads as a bill or a recharge',
   _ => null,
 };
 

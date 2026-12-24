@@ -251,6 +251,48 @@ void main() {
     expect(picked, 29);
   });
 
+  testWidgets('menu grows out of its button, and closing it does not bring the keyboard back', (t) async {
+    usePhone(t);
+    await t.pumpWidget(themed(
+      Column(children: [
+        const TextField(autofocus: true),
+        Align(
+          alignment: Alignment.topRight,
+          child: Builder(
+            builder: (c) => TextButton(
+              onPressed: () => showMsgMenu<int>(context: c, entries: [
+                for (var i = 0; i < 4; i++) MsgMenuEntry(value: i, label: 'Row $i'),
+              ]),
+              child: const Text('go'),
+            ),
+          ),
+        ),
+      ]),
+      level: MotionLevel.expressive,
+      boundary: false,
+    ));
+    t.view.viewInsets = const FakeViewPadding(bottom: 1200);
+    await t.pump();
+    expect(t.testTextInput.isVisible, isTrue);
+    await t.tap(find.text('go'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 16));
+    final panel = find.byKey(const ValueKey('msg-menu'));
+    final early = t.getRect(panel);
+    await _settle(t);
+    final full = t.getRect(panel);
+    expect(full.top, greaterThanOrEqualTo(t.getRect(find.text('go')).bottom), reason: 'it stays below its button');
+    t.view.viewInsets = FakeViewPadding.zero;
+    await t.pump();
+    expect(t.getRect(panel), full, reason: 'the keyboard leaving does not move it');
+    expect(early.width, lessThan(full.width));
+    expect(early.right, closeTo(full.right, 4));
+    await t.tapAt(const Offset(10, 700));
+    await _settle(t);
+    expect(panel, findsNothing);
+    expect(t.testTextInput.isVisible, isFalse);
+  });
+
   testWidgets('search pill takes the tap anywhere in it; chips are 48 to touch', (t) async {
     usePhone(t);
     var chipTaps = 0;

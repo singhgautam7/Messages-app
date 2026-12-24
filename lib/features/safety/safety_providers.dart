@@ -44,8 +44,9 @@ class BackupNotifier extends AsyncNotifier<SafetyBackupStatus> {
     if (json != null) {
       final catalog = ref.read(catalogProvider);
       for (final MapEntry(:key, value: Object? v) in (jsonDecode(json) as Map<String, dynamic>).entries) {
-        if (catalog.byKey[key]?.store != SettingStore.ui) continue;
-        await settings.setSetting(key, v is List ? v.cast<String>() : v);
+        final def = catalog.byKey[key];
+        if (def?.store != SettingStore.ui) continue;
+        await settings.setSetting(key, def!.upgraded(v is List ? v.cast<String>() : v));
       }
     }
     await settings.loadEngine();

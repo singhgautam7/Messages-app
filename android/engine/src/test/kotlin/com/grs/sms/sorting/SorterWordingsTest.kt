@@ -245,7 +245,23 @@ class SorterWordingsTest {
         IN|AD-IDFCFB-S|Fixed deposit rates now 7.9%. Invest Rs 10,000 onwards
     """)
 
-    /** Services, bills and visits: "ready", "late" and "arriving" mean something else here. */
+    /** From whoever sends the bill. A bank that says one was paid is above, an offer to recharge is an offer. */
+    @Test fun bills() = check(Category.BILLS, false, """
+        IN|VM-SCHOOL-S|Fee of Rs 12,000 for term 2 is received. Receipt no 8812
+        IN|VM-AIRTEL-S|Bill payment of Rs 588 received for 98xxxxxx12. Thanks
+        IN|VM-AIRTEL-S|You have consumed 80% of your data. 0.5GB left till midnight
+        IN|AD-TATAPW-S|Your electricity bill of Rs 2,110 for CA 60001234567 is generated. Due 14 Aug
+        GB|O2|Your bill is ready to view. £24.00 will be taken on 3 Sept
+        DE|Telekom|Ihre Rechnung über 39,95 EUR ist online verfügbar
+        SG|SP Group|Your utilities bill of $88.20 is due on 12 Aug
+        IN|JD-HDFCLI-S|Premium receipt for policy 88122100 is attached to your mail
+        IN|VM-VIINFO-S|Aapka pack kal khatam ho raha hai. Recharge karein taaki service chalti rahe
+        IN|JX-SUNDIR-S|Sun Direct: Rs 299 ka recharge ho gaya. Next due 12 Sep
+        IN|VM-RENTOK-S|Rent of Rs 14,000 for room 12 is due on 5 Aug. Pay your PG owner
+        US|AT&T|Your bill of $84.10 is ready. AutoPay runs on 08/20
+    """)
+
+    /** Services and visits: "ready", "late" and "arriving" mean something else here. */
     @Test fun services() = check(Category.OTHERS, false, """
         IN|VM-KSRTCX-S|KSRTC: Bus KA01F1234 crew 9000000001 will reach Majestic at 21:45. Seat 22
         IN|JD-IRCTCS-S|Your RAC ticket got confirmed: coach B2 berth 14
@@ -255,8 +271,6 @@ class SorterWordingsTest {
         IN|AX-ICICIB-S|Dear Customer, update your nominee details at the nearest branch
         IN|VM-BSCMRJ-S|Aaj 10 se 4 baje tak bijli nahi rahegi, marammat ka kaam hai
         IN|JD-HOSPTL-S|Token 22: Dr Rao will see you at 5 pm. Consultation fee Rs 700
-        IN|VM-SCHOOL-S|Fee of Rs 12,000 for term 2 is received. Receipt no 8812
-        IN|VM-AIRTEL-S|Bill payment of Rs 588 received for 98xxxxxx12. Thanks
         IN|VK-PVRCIN-S|Your tickets for Pushpa: Screen 2, F7-F8, 9:15 PM. M-ticket pvr.example/t
         IN|VM-ACKOIN-S|Claim no 88120 has been approved. We'll share next steps soon
         IN|VM-TRUECL-S|Missed call from 9000000999 at 10:21
@@ -272,21 +286,16 @@ class SorterWordingsTest {
         SG|SingTel|您的账单已出，金额S$45.20，请于8月12日前付款
         AE|DU|باقتك ستنتهي غدا. جدد الآن
         MY|KTMB|Tren anda EG9221 berlepas 8:30 pagi dari KL Sentral
-        IN|VM-AIRTEL-S|You have consumed 80% of your data. 0.5GB left till midnight
-        IN|AD-TATAPW-S|Your electricity bill of Rs 2,110 for CA 60001234567 is generated. Due 14 Aug
         IN|VM-INDIGO-S|Your baggage for flight 6E 221 will arrive on belt 4
         IN|JD-OLACAB-S|Your Ola is here. White Swift KA05 1234, driver Ramesh
         IN|VM-LALPTH-S|Your blood test report is ready. Download from lal.example/r
         IN|JD-TATASK-S|Rs 350 received for your Tata Play ID 1200334455. New balance Rs 402
         IN|AX-SBIINB-S|SBI branches will be closed on 15 Aug on account of Independence Day
         IN|AX-HDFCBK-S|Your request for a new cheque book has been registered. SR 88121
-        GB|O2|Your bill is ready to view. £24.00 will be taken on 3 Sept
         GB|GP Surgery|Your flu jab appointment is on 12 Oct at 9:20. Reply CANCEL to cancel
         US|32665|Your table at Nopa is confirmed for 7:30 PM
         US|Delta|Flight DL221 now departs from gate B12
-        DE|Telekom|Ihre Rechnung über 39,95 EUR ist online verfügbar
         DE|Praxis|Erinnerung: Ihr Termin am 12.08. um 9:30 Uhr
-        SG|SP Group|Your utilities bill of $88.20 is due on 12 Aug
         AE|Emirates|رحلتك EK203 ستقلع الساعة 8:30
         MY|TNB|Bil elektrik anda RM88.20 perlu dibayar sebelum 12/08
         IN|VM-DPSNOI-S|Bus route 7 will be 20 minutes late today due to rain
@@ -299,9 +308,6 @@ class SorterWordingsTest {
         IN|VM-AMAZON-S|Your Amazon account password was changed today
         IN|VM-BLUKRT-S|We've got your complaint about the broken lamp. Our team will write to you by tomorrow
         IN|AD-OLACAB-S|Your ride with Manoj is complete. You paid Rs 212 in cash
-        IN|JD-HDFCLI-S|Premium receipt for policy 88122100 is attached to your mail
-        IN|VM-VIINFO-S|Aapka pack kal khatam ho raha hai. Recharge karein taaki service chalti rahe
-        IN|JX-SUNDIR-S|Sun Direct: Rs 299 ka recharge ho gaya. Next due 12 Sep
         IN|AD-APOLLO-S|Dr Shah aaj 2 ghante late hain. Token 14 ka number 5 baje aayega
         IN|VM-KVBANK-S|Our Gandhipuram branch has moved to a new address on Cross Cut Road
         IN|AX-SBIBNK-S|Please link your PAN with your account before 30 June at any branch
@@ -309,10 +315,8 @@ class SorterWordingsTest {
         IN|VM-IRCTCS-S|आपकी ट्रेन 12627 दो घंटे देर से चल रही है
         IN|VM-NAUKRI-S|Infosys viewed your resume. See more recruiters nkr.example/x
         IN|VM-SOCIET-S|Water tanker will arrive at 6 pm. Please store water
-        IN|VM-RENTOK-S|Rent of Rs 14,000 for room 12 is due on 5 Aug. Pay your PG owner
         GB|Thames Water|We're fixing a burst pipe near SW4. Supply may be low until 6pm
         GB|Vue|Your booking 88120: 2 seats, Screen 4, 19:30
-        US|AT&T|Your bill of $84.10 is ready. AutoPay runs on 08/20
         DE|Vodafone|Ihr Datenvolumen ist zu 80% verbraucht
         SG|SMRT|Train service on the North South Line is delayed by 15 minutes
         AE|RTA|Your parking ticket for plate A 12345 ends at 6 pm

@@ -28,7 +28,7 @@ object MoneyReader {
     fun read(input: MoneyText): MoneyFacts? {
         if (input.isOtp || input.scam) return null
         // Bills come from any business that is not selling, a city's water board among them (05 section 5.5).
-        if (input.category != Category.TRANSACTIONS && input.category != Category.OTHERS && input.category != Category.GOVERNMENT) return null
+        if (input.category != Category.TRANSACTIONS && input.category !in setOf(Category.OTHERS, Category.GOVERNMENT, Category.BILLS)) return null
         if (input.category != Category.TRANSACTIONS && Senders.type(input.address) == Senders.Type.NUMBER) return null
         return Reading(input).facts()
     }
@@ -100,7 +100,8 @@ private class Reading(private val input: MoneyText) {
         if (input.category != Category.TRANSACTIONS) {
             // Only bills, a card statement, a biller's receipt and a stated balance are money here (05 section 5.5).
             // A provident fund or toll tag says what it holds; money it mentions beside that is no entry of the reader's.
-            val holds = dueDay == null && balance != null && !has(OUT)
+            // What is left on a prepaid number is not the reader's bank balance.
+            val holds = dueDay == null && balance != null && !has(OUT) && input.category != Category.BILLS
             if (main == null && !holds) return null
             status = when {
                 holds -> Status.BALANCE
@@ -108,9 +109,10 @@ private class Reading(private val input: MoneyText) {
                 dueDay != null -> if (status == Status.STATEMENT) Status.STATEMENT else if (coming(main.from) && AUTO.containsMatchIn(text)) UPCOMING else BILL_DUE
                 input.category == Category.GOVERNMENT -> return null
                 // A payment that did not go through, and a mandate switched on: nothing moved, still worth showing.
-                status == Status.FAILED && has(MOVE) -> status
+                status == Status.FAILED && has(MOVE) && input.category != Category.BILLS -> status
                 status == NOTICE && has(SETUP) && AUTO.containsMatchIn(text) -> status
                 has(MOVE, SEND, BILL) && (has(IN) || PAID_BY.containsMatchIn(text)) && !coming(main.from) -> RECEIPT
+                input.category == Category.BILLS -> return null
                 bank != null && direction != null -> NOT_UNDERSTOOD
                 else -> return null
             }

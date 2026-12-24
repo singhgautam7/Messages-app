@@ -39,10 +39,13 @@ internal class Facts(val text: String, address: String, country: String) {
     val link by lazy { LINK.containsMatchIn(text) }
     val phone by lazy { PHONE.containsMatchIn(text) }
 
+    /** Words that only a seller uses. */
+    val sells by lazy { has(OFFER) || pitch || DISCOUNT.containsMatchIn(text) || PROMO_CODE.containsMatchIn(text) }
+
     val offer by lazy {
         // Words like "free" or "now" are everywhere. Together they sell, unless the text reports on something.
         val hints = count(CALL_TO_ACTION, PRICE, PERK, HURRY, SMALL_PRINT)
-        has(OFFER) || pitch || DISCOUNT.containsMatchIn(text) || PROMO_CODE.containsMatchIn(text) ||
+        sells ||
             (has(PERK) && has(CALL_TO_ACTION) && !any(STATE, BILL, DUE, DONE, PARCEL)) ||
             hints >= if (any(STATE, BILL, DUE, DONE, VISIT, PARCEL)) 3 else 2
     }

@@ -45,6 +45,17 @@ void main() {
     await tap(t, find.bySemanticsLabel('Profile and settings'));
     await tap(t, find.bySemanticsLabel('Change icon'));
   });
+  // The picture is the icon 'mark' at first, which has no letter or emoji of its own.
+  testWidgets('every kind of profile icon opens', (t) async {
+    await pumpApp(t, libraryEngine());
+    await tap(t, find.bySemanticsLabel('Profile and settings'));
+    await tap(t, find.bySemanticsLabel('Change icon'));
+    for (final kind in ['Emoji', 'Initial']) {
+      await tap(t, find.bySemanticsLabel(kind));
+      expect(t.takeException(), isNull);
+      expect(find.byType(TextField), findsOneWidget);
+    }
+  });
   board('delete_ask', prefs: {'home.openChip': 'promotional'}, open: (t) async {
     await t.longPress(find.text('VM-SHOPZY-P'));
     await settle(t);

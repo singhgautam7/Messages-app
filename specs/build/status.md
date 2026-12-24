@@ -3,7 +3,7 @@
 Updated 24 Dec 2026. Pick the work up from here.
 
 ## State
-Every phase of the plan is built and on main. Tests: 825 Flutter, 220 app, 140 engine (2 of them skipped), none fail. Release APK 11.7 MB, permissions match `permissions-release.txt`, no INTERNET.
+Every phase of the plan is built and on main. Tests: 832 Flutter, 221 app, 144 engine (2 of them skipped), none fail. Release APK 11.7 MB, permissions match `permissions-release.txt`, no INTERNET.
 Reviewed twice by somebody who wrote none of the code. All 15 findings are fixed.
 
 | Part | Result on texts nobody had seen | Target |
@@ -30,6 +30,7 @@ More tuning on examples has stopped helping either. The two misses are the owner
 
 - Without `READ_CELL_BROADCASTS` (removed from the app): on Android 10 and 16 a text still arrives with the app dead, is stored and announced. On 16 one sent from the app goes out once.
 - All 187 boards were drawn: 155 set beside the app's screens, 28 more checked in the code. The differences that mattered are fixed.
+- Updating over the last version on Android 16 with 21,000 texts: they sort themselves again and Bills appears. Banks lists no biller. The menu, its keyboard and the emoji icon behave.
 - Importing a file of 482 texts on Android 16, with 21,000 already there: about 12 s, was 31 s. Texts now go to Android in batches.
 
 ## Different from the boards on purpose
@@ -38,6 +39,7 @@ More tuning on examples has stopped helping either. The two misses are the owner
 - Scam reasons are worded for any sender, not only couriers. The recording panel has no waveform. "Save without a password" is a link.
 
 ## Not seen anywhere yet
+- Government on a phone without a SIM: tested in code only, the emulator has an American SIM.
 - Sending or receiving a real picture message, two SIMs, Android 14 and 17 (images not downloaded), real speed. The phone test covers all but Android 14 and 17.
 
 ## To watch in the phone test
