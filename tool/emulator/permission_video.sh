@@ -143,10 +143,10 @@ record() {
   rec "Transactions. Sorted on the phone. No internet permission."
   sleep 0.5; t "Transactions" "" 4; cut_
   rec "Delivery. Sorted on the phone. No internet permission."
-  a shell input swipe 700 609 400 609 400; sleep 1; t "Delivery" "" 4;   # out from under the category button
+  a shell input swipe 700 320 400 320 400; sleep 1; t "Delivery" "" 4;   # out from under the category button
   see "Out for delivery"; cut_
   # 9 schedule
-  a shell input swipe 200 609 900 609 200; sleep 1; a shell input swipe 200 609 900 609 200; sleep 1.5; t "All, " "" 2   # categories back to the start
+  a shell input swipe 200 320 900 320 200; sleep 1; a shell input swipe 200 320 900 320 200; sleep 1.5; t "All, " "" 2   # categories back to the start
   rec "Schedule a message: hold Send"
   t "Asha Rao" "" 2; a shell input tap 450 2250; sleep 1.5; a shell input text "Happy%sbirthday!"; sleep 1
   t "Send" long 3; see "Send later"; cut_
