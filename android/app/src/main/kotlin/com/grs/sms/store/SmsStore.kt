@@ -73,8 +73,7 @@ class StorePart(val partId: Long, val mime: String, val name: String?, val bytes
 }
 
 fun holdsSmsRole(context: Context): Boolean = runCatching {
-    context.getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_SMS) ||
-        Sms.getDefaultSmsPackage(context) == context.packageName
+    context.getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_SMS)
 }.getOrDefault(false)
 
 private fun ownNumbers(context: Context): List<String> = runCatching {

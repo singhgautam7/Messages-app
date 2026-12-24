@@ -137,7 +137,6 @@ The build fails if the merged release manifest differs from a committed copy of 
 | Permission | Why |
 |---|---|
 | `SEND_SMS`, `RECEIVE_SMS`, `READ_SMS`, `RECEIVE_MMS`, `RECEIVE_WAP_PUSH` | Being the SMS app |
-| `READ_CELL_BROADCASTS` | Without it Android 16 returned no default SMS app, seen in the study |
 | `READ_PHONE_STATE`, `READ_CONTACTS` | SIMs, names |
 | `RECORD_AUDIO` | Voice messages, dictation |
 | `POST_NOTIFICATIONS`, `USE_FULL_SCREEN_INTENT`, `VIBRATE` | Notifications |
@@ -250,7 +249,7 @@ I plan, brief, integrate and verify. Sonnet writes code and tests, Haiku does re
 | R4 | **Speed.** Flutter's start is outside our control, and your targets are tight | First page read natively while Flutter starts, summary table, the gate before other screens are built |
 | R5 | **Emulators can't prove much here:** no real radio, one SIM, no MMS network, and Android 16 drops emoji | Results are fed to our own receivers in tests. Real sending, MMS and two SIMs are proven only by your phone script. In the study's reading your phone had **no SIM**, so it will need both |
 | R6 | **Sorting and delivery accuracy is unproven.** The rules were tuned on the corpus that measures them | Held-back sets written by agents that haven't seen the rules. Wrong guesses are easy to correct in the app |
-| R7 | **Play review.** The SMS form takes weeks, and even test tracks need it. `READ_CELL_BROADCASTS` isn't on the default handler's list of permitted SMS permissions. Full screen alerts [need a declaration](https://support.google.com/googleplay/android-developer/answer/13392821) | The form explains each one. If full screen is refused, it can be taken out without touching rules |
+| R7 | **Play review.** The SMS form takes weeks, and even test tracks need it. Full screen alerts [need a declaration](https://support.google.com/googleplay/android-developer/answer/13392821) | The form explains each one. If full screen is refused, it can be taken out without touching rules |
 | R8 | **Phone makers stop alarms**, so a scheduled message can be late | Exact alarm, re-armed at every start and boot. Late messages ask first. Your phone script covers idle, restart and off |
 | R9 | **Disk space:** 18 GB free on this Mac | Decision 7. Builds are cleaned between phases |
 | R10 | **A real phone is attached to this Mac at times** | Every command names an emulator serial, and the test script refuses anything else. I ask before each phone install |

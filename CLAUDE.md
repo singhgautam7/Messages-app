@@ -12,6 +12,7 @@ Android-only SMS and MMS app that sorts messages on the phone. Flutter UI, Kotli
 2. **Never go unannounced because our code failed.** Any failure, or 300 ms, posts the plain notification.
 3. **Never send twice.** Nothing is resent by itself if it might have gone.
 4. **No INTERNET permission**, and no account, ads, analytics, crash SDK or billing. `android/app/permissions-release.txt` is checked by the release build.
+   `READ_CELL_BROADCASTS` never goes in `src/main` or in that file: Google Play may refuse it, and the app works without it (receiving with the app dead, storing and notifying seen on Android 10 and 16, sending on 16). Only an emulator test that needs it may add it, in `android/app/src/debug/AndroidManifest.xml`, and it is taken out again before committing. Use `isRoleHeld`, not `getDefaultSmsPackage()`, which returns null about ourselves without it.
 5. **Never log message text, numbers, codes or amounts.** Classes that hold them have no readable `toString()`.
 6. **Never read real messages.** Tests, screenshots and videos use invented messages on emulators. Every `adb` command names an `emulator-NNNN` serial. Installing on the owner's phone needs their OK each time. Never send an SMS or change the default app there.
 7. **Receiving never starts Flutter.** Notifications, their buttons, the full screen alert, call replies and shares work without it.

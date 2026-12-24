@@ -14,7 +14,6 @@ From `android/app/permissions-release.txt`.
 | `USE_FULL_SCREEN_INTENT` | Rules set to full screen | **Declaration** (step 2) |
 | `SCHEDULE_EXACT_ALARM` | Scheduled texts and reminders on time | No form found (step 3) |
 | `READ_CONTACTS` | Names and photos | No form at target 36 (step 4) |
-| `READ_CELL_BROADCASTS` | Android 16 does not treat the app as the SMS app without it (seen in testing) | No form found. Explain in review notes |
 | `READ_PHONE_STATE` | Telling two SIMs apart | No form found |
 | `RECORD_AUDIO` | Voice messages and dictation, only on a tap | No form found |
 | `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, `VIBRATE`, `USE_BIOMETRIC` | Notifications, alarms after restart, app lock | Nothing |
@@ -50,8 +49,6 @@ Review instructions to paste:
 ```text
 No account or sign-in. Install, open, follow the setup, and choose Messages as the default SMS app in Android's dialog. Send the test device an SMS to see it sorted and notified. A device with a SIM, or an emulator with injected SMS, is enough.
 ```
-
-`READ_CELL_BROADCASTS` is not on the eligible list above, and the page says nothing about it. If review questions it, answer: "Android does not report the app as the default SMS app without it. The app does not read cell broadcast data."
 
 ## 2. Full screen intent
 
@@ -131,6 +128,6 @@ A user makes a notification rule, turns on full screen alerts for the app in And
 
 ## Not confirmed
 
-- Any Play form for `READ_PHONE_STATE`, `RECORD_AUDIO` or `READ_CELL_BROADCASTS`: none of the pages read names one.
+- Any Play form for `READ_PHONE_STATE` or `RECORD_AUDIO`: none of the pages read names one.
 - The exact fields of the full screen declaration: the page does not list them.
 - How long a permission video may be: the form page gives no limit.

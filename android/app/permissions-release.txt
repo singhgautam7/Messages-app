@@ -1,7 +1,6 @@
 # Every permission the release build may hold. The build fails on any difference.
 # Reasons are in specs/plan.md section 4. INTERNET must never appear here.
 android.permission.POST_NOTIFICATIONS
-android.permission.READ_CELL_BROADCASTS
 android.permission.READ_CONTACTS
 android.permission.READ_PHONE_STATE
 android.permission.READ_SMS
