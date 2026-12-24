@@ -97,6 +97,17 @@ void main() {
     for (final d in catalog.search('s')) {
       expect(d.label.toLowerCase(), startsWith('s'));
     }
+    // A page's own name finds its rows, in either spelling of colour.
+    for (final (word, page) in [
+      ('appearance', 'Appearance'),
+      ('security', 'Privacy and security'),
+      ('sending and sim', 'Sending and SIM'),
+    ]) {
+      final rows = {for (final d in catalog.defs) if (d.page == page) d.key};
+      expect(rows, isNotEmpty);
+      expect(keys(word), containsAll(rows), reason: word);
+    }
+    expect(keys('color'), containsAll(['ui.expressive', 'ui.dynamicColor']));
     expect(keys('  '), isEmpty);
     expect(keys('widget'), isEmpty);
   });

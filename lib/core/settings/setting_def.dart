@@ -117,13 +117,14 @@ class SettingsCatalog {
   SettingDef operator [](String key) => byKey[key] ?? (throw ArgumentError('Unknown setting $key'));
 
   /// Rows whose title holds every word of [query], then rows that need their
-  /// keywords for it. A single letter only matches the start of a title.
+  /// keywords for it, then the rest of a page named like it ("Privacy").
+  /// A single letter only matches the start of a title.
   List<SettingDef> search(String query) {
-    final q = query.trim().toLowerCase();
+    final q = query.trim().toLowerCase().replaceAll('color', 'colour');
     if (q.isEmpty) return const [];
     if (q.length == 1) return [for (final d in defs) if (d.label.toLowerCase().startsWith(q)) d];
     final words = q.split(RegExp(r'\s+'));
-    final titles = <SettingDef>[], others = <SettingDef>[];
+    final titles = <SettingDef>[], others = <SettingDef>[], paged = <SettingDef>[];
     for (final d in defs) {
       final label = d.label.toLowerCase();
       final all = '$label ${d.keywords} ${d.sub ?? ''}'.toLowerCase();
@@ -131,8 +132,10 @@ class SettingsCatalog {
         titles.add(d);
       } else if (words.every(all.contains)) {
         others.add(d);
+      } else if (words.every('$all ${d.page.toLowerCase()}'.contains)) {
+        paged.add(d);
       }
     }
-    return [...titles, ...others];
+    return [...titles, ...others, ...paged];
   }
 }
