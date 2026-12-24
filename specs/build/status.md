@@ -3,7 +3,7 @@
 Updated 24 Dec 2026. Pick the work up from here.
 
 ## State
-Every phase of the plan is built and on main. Tests: 742 Flutter, 212 app, 140 engine, all pass. Release APK 11.7 MB, permissions match `permissions-release.txt`, no INTERNET.
+Every phase of the plan is built and on main. Tests: 813 Flutter, 212 app, 140 engine, all pass. Release APK 11.8 MB, permissions match `permissions-release.txt`, no INTERNET.
 Reviewed twice by somebody who wrote none of the code. All 15 findings are fixed.
 
 | Part | Result on texts nobody had seen | Target |
@@ -15,7 +15,7 @@ Reviewed twice by somebody who wrote none of the code. All 15 findings are fixed
 More tuning on examples has stopped helping either. The two misses are the owner's to accept or not.
 
 ## Waiting for the owner
-1. Accept D40 and D41, or ask for another method. Confirm D37 (a shop's text that only names the courier asks "Same parcel?").
+1. Accept D40 and D41, or ask for another method. Confirm D37 (a shop's text that only names the courier asks "Same parcel?") and D42 (Android, not the app, decides whether a locked phone shows whole texts).
 2. Release key (D5): step 1 of `phone-test.md`, before the app is first installed on the phone. After it, build again.
 3. Speed gate and `phone-test.md` on the phone, 40 steps.
 4. Upload the video as Unlisted and paste its link: `play-console-steps.md`. If a screen in it changes after the phone test, run `tool/emulator/permission_video.sh` again.
@@ -25,12 +25,18 @@ More tuning on examples has stopped helping either. The two misses are the owner
 - Android 10, 11, 16: role, receiving with the app dead, code, bank, person and parcel notifications.
 - Android 10 and 16: a reply from the shade with the app dead goes out exactly once, also with the send delay on. A scheduled text goes out with the app dead.
 - Android 16: full screen alert locked and unlocked, search over 20,000 messages, dark mode, app lock, encrypted backup and restore.
+- Android 16, frame by frame: the motion of the welcome, setup, chip changes, OTP, Delivery, opening the parcel stack, opening a chat, the microphone turning into Send, and sending. Two faults found and fixed. The emulator draws too few frames to judge smoothness: that is for the phone.
 - Largest font, 360 dp: four faults found, two causes fixed (Android 14 and later scale large text less, so the large layouts never showed).
 
 ## Not seen anywhere yet
 - Sending or receiving a real picture message, two SIMs, Android 14 and 17 (images not downloaded), real speed. The phone test covers all but Android 14 and 17.
 
+## To watch in the phone test
+- Step 28 to 29, full screen alert: on one emulator run Android refused the first alert although it had told the app it was allowed. Not explained. The app shows "Not allowed" and a Fix button whenever Android says no.
+
 ## Known limits
+- "Sender only" works on the lock screen only when Android's own "Sensitive notifications" is off, and Android starts with it on. Settings and Check notifications say so and open that page.
+- No motion yet: the Copy button leaving when a code expires, the count in the selection header, Android's own date and time pickers.
 - A phone number longer than the line wraps inside the number in the rules list at the largest font. Long shop names in money rows can do the same.
 - Scheduled texts can be a minute or two late when Android's exact alarm permission is off. The app says so.
 - No time of day for a parcel ("before 8 PM"): it would need a new column and nothing shows it on the boards.

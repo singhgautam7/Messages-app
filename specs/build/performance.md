@@ -39,3 +39,4 @@ Release APK `msg-rc1.apk` (arm64, debug-signed, 11.7 MB). The Mac was busy (load
 |---|---|
 | Release APK, arm64 | 11.7 MB (limit 15) |
 | Search by bank or tracking ID, 20,000 rows, Robolectric | 4 to 6 ms (target 150) |
+| Release APK with the motion work, arm64 | 11.8 MB |

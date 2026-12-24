@@ -110,10 +110,10 @@ Sorted SMS: default SMS app permission demo
 Description:
 
 ```text
-Sorted SMS (shown as "Messages" on the phone) is a default SMS and MMS app. This video shows: the welcome screen; the app asking to be the default SMS app and Android's dialog; permissions only after that; existing messages sorted; a message arriving while the app is closed; replying; a one-time code with Copy code; Transactions and Delivery, sorted on the phone with no internet permission; scheduling a text; and another app being made the default, after which Messages stops. Recorded on an emulator with invented messages. Core functionality: Default SMS handler.
+Sorted SMS (shown as "Messages" on the phone) is a default SMS and MMS app. This video shows: the welcome screen; the app asking to be the default SMS app and Android's dialog; only after that, the permissions screen, where Android shows them as already allowed with the SMS role; the terms and privacy policy; existing messages sorted; a message arriving while the app is closed, opened from its notification; replying; a one-time code with Copy code; Transactions and Delivery, sorted on the phone with no internet permission; scheduling a text; and another app being made the default, after which Messages stops. Recorded on an emulator with invented messages. Core functionality: Default SMS handler.
 ```
 
-Android grants some permissions with the SMS role, so the setup screen shows them as already allowed (decision D27). Caption that.
+Android grants some permissions with the SMS role, so the setup screen shows them as already allowed (decision D27), and the caption says so. Recorded by `tool/emulator/permission_video.sh APK`.
 
 ### Full screen video (only if a form asks), `specs/playstore/full-screen-demo.mp4`
 
