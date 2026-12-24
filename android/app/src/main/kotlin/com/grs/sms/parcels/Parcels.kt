@@ -27,6 +27,9 @@ private const val DAY = 24 * HOUR
 
 /** A return may point to an order from this far back, so older parcels are left as they are. */
 private const val FROZEN_AFTER = 120 * DAY
+/** A parcel that had a message this recently can still be joined. */
+private const val LIVE = 45 * DAY
+private const val NEW = -1L
 /** Cards only from the last 30 days; anything quieter is history. */
 private const val YOUNG = 30 * DAY
 
@@ -83,25 +86,9 @@ class Parcels(
         val from = if (dao.unseenBefore(cutoff) > 0) Long.MIN_VALUE else cutoff
         val inputs = dao.inputs(from)
         val overrides = dao.overrides()
-        val byPrint = inputs.associateBy { it.fingerprint }
         val zone = zone()
-        val texts = inputs.map {
-            ParcelText(
-                it.messageId, it.address, it.body, it.atMs, Category.of(it.category), it.isContact, it.country,
-                zone.getOffset(it.atMs) / 60_000,
-            )
-        }
-        val decided = overrides.mapNotNull { o ->
-            val text = byPrint[o.print]?.messageId ?: return@mapNotNull null
-            val other = byPrint[o.other]?.messageId
-            when (o.kind) {
-                SEPARATE -> other?.let { Override.Separate(text, it) }
-                SAME -> other?.let { Override.Same(text, it) }
-                DELIVERED, CLOSED -> Override.Closed(text, o.atMs)
-                NOT_YET -> Override.NotYet(text, o.atMs)
-                else -> null
-            }
-        }
+        val texts = inputs.map { it.text(zone) }
+        val decided = decided(inputs, overrides)
         val found = ParcelMatcher.match(texts, decided, at, rules.closeAtOnce, rules.foodHours)
         val printOf = inputs.associate { it.messageId to it.fingerprint }
         val timeOf = inputs.associate { it.messageId to it.atMs }
@@ -134,6 +121,44 @@ class Parcels(
             val kept = stored.toHashSet()
             dao.delete(have.values.filter { it.id !in kept && (it.id in read || dao.textsOf(it.id).isEmpty()) })
         }
+    }
+
+    private fun ParcelInput.text(zone: TimeZone) = ParcelText(
+        messageId, address, body, atMs, Category.of(category), isContact, country, zone.getOffset(atMs) / 60_000,
+    )
+
+    private fun decided(inputs: List<ParcelInput>, overrides: List<ParcelOverrideEntity>): List<Override> {
+        val byPrint = inputs.associateBy { it.fingerprint }
+        return overrides.mapNotNull { o ->
+            val text = byPrint[o.print]?.messageId ?: return@mapNotNull null
+            val other = byPrint[o.other]?.messageId
+            when (o.kind) {
+                SEPARATE -> other?.let { Override.Separate(text, it) }
+                SAME -> other?.let { Override.Same(text, it) }
+                DELIVERED, CLOSED -> Override.Closed(text, o.atMs)
+                NOT_YET -> Override.NotYet(text, o.atMs)
+                else -> null
+            }
+        }
+    }
+
+    /**
+     * Whether a text that is not stored yet would join a muted parcel. It only reads and matches the live texts, so
+     * that the receive path has its answer before the 300 ms plain notification.
+     */
+    fun joinsMuted(address: String, body: String, atMs: Long, category: Category, isContact: Boolean, country: String): Boolean {
+        val overrides = dao.overrides()
+        val muted = overrides.filter { it.kind == MUTED }.mapTo(HashSet()) { it.print }
+        if (muted.isEmpty()) return false
+        val cutoff = now() - LIVE
+        val inputs = dao.inputs(cutoff).filter { it.parcelId != 0L || it.atMs >= cutoff }
+        val zone = zone()
+        // Stored messages have positive ids.
+        val new = ParcelText(NEW, address, body, atMs, category, isContact, country, zone.getOffset(atMs) / 60_000)
+        val rules = rules()
+        val found = ParcelMatcher.match(inputs.map { it.text(zone) } + new, decided(inputs, overrides), now(), rules.closeAtOnce, rules.foodHours)
+        val mates = found.firstOrNull { NEW in it.texts }?.texts?.toHashSet() ?: return false
+        return inputs.any { it.messageId in mates && it.fingerprint in muted }
     }
 
     private fun row(p: Parcel, mine: List<ParcelOverrideEntity>, old: ParcelEntity?, at: Long, zone: TimeZone, foodHours: Int, lastMs: Long): ParcelEntity {

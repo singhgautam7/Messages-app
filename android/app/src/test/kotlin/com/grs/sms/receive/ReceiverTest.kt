@@ -1,5 +1,13 @@
 package com.grs.sms.receive
 
+import kotlinx.coroutines.runBlocking
+import com.grs.sms.parcels.ParcelOverrideEntity
+import com.grs.sms.parcels.ParcelLines
+import com.grs.sms.parcels.ParcelRules
+import com.grs.sms.parcels.Parcels
+import com.grs.sms.data.DerivedRow
+import com.grs.sms.data.Derived
+import com.grs.sms.data.Deriver
 import android.app.Notification
 import com.grs.sms.data.Kind
 import com.grs.sms.rules.Outcome
@@ -127,17 +135,42 @@ class ReceiverTest {
 
     @Test fun aMutedParcelIsQuietUnlessARuleIsLoud() {
         with(h) {
-            receiver(muted = { true }).receive(sms("VM-SWFTEX", "Your parcel is out for delivery"))
+            receiver(muted = { _, _ -> true }).receive(sms("VM-SWFTEX", "Your parcel is out for delivery"))
             assertEquals(0, shown.size)
-            receiver(muted = { error("x") }).receive(sms("VM-SWFTEX", "Your parcel has arrived", f.clock + 1))
+            receiver(muted = { _, _ -> error("x") }).receive(sms("VM-SWFTEX", "Your parcel has arrived", f.clock + 1))
             assertEquals(1, shown.size)
             notifier.withdraw(shown.single().tag)
             val loud = Outcome(1, Style.LOUD, null, false, null)
-            receiver(muted = { true }, rule = { _, _ -> loud }).receive(sms("VM-SWFTEX", "Delivery code 1234", f.clock + 2))
+            receiver(muted = { _, _ -> true }, rule = { _, _ -> loud }).receive(sms("VM-SWFTEX", "Delivery code 1234", f.clock + 2))
             assertEquals(1, shown.size)
             notifier.withdraw(shown.single().tag)
-            // Only a delivery text waits for the parcels.
-            receiver(muted = { true }).receive(sms("+919800000001", "Reached home", f.clock + 3))
+        }
+    }
+
+    /** The real lookup, on a parcel made and muted as the app does it. */
+    @Test fun nothingIsPostedForTheTextsOfAMutedParcel() {
+        with(h) {
+            val parcels = Parcels({ f.db }, { ParcelRules(closeAtOnce = false, foodHours = 4, ask = true, cards = "all") }, now = { f.clock })
+            val real = receiver(muted = { row, arrival -> ParcelLines.muted(row, arrival, parcels) { "IN" } })
+            real.receive(sms("VM-SWFTEX-S", "Your parcel with AWB SW000111222 has been shipped."))
+            val derived = object : Derived {
+                override fun update(rows: List<DerivedRow>) = parcels.collect(rows)
+                override fun prune() = parcels.prune()
+                override suspend fun settled() = parcels.recompute()
+            }
+            runBlocking { Deriver(f.db, { listOf(derived) }, { "IN" }).run() }
+            val card = f.db.parcels().all().single()
+            f.db.parcels().add(ParcelOverrideEntity(kind = ParcelOverrideEntity.MUTED, print = f.db.parcels().textsOf(card.id).single().fingerprint, atMs = f.clock))
+            shown.forEach { notifier.withdraw(it.tag) }
+
+            real.receive(sms("VM-SWFTEX-S", "Your parcel with AWB SW000111222 is out for delivery today.", f.clock + 1))
+            // Its delivery code is on the OTP chip.
+            real.receive(sms("VM-SWFTEX-S", "482913 is the OTP to receive your parcel AWB SW000111222. Share it only at delivery.", f.clock + 2))
+            assertEquals(0, shown.size)
+            assertEquals(3, stored())
+            assertEquals(3, f.db.messages().count())
+            // Another parcel is announced as ever.
+            real.receive(sms("VM-SWFTEX-S", "Your parcel with AWB SW000999888 is out for delivery today.", f.clock + 3))
             assertEquals(1, shown.size)
         }
     }

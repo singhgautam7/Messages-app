@@ -1,6 +1,7 @@
 package com.grs.sms.parcels
 
 import com.grs.sms.Graph
+import com.grs.sms.data.Arrival
 import com.grs.sms.data.Db
 import com.grs.sms.notify.Notifier
 import com.grs.sms.notify.ParcelLine
@@ -25,14 +26,17 @@ object ParcelLines {
         return withContext(Dispatchers.IO) { read(Graph.db, ParcelsFeature.parcels, messageId, System.currentTimeMillis()) }
     }
 
-    /** Before a new message is announced: is its parcel muted? Indexes and derives it only when some parcel is. */
-    suspend fun muted(row: StoreRow): Boolean {
-        if (Graph.db.parcels().overrides().none { it.kind == ParcelOverrideEntity.MUTED }) return false
-        val id = Graph.index.addReceived(row)
-        Graph.derive()
-        val parcel = Graph.db.parcels().parcelOf(id) ?: return false
-        return parcel != 0L && ParcelsFeature.parcels.muted(parcel)
-    }
+    /**
+     * Before a new message is announced: is it a text of a muted parcel? Its delivery code and its refund are too,
+     * whatever chip they are on.
+     */
+    fun muted(
+        row: StoreRow,
+        arrival: Arrival,
+        parcels: Parcels = ParcelsFeature.parcels,
+        country: (Int) -> String = Graph.sims::countryIso,
+    ): Boolean = isParcelText(arrival.category.id, arrival.isOtp, row.body) &&
+        parcels.joinsMuted(row.address, row.body, row.dateMs, arrival.category, arrival.contactName != null, country(row.subId))
 
     internal fun read(db: Db, parcels: Parcels, messageId: Long, now: Long): ParcelNews? {
         val dao = db.parcels()

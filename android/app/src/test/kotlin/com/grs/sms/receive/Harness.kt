@@ -46,7 +46,7 @@ class Harness {
         plainAfterMs: Long = 5_000,
         giveUpMs: Long = 8_000,
         rule: (IncomingSms, Arrival) -> Outcome? = { _, _ -> null },
-        muted: (StoreRow) -> Boolean = { false },
+        muted: (StoreRow, Arrival) -> Boolean = { _, _ -> false },
         copy: (String) -> Unit = { copyCode(context, it) },
     ) = Receiver(
         context, Kind.SMS, store, row, sort, on, notify, index, derive = {},

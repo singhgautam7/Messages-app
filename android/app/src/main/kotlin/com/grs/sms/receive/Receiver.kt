@@ -56,8 +56,8 @@ class Receiver(
     private val rule: (IncomingSms, Arrival) -> Outcome? = { m, arrival -> RulesFeature.store.outcome(m, arrival) },
     /** After indexing: what an announced message's notification can say more about it, such as its parcel. */
     private val enrich: (ref: Long) -> Unit = { runBlocking { RulesFeature.enrich(it) } },
-    /** Whether it belongs to a parcel the user muted. It may index the message to find out. */
-    private val muted: (StoreRow) -> Boolean = { runBlocking { ParcelLines.muted(it) } },
+    /** Whether it belongs to a parcel the user muted. */
+    private val muted: (StoreRow, Arrival) -> Boolean = { row, arrival -> ParcelLines.muted(row, arrival) },
     private val autoCopy: () -> Boolean = { Graph.settings.bool("otp.autoCopy") },
     private val copy: (String) -> Unit = { copyCode(context, it) },
 ) {
@@ -134,7 +134,7 @@ class Receiver(
             if (!decided.announce) return run.quiet()
             // A rule set to Loud or Full screen still passes. A failure here announces.
             val passes = outcome?.style == Style.LOUD || outcome?.style == Style.FULL_SCREEN
-            if (!passes && arrival.category == Category.DELIVERY && runCatching { muted(saved) }.getOrDefault(false)) return run.quiet()
+            if (!passes && runCatching { muted(saved, arrival) }.getOrDefault(false)) return run.quiet()
         }
         var used: String? = null
         val post = Post(
