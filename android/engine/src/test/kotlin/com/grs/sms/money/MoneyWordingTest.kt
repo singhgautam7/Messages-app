@@ -43,6 +43,49 @@ class MoneyWordingTest {
         for ((body, status) in cases) assertEquals(body, status, read(body)?.status)
     }
 
+    @Test fun `a shop, a biller or a fund that is not a bank`() {
+        val receipt = read("Green Leaf Chemist: bill GL40917 of Rs 212.00 paid by UPI. Thank you!", Category.OTHERS, "VM-GRLEAF-S")!!
+        assertEquals(listOf(Status.RECEIPT, Direction.OUT), listOf(receipt.status, receipt.direction))
+        val taken = read("We received your payment of Rs 910 for Consumer No 55102938 on 07-12-26. -Jalboard", sender = "VM-JALBRD-S")!!
+        assertEquals(listOf(Status.RECEIPT, Direction.OUT), listOf(taken.status, taken.direction))
+        val holds = read("Your toll tag balance is Rs 40. Recharge soon.", Category.OTHERS, "VM-TOLLTG-S")!!
+        assertEquals(listOf(Status.BALANCE, null, 4000L), listOf(holds.status, holds.amount, holds.balance))
+    }
+
+    @Test fun `money between the reader's own accounts and deposits`() {
+        for (body in listOf(
+            "Your $90.00 transfer from savings (...1204) to checking (...7781) went through on 12/08/2026.",
+            "A fixed deposit of Rs 25,000 has been opened by debiting a/c XX4402.",
+        )) assertEquals(body, Status.OWN_TRANSFER to Direction.OUT, read(body)!!.let { it.status to it.direction })
+    }
+
+    @Test fun `an offer to pay in instalments behind a spend, and a collection still to come`() {
+        val spend = "Txn of Rs 48,000 at Kiran Electronics done on card ending 5521. Available limit Rs 12,000. Convert to EMI, T&C apply."
+        assertEquals(Category.TRANSACTIONS, Sorter.sort(SortInput("VM-QZXBNK-S", spend, true, 1_796_700_000_000, "IN")).category)
+        assertEquals(Status.POSTED to 4_800_000L, read(spend)!!.let { it.status to it.amount })
+        val due = read("Brightwater: we'll collect Rs 640 by direct debit on or after 20/12/2026. Nothing to do.", Category.OTHERS, "VM-BRTWTR-S")!!
+        assertEquals(listOf(Status.UPCOMING, "Brightwater"), listOf(due.status, due.merchant))
+        assertEquals("Meadow Growth Fund", read("Your SIP of Rs 1,000 in Meadow Growth Fund will be auto-debited on 15 Dec from a/c XX4402.")!!.merchant)
+    }
+
+    @Test fun `currency, day, names and accounts that are only implied`() {
+        assertEquals("INR", read("A/c X4402 debited by 85.0 trf to Meena Stores by UPI")!!.currency)
+        assertEquals(due("2026-12-08"), read("The debit of Rs 300 from a/c XX4402 on 02-12-26 has been reversed.")!!.day)
+        val shop = read("You made a Rs 400 purchase at HILL BAZAAR #218. Card ending in 5521.")!!
+        assertEquals("5521", shop.ending)
+        assertEquals("OTTERBOX", read("Paywell: OTTERBOX refunded Rs 90 to your card XX5521.")!!.merchant)
+        assertEquals("7310", read("Rs 2,000 withdrawn at ATM QX9KT000731 from a/c XX4402. Transaction Number 7310.")!!.reference)
+        val failed = read("Tunebox: your payment of Rs 99 did not go through.", Category.OTHERS, "VM-TUNBOX-S")!!
+        assertEquals(Status.FAILED, failed.status)
+    }
+
+    @Test fun `money out of a deposit or into a wallet of one's own`() {
+        for (body in listOf(
+            "Auto sweep: Rs 3,000 moved from your Fixed Deposit to a/c XX4402.",
+            "Aapke QuickPe wallet mein Rs 500 add ho gaye hain, aapke bank account se.",
+        )) assertEquals(body, Status.OWN_TRANSFER to Direction.IN, read(body)!!.let { it.status to it.direction })
+    }
+
     @Test fun `each figure keeps its own role`() {
         val f = read("Rs 320 received from Anita Rao in a/c X6614. Balance after credit Rs 5,320. Avl limit Rs 90,000. Charges Rs 5")!!
         assertEquals(listOf(32000L, 532000L, 9000000L), listOf(f.amount, f.balance, f.limit))
