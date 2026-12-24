@@ -34,6 +34,7 @@ private fun accept(card: Card, was: ParcelStatus?, wasMs: Long, f: Facts): Parce
     var next = f.status ?: return null
     // A code says nothing about where the parcel is; a bank's refund does.
     if (f.text.category != com.grs.sms.Category.DELIVERY && next != REFUNDED) return null
+    if (f.givenToName && next == SHIPPED && was == OUT_FOR_DELIVERY) next = DELIVERED
     if (card.returnCard) {
         if (next == IN_TRANSIT || next == RETURNING || next == SHIPPED || next == DELIVERED) next = PICKED_UP
         return next.takeIf { it == CANCELLED || RETURN_LINE.indexOf(it) >= RETURN_LINE.indexOf(was) && it in RETURN_LINE }
@@ -48,7 +49,8 @@ private fun accept(card: Card, was: ParcelStatus?, wasMs: Long, f: Facts): Parce
 internal fun parcel(card: Card, s: Settings, index: Map<Card, Int>): Parcel {
     val steps = steps(card)
     val last = steps.lastOrNull()
-    val status = last?.status ?: if (card.returnCard) PICKUP_SCHEDULED else ORDERED
+    val status = last?.status ?: // A tracking number is given when somebody takes the parcel.
+        if (card.returnCard) PICKUP_SCHEDULED else if (card.tracking != null) SHIPPED else ORDERED
     val facts = card.facts
     val expected = facts.lastOrNull { it.expectedDay != null }?.expectedDay
     val food = facts.any { it.food }

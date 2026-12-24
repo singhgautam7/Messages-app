@@ -42,7 +42,7 @@ internal val FROM = setOf("se", "से")
 private val YOURS = setOf("your", "ur", "aapka", "aapki", "aapke", "apka", "apki", "apke", "आपका", "आपकी", "आपके", "the")
 private val CARRIED_BY = setOf("via", "with", "through", "by", "to")
 private val HOLDS = setOf("paas", "haath", "hath", "ko", "को", "पास", "हाथ", "करेगा", "karega")
-private val NUMBERED = setOf("awb", "tracking", "track", "waybill", "docket", "consignment", "trk")
+private val NUMBERED = setOf("awb", "tracking", "track", "waybill", "docket", "trk")
 
 internal fun namesIn(sentences: List<Sentence>, hosts: List<String>, sender: String, headers: Set<String>): Names {
     val shops = LinkedHashMap<String, String>()
@@ -123,7 +123,7 @@ private fun runs(w: List<Word>): List<IntRange> {
     while (i < w.size) {
         if (!w[i].isUnknown) { i++; continue }
         var end = i
-        val start = if (i > 1 && w[i - 1].part == w[i].part && w[i - 1].isPlace && w[i].raw[0].isUpperCase()) i - 1 else i
+        val start = if (i > 1 && w[i - 1].part == w[i].part && w[i - 1].isPlace && (w[i].raw[0].isUpperCase() || w[i].enclosed && w[i - 1].enclosed)) i - 1 else i
         while (end + 1 < w.size && end - i < 3 && w[end + 1].part == w[i].part &&
             (w[end + 1].isUnknown || w[end + 1].has(Say.SELLER) && w[end + 1].raw[0].isUpperCase())
         ) end++
@@ -137,8 +137,12 @@ private fun runs(w: List<Word>): List<IntRange> {
 private fun itemRank(w: List<Word>, run: IntRange, next: Word?): Int? {
     val part = w[run.first].part
     val whole = w.filter { it.part == part }
-    if (whole.any { it.isId && it.raw.length > 6 } && w[run.first].enclosed) return null
-    if (w[run.first].enclosed) return if (whole.none { it.event != null || it.says.any { s -> s in PLACES } }) 0 else null
+    // In brackets, only what is inside them speaks: "SW123456 (Desk lamp) is out".
+    if (w[run.first].enclosed) {
+        // "(Desk lamp)": a place word that is part of the name does not count.
+        val inside = whole.filter { it.enclosed } - w.slice(run).toSet()
+        return if (inside.none { it.event != null || it.isId && it.raw.length > 6 || it.says.any { s -> s in PLACES } }) 0 else null
+    }
     val before = w.getOrNull(run.first - 1)
     val follow = w.drop(run.last + 1).takeWhile { it.part == part || it.enclosed }.firstOrNull { x -> !x.has(Say.STOP) && !x.has(Say.WE) && !x.has(Say.TODAY) && !x.enclosed && !x.isId }
     val told = w.any { it.event != null && it.event != Say.CONFIRM || it.has(Say.READY) }

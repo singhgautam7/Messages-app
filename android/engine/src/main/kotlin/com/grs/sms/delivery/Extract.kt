@@ -6,7 +6,7 @@ import com.grs.sms.sorting.Senders
 import java.text.Normalizer
 
 /** A word of a text that may be an ID. [value] is upper case without spaces and hyphens. No [shape]: only another text can say. */
-internal class Id(val value: String, val label: Label, val shape: Label) {
+internal class Id(val value: String, val label: Label, val shape: Label, val weak: Boolean = false) {
     enum class Label { TRACKING, ORDER, NONE }
 }
 
@@ -17,6 +17,8 @@ internal class Facts(
     val ids: List<Id>,
     val status: ParcelStatus?,
     val returning: Boolean,
+    /** Handed to somebody by name: the last step when it was already out for delivery. */
+    val givenToName: Boolean,
     val expectedDay: Long?,
     val cash: Cash?,
     val code: String?,
@@ -70,14 +72,21 @@ internal fun extract(t: ParcelText, headers: Set<String>): Facts {
     val reading = Reader(plain, sentences, fromCarrier, food).read()
     // Somebody else's tracking number with the order's: it was handed over.
     val handed = ids.any { it.label == Id.Label.TRACKING || it.shape == Id.Label.TRACKING } && names.couriers.isNotEmpty()
-    val status = reading.status ?: if (handed && ids.distinctBy { it.value }.size > 1 && !fromCarrier) SHIPPED else null
+    val due = expectedDay(fold(reading.stated), reading.status, t)
+    // Somebody who carries it and only says when it is due has it on the way.
+    val status = reading.status ?: when {
+        handed && ids.distinctBy { it.value }.size > 1 && !fromCarrier -> SHIPPED
+        fromCarrier && due != null -> IN_TRANSIT
+        else -> null
+    }
     return Facts(
         text = t,
         sender = sender,
         ids = ids,
         status = status,
         returning = reading.returning,
-        expectedDay = expectedDay(fold(reading.stated), status, t),
+        givenToName = reading.givenToName,
+        expectedDay = due,
         cash = cashIn(low),
         code = if (t.category == Category.OTP) codeIn(low) else null,
         item = names.item,
@@ -120,6 +129,7 @@ private fun idsIn(plain: String): List<Id> = TOKEN.findAll(plain).mapNotNull { m
     if (digits < 2 || value.length > 30 || UNIT.matches(value) || ACCOUNT.matches(upper)) return@mapNotNull null
     if (NOT_ID_BEFORE.containsMatchIn(before) || before.endsWith("*") || before.endsWith("..")) return@mapNotNull null
     if (digits == value.length && digits < 5 && COUNTED.containsMatchIn(fold(plain.substring(m.range.last + 1, minOf(plain.length, m.range.last + 12))))) return@mapNotNull null
+    val weak = !TRACKING_LABEL.containsMatchIn(before) && !ORDER_LABEL.containsMatchIn(before)
     val label = when {
         TRACKING_LABEL.containsMatchIn(before) -> Id.Label.TRACKING
         ORDER_LABEL.containsMatchIn(before) -> Id.Label.ORDER
@@ -133,7 +143,7 @@ private fun idsIn(plain: String): List<Id> = TOKEN.findAll(plain).mapNotNull { m
         else -> Id.Label.ORDER
     }
     if (label == Id.Label.NONE && !(if (number) digits >= 6 && !PHONE_BEFORE.containsMatchIn(before) else digits >= 3 && SHAPED.matches(upper))) return@mapNotNull null
-    Id(value, label, shape)
+    Id(value, label, shape, weak && label == Id.Label.TRACKING)
 }.toList()
 
 private val LINK_ORDER = Regex("order[_-]?(?:id|no)?[=/]([A-Za-z0-9-]{4,30})", RegexOption.IGNORE_CASE)
@@ -155,7 +165,9 @@ private fun idInLink(url: String): Id? {
 
 // ---- Cash, code, item, kind ----
 
-private val CASH_WORDS = rx("\\bcod\\b|\\bcash\\b|नकद|कैश|payable|pay on delivery|\\bkeep\\b.{0,30}ready|due on delivery|amt to pay")
+private val CASH_WORDS = rx("\\bcod\\b|\\bcash\\b|नकद|कैश|payable|pay on delivery|\\bkeep\\b.{0,30}ready|due on delivery|amt to pay|" +
+    // "Pay Rs.349" and nothing more, or to whoever brings it.
+    "\\bpay (?:rs\\.?|inr|₹) ?[\\d,]+(?:\\.\\d\\d)?(?:\\.?$| (?:to|at) (?:the |our )?(?:rider|agent|delivery|door))")
 private val NO_CASH = rx("prepaid|already paid|cash received|refund|cashback")
 private val MONEY = rx("(₹|\\brs\\.?|\\binr|\\baed|£|\\$|\\bsgd|€)\\s?(\\d[\\d,]{0,9}(?:\\.\\d{1,2})?)")
 
@@ -179,7 +191,7 @@ private fun codeIn(low: String): String? {
 }
 
 private val FOOD = rx(
-    "\\bmeal|lunch|dinner|breakfast|tiffin|टिफिन|नाश्ता|restaurant|\\brider\\b.{0,30}min|\\bfood\\b|grocer|pizza|biryani|burger|paneer|dosa|\\bmilk\\b|sabzi|" +
+    "\\bmeal|lunch|dinner|breakfast|tiffin|टिफिन|नाश्ता|restaurant|\\bcake\\b|केक|\\brider\\b.{0,30}min|\\bfood\\b|grocer|pizza|biryani|burger|paneer|dosa|\\bmilk\\b|sabzi|" +
         "सब्ज|किराना|भोजन|खाना|\\b\\d{1,2} ?(?:min|mins|minute|minutes|मिनट)\\b",
 )
 private val ORDER_WORD = rx("\\border\\b|ऑर्डर")
