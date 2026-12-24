@@ -55,7 +55,7 @@ class MoneyChatLabel extends ConsumerWidget {
                   ],
                 ),
               ),
-              Icon(Icons.chevron_right_rounded, color: fg),
+              Icon(Icons.chevron_right_rounded, size: 20, color: fg),
             ],
           ),
         ),

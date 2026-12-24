@@ -63,10 +63,15 @@ class MessageBubble extends StatelessWidget {
     final pictures = row.picture != PictureState.none && row.picture != PictureState.ready;
     final textStyle = theme.textTheme.bodyLarge!.copyWith(color: fg, height: 22 / 16);
 
+    // Over the words of what was received: a transaction or parcel line, as wide
+    // as the headed bubble (boards ChatBank and ChatDelivery).
+    final extra = row.incoming ? messageExtra(row) : null;
+
     Widget? text;
     if (row.text.isNotEmpty) {
       text = Padding(
-        padding: const EdgeInsets.symmetric(horizontal: ChatSize.padH, vertical: ChatSize.padV),
+        // A little more under the words of a bubble with a line over them, as on the boards.
+        padding: EdgeInsets.fromLTRB(ChatSize.padH, ChatSize.padV, ChatSize.padH, extra == null ? ChatSize.padV : MsgSpace.md),
         child: LinkText(
           text: row.text,
           style: textStyle,
@@ -89,10 +94,6 @@ class MessageBubble extends StatelessWidget {
         else if (a.mime != 'text/plain' && a.mime != 'application/smil')
           AttachmentTile(row: row, part: a, actions: actions, color: fg),
     ];
-
-    // Over the words of what was received: a transaction or parcel line, as wide
-    // as the headed bubble (boards ChatBank and ChatDelivery).
-    final extra = row.incoming ? messageExtra(row) : null;
 
     final maxWidth = header != null || extra != null ? ChatSize.headed : ChatSize.bubble;
     Widget? body;
