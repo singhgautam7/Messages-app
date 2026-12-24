@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/channel/rules.g.dart';
 import '../../core/format/format.dart';
+import '../../core/motion/motion.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/app_button.dart';
 import '../../shared/widgets/msg_app_bar.dart';
@@ -108,15 +109,17 @@ class _RuleEditorState extends ConsumerState<RuleEditorPage> {
     final cs = theme.colorScheme;
     // Keeps the SIMs read while the editor is up.
     final sims = ref.watch(rulesProvider).valueOrNull?.sims ?? const <RulesSim>[];
-    final conditions = [
-      if (_rule.sender != null) (RuleCondition.sender, _rule.senderName ?? _rule.sender!),
-      if (_rule.chip != null) (RuleCondition.chip, chipName(_rule.chip!)),
-      if (_rule.words != null) (RuleCondition.words, _rule.words!),
-      if (_rule.amountAbove != null) (RuleCondition.amount, formatAmount(_rule.amountAbove!, _rule.currency)),
-      if (_rule.sim != null) (RuleCondition.sim, simName(sims, _rule.sim!)),
-      if (_rule.fromMinute != null)
-        (RuleCondition.time, '${formatMinutes(_rule.fromMinute!)} to ${formatMinutes(_rule.toMinute!)}'),
-    ];
+    final conditions = <RuleCondition, String>{
+      if (_rule.sender != null) RuleCondition.sender: _rule.senderName ?? _rule.sender!,
+      if (_rule.chip != null) RuleCondition.chip: chipName(_rule.chip!),
+      if (_rule.words != null) RuleCondition.words: _rule.words!,
+      if (_rule.amountAbove != null) RuleCondition.amount: formatAmount(_rule.amountAbove!, _rule.currency),
+      if (_rule.sim != null) RuleCondition.sim: simName(sims, _rule.sim!),
+      if (_rule.fromMinute != null) RuleCondition.time: '${formatMinutes(_rule.fromMinute!)} to ${formatMinutes(_rule.toMinute!)}',
+    };
+    // A part that comes with a choice, and takes its gap along when it goes.
+    Widget option(bool shown, Widget child, {double top = 0}) =>
+        MsgReveal(child: shown ? Padding(padding: EdgeInsets.only(top: top), child: child) : null);
     Widget section(String title) => Padding(
       padding: const EdgeInsets.only(bottom: MsgSpace.sm),
       child: Text(
@@ -135,30 +138,44 @@ class _RuleEditorState extends ConsumerState<RuleEditorPage> {
           body: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              RuleText(
-                [
-                  ...sentence.take(sentence.length - 1),
-                  (_note.text.trim().isEmpty ? '.' : ' with your note.', false),
-                ],
-                style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w500),
-                color: cs.primary,
+              // The rule read back: it turns into the new words as choices are made.
+              MsgReveal(
+                alignment: Alignment.topLeft,
+                child: SizedBox(
+                  key: ValueKey('${sentence.take(sentence.length - 1).join()}${_note.text.trim().isEmpty}'),
+                  width: double.infinity,
+                  child: RuleText(
+                    [
+                      ...sentence.take(sentence.length - 1),
+                      (_note.text.trim().isEmpty ? '.' : ' with your note.', false),
+                    ],
+                    style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w500),
+                    color: cs.primary,
+                  ),
+                ),
               ),
               const SizedBox(height: MsgSpace.xl),
               section('When all of these match'),
               RuleCard(
                 child: Column(
                   children: [
-                    for (final (which, value) in conditions)
-                      _Row(
-                        icon: conditionIcons[which]!,
-                        label: conditionLabels[which]!,
-                        value: value,
-                        onTap: () => _condition(which),
-                        trailing: IconButton(
-                          tooltip: 'Remove: ${conditionLabels[which]}',
-                          icon: const Icon(Icons.close_rounded),
-                          onPressed: () => setState(() => clearCondition(_rule, which)),
-                        ),
+                    // Every condition has its place, so one that is added or removed moves alone.
+                    for (final which in RuleCondition.values)
+                      MsgReveal(
+                        key: ValueKey(which),
+                        child: conditions[which] == null
+                            ? null
+                            : _Row(
+                                icon: conditionIcons[which]!,
+                                label: conditionLabels[which]!,
+                                value: conditions[which]!,
+                                onTap: () => _condition(which),
+                                trailing: IconButton(
+                                  tooltip: 'Remove: ${conditionLabels[which]}',
+                                  icon: const Icon(Icons.close_rounded),
+                                  onPressed: () => setState(() => clearCondition(_rule, which)),
+                                ),
+                              ),
                       ),
                     ListTile(
                       leading: Icon(Icons.add_rounded, color: cs.primary),
@@ -205,16 +222,20 @@ class _RuleEditorState extends ConsumerState<RuleEditorPage> {
                     ),
                 ],
               ),
-              if (_rule.style == RulesStyle.loud || _rule.style == RulesStyle.fullScreen)
-                Padding(
-                  padding: const EdgeInsets.only(top: MsgSpace.sm),
+              option(
+                _rule.style == RulesStyle.loud || _rule.style == RulesStyle.fullScreen,
+                top: MsgSpace.sm,
+                SizedBox(
+                  width: double.infinity,
                   child: Text(
                     'Also arrives from muted chats and kinds you switched off.',
                     style: theme.textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
                   ),
                 ),
+              ),
               const SizedBox(height: MsgSpace.md),
-              if (_rule.style != RulesStyle.none)
+              option(
+                _rule.style != RulesStyle.none,
                 RuleCard(
                   child: Column(
                     children: [
@@ -233,27 +254,33 @@ class _RuleEditorState extends ConsumerState<RuleEditorPage> {
                           ),
                         ),
                       ),
-                      if (alerts) ...[
-                        _Row(
-                          icon: Icons.music_note_rounded,
-                          label: 'Sound',
-                          value: _rule.sound == null ? 'Phone default' : (_rule.sound!.isEmpty ? 'Silent' : _rule.soundName ?? 'Chosen'),
-                          onTap: _sound,
-                          trailing: const Icon(Icons.chevron_right_rounded),
+                      option(
+                        alerts,
+                        Column(
+                          children: [
+                            _Row(
+                              icon: Icons.music_note_rounded,
+                              label: 'Sound',
+                              value: _rule.sound == null ? 'Phone default' : (_rule.sound!.isEmpty ? 'Silent' : _rule.soundName ?? 'Chosen'),
+                              onTap: _sound,
+                              trailing: const Icon(Icons.chevron_right_rounded),
+                            ),
+                            _Row(
+                              icon: Icons.vibration_rounded,
+                              label: 'Vibration',
+                              value: _rule.vibrate ? 'On' : 'Off',
+                              onTap: () => setState(() => _rule.vibrate = !_rule.vibrate),
+                              trailing: MergeSemantics(
+                                child: Semantics(label: 'Vibration', child: Switch(value: _rule.vibrate, onChanged: (v) => setState(() => _rule.vibrate = v))),
+                              ),
+                            ),
+                          ],
                         ),
-                        _Row(
-                          icon: Icons.vibration_rounded,
-                          label: 'Vibration',
-                          value: _rule.vibrate ? 'On' : 'Off',
-                          onTap: () => setState(() => _rule.vibrate = !_rule.vibrate),
-                          trailing: MergeSemantics(
-                            child: Semantics(label: 'Vibration', child: Switch(value: _rule.vibrate, onChanged: (v) => setState(() => _rule.vibrate = v))),
-                          ),
-                        ),
-                      ],
+                      ),
                     ],
                   ),
                 ),
+              ),
               const SizedBox(height: MsgSpace.lg),
               Text(onlyNotifications, style: theme.textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
               if (_rule.id != 0)
@@ -320,7 +347,14 @@ class _Row extends StatelessWidget {
         child: SizedBox(width: 40, height: 40, child: Icon(icon, size: 20, color: cs.onPrimaryContainer)),
       ),
       title: Text(label, style: theme.textTheme.labelMedium?.copyWith(color: cs.onSurfaceVariant)),
-      subtitle: Text(value, style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600)),
+      subtitle: MsgReveal(
+        alignment: Alignment.topLeft,
+        child: SizedBox(
+          key: ValueKey(value),
+          width: double.infinity,
+          child: Text(value, style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600)),
+        ),
+      ),
       trailing: trailing,
       onTap: onTap,
     );

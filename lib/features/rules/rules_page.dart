@@ -105,6 +105,9 @@ class _Footnote extends StatelessWidget {
   }
 }
 
+/// Whether the rules have just been read, for them to rise in once.
+final _entranceProvider = Provider.autoDispose((ref) => EntranceOnce());
+
 /// Boards R2 and R3.
 class RulesPage extends ConsumerWidget {
   const RulesPage({super.key});
@@ -115,8 +118,21 @@ class RulesPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final data = ref.watch(rulesProvider);
     final rules = data.valueOrNull?.rules;
-    if (rules != null && rules.isEmpty) return _Empty(edit: (r) => _edit(context, r));
+    final none = rules != null && rules.isEmpty;
+    final off = MsgMotion.levelOf(context) == MotionLevel.off;
+    // The first rule added, or the last one deleted: one page turns into the other.
+    return AnimatedSwitcher(
+      duration: off ? Duration.zero : MsgMotion.fxDefault,
+      switchInCurve: MsgMotion.curveEffects,
+      switchOutCurve: MsgMotion.curveEffects,
+      child: none ? _Empty(edit: (r) => _edit(context, r)) : _list(context, ref, data, rules),
+    );
+  }
+
+  Widget _list(BuildContext context, WidgetRef ref, AsyncValue<RulesData> data, List<RulesRule>? rules) {
+    final entrance = ref.watch(_entranceProvider);
     return Scaffold(
+      key: const ValueKey('rules'),
       body: ScreenEntrance(
         id: 'rules',
         child: MsgHeaderPage(
@@ -164,19 +180,29 @@ class RulesPage extends ConsumerWidget {
                 ),
                 SliverPadding(
                   padding: const EdgeInsets.symmetric(horizontal: MsgSpace.screenMargin),
-                  sliver: SliverReorderableList(
-                    itemCount: rules.length,
-                    onReorderItem: (from, to) => _reorder(context, ref, rules, from, to),
-                    itemBuilder: (context, i) => Padding(
-                      key: ValueKey(rules[i].id),
-                      padding: const EdgeInsets.only(bottom: MsgSpace.cardGap),
-                      child: _RuleRow(
-                        rule: rules[i],
-                        index: i,
-                        simGone: rules[i].sim != null && !data.requireValue.sims.any((s) => s.subId == rules[i].sim),
-                        refused: rules[i].style == RulesStyle.fullScreen && !data.requireValue.fullScreenAllowed,
-                        onTap: () => _edit(context, rules[i]),
-                        onDelete: () => deleteRule(context, ref, rules[i], i),
+                  sliver: MsgAnimatedRows<RulesRule>(
+                    rows: rules,
+                    id: (r) => r.id,
+                    empty: const SliverToBoxAdapter(),
+                    sliver: (count, row, find) => SliverReorderableList(
+                      itemCount: count,
+                      itemBuilder: (context, i) => row(context, i)!,
+                      findChildIndexCallback: find,
+                      onReorderItem: (from, to) => _reorder(context, ref, rules, from, to),
+                    ),
+                    row: (rule, i, _) => StaggeredEntrance(
+                      index: i,
+                      animate: entrance.fresh(),
+                      child: Padding(
+                        padding: const EdgeInsets.only(bottom: MsgSpace.cardGap),
+                        child: _RuleRow(
+                          rule: rule,
+                          index: i,
+                          simGone: rule.sim != null && !data.requireValue.sims.any((s) => s.subId == rule.sim),
+                          refused: rule.style == RulesStyle.fullScreen && !data.requireValue.fullScreenAllowed,
+                          onTap: () => _edit(context, rule),
+                          onDelete: () => deleteRule(context, ref, rule, i),
+                        ),
                       ),
                     ),
                   ),
@@ -195,9 +221,11 @@ class RulesPage extends ConsumerWidget {
   }
 
   void _reorder(BuildContext context, WidgetRef ref, List<RulesRule> rules, int from, int to) {
+    // ponytail: a drag while a deleted rule is still shrinking away counts that row too; 200 ms.
+    if (from >= rules.length) return;
     final next = [...rules];
     final moved = next.removeAt(from);
-    next.insert(to, moved);
+    next.insert(to.clamp(0, next.length), moved);
     ref.read(rulesProvider.notifier).show(next);
     ref.read(rulesApiProvider).reorder([for (final r in next) r.id]);
   }
@@ -266,17 +294,32 @@ class _RuleRow extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  RuleText(ruleSentence(rule)),
-                  for (final c in captions)
-                    Padding(
-                      padding: const EdgeInsets.only(top: MsgSpace.xs),
-                      child: Text(c, style: Theme.of(context).textTheme.labelMedium?.copyWith(color: cs.onSurfaceVariant)),
+                  MsgReveal(
+                    alignment: Alignment.topLeft,
+                    child: RuleText(key: ValueKey(ruleSentence(rule).join()), ruleSentence(rule)),
+                  ),
+                  MsgReveal(
+                    alignment: Alignment.topLeft,
+                    child: SizedBox(
+                      key: ValueKey('${captions.join()} $refused'),
+                      width: double.infinity,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (final c in captions)
+                            Padding(
+                              padding: const EdgeInsets.only(top: MsgSpace.xs),
+                              child: Text(c, style: Theme.of(context).textTheme.labelMedium?.copyWith(color: cs.onSurfaceVariant)),
+                            ),
+                          if (refused)
+                            TextButton(
+                              onPressed: () => context.push('$fullScreenPath?asked=1'),
+                              child: const Text('Allow full screen'),
+                            ),
+                        ],
+                      ),
                     ),
-                  if (refused)
-                    TextButton(
-                      onPressed: () => context.push('$fullScreenPath?asked=1'),
-                      child: const Text('Allow full screen'),
-                    ),
+                  ),
                 ],
               ),
             ),

@@ -147,7 +147,7 @@ class _ItemState extends State<MsgAnimatedListItem>
 /// taken out shrinks away ([MsgAnimatedListItem]). The first rows are just there.
 /// [empty] (a sliver) shows once nothing is left.
 class MsgAnimatedRows<T> extends StatefulWidget {
-  const MsgAnimatedRows({super.key, required this.rows, required this.id, required this.row, required this.empty, this.animateAppends = true});
+  const MsgAnimatedRows({super.key, required this.rows, required this.id, required this.row, required this.empty, this.animateAppends = true, this.sliver});
 
   final List<T> rows;
   final Object Function(T row) id;
@@ -156,6 +156,9 @@ class MsgAnimatedRows<T> extends StatefulWidget {
 
   /// False for a paged list: rows put after the last one are just there, as they arrive by scrolling.
   final bool animateAppends;
+
+  /// The sliver the rows go in, when a lazy [SliverList] is not it (a reorderable one).
+  final Widget Function(int count, NullableIndexedWidgetBuilder row, ChildIndexGetter find)? sliver;
 
   @override
   State<MsgAnimatedRows<T>> createState() => _RowsState<T>();
@@ -209,22 +212,21 @@ class _RowsState<T> extends State<MsgAnimatedRows<T>> {
   Widget build(BuildContext context) {
     if (_shown.isEmpty) return widget.empty;
     final at = {for (var i = 0; i < _shown.length; i++) _key(widget.id(_shown[i])): i};
-    return SliverList.builder(
-      itemCount: _shown.length,
-      findChildIndexCallback: (key) => at[key],
-      itemBuilder: (context, i) {
-        final r = _shown[i];
-        final k = widget.id(r);
-        _built.add(k);
-        return MsgAnimatedListItem(
-          key: _key(k),
-          present: !_leaving.contains(k),
-          animateIn: _added.contains(k),
-          onRemoved: () => _removed(k),
-          child: IgnorePointer(ignoring: _leaving.contains(k), child: widget.row(r, i, _shown.length)),
-        );
-      },
-    );
+    Widget build(BuildContext context, int i) {
+      final r = _shown[i];
+      final k = widget.id(r);
+      _built.add(k);
+      return MsgAnimatedListItem(
+        key: _key(k),
+        present: !_leaving.contains(k),
+        animateIn: _added.contains(k),
+        onRemoved: () => _removed(k),
+        child: IgnorePointer(ignoring: _leaving.contains(k), child: widget.row(r, i, _shown.length)),
+      );
+    }
+
+    return widget.sliver?.call(_shown.length, build, (key) => at[key]) ??
+        SliverList.builder(itemCount: _shown.length, findChildIndexCallback: (key) => at[key], itemBuilder: build);
   }
 }
 

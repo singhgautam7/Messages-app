@@ -4,8 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/channel/api.g.dart';
 import '../../core/channel/rules.g.dart';
 import '../../core/data/apis.dart';
+import '../../core/motion/motion.dart';
 import '../../core/settings/settings_store.dart';
 import '../../core/theme/app_theme.dart';
+import '../../shared/widgets/animated_amount.dart';
 import '../../shared/widgets/app_button.dart';
 import '../../shared/widgets/msg_app_bar.dart';
 import '../../shared/widgets/msg_empty_state.dart';
@@ -134,7 +136,10 @@ class _CheckState extends ConsumerState<CheckNotificationsPage> {
         id: 'check-notifications',
         child: MsgFormScaffold(
           appBar: const MsgAppBar(showBack: true, title: 'Check notifications'),
-          body: check == null
+          // The results come in one after another; a fixed one turns into its tick.
+          body: MsgReveal(child: KeyedSubtree(
+            key: ValueKey(check == null ? _failed : null),
+            child: check == null
               ? _failed
                     ? const MsgEmptyState(
                         icon: Icons.error_outline_rounded,
@@ -148,6 +153,7 @@ class _CheckState extends ConsumerState<CheckNotificationsPage> {
                   children: [
                     if (wrong > 0)
                       DecoratedBox(
+                        key: const ValueKey('banner'),
                         decoration: BoxDecoration(
                           color: tokens.problemContainer,
                           borderRadius: BorderRadius.circular(MsgShape.largeIncreased),
@@ -158,8 +164,9 @@ class _CheckState extends ConsumerState<CheckNotificationsPage> {
                             children: [
                               Icon(Icons.warning_amber_rounded, color: tokens.onProblemContainer),
                               const SizedBox(width: MsgSpace.md),
-                              Text(
-                                wrong == 1 ? '1 thing to fix' : '$wrong things to fix',
+                              AnimatedValueText(
+                                value: wrong.toDouble(),
+                                text: wrong == 1 ? '1 thing to fix' : '$wrong things to fix',
                                 style: theme.textTheme.bodyMedium?.copyWith(
                                   color: tokens.onProblemContainer,
                                   fontWeight: FontWeight.w600,
@@ -172,7 +179,10 @@ class _CheckState extends ConsumerState<CheckNotificationsPage> {
                     RuleCard(
                       child: Column(
                         children: [
-                          for (final (i, item) in items.indexed) ...[
+                          for (final (i, item) in items.indexed) StaggeredEntrance(
+                            key: ValueKey(item.icon == Icons.notifications_off_rounded ? item.title : item.icon),
+                            index: i,
+                            child: Column(children: [
                             if (i > 0) Divider(height: 1, color: cs.outlineVariant),
                             ListTile(
                               minTileHeight: 64,
@@ -183,16 +193,22 @@ class _CheckState extends ConsumerState<CheckNotificationsPage> {
                               ),
                               title: Text(item.title, style: const TextStyle(fontWeight: FontWeight.w600)),
                               subtitle: item.about == null ? null : Text(item.about!),
-                              trailing: item.fix == null
-                                  ? Icon(Icons.check_circle_rounded, color: tokens.moneyIn, semanticLabel: 'Fine')
-                                  : AppButton(label: item.fixLabel!, height: 40, onPressed: item.fix),
+                              trailing: MsgReveal(
+                                axis: Axis.horizontal,
+                                alignment: Alignment.centerRight,
+                                child: item.fix == null
+                                    ? Icon(key: const ValueKey('fine'), Icons.check_circle_rounded, color: tokens.moneyIn, semanticLabel: 'Fine')
+                                    : AppButton(key: const ValueKey('fix'), label: item.fixLabel!, height: 40, onPressed: item.fix),
+                              ),
                             ),
-                          ],
+                          ]),
+                          ),
                         ],
                       ),
                     ),
                   ],
                 ),
+          )),
           bottomAction: AppButton(
             label: 'Send a test',
             type: AppButtonType.primary,

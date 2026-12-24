@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/channel/api.g.dart';
 import '../../core/channel/rules.g.dart';
 import '../../core/data/apis.dart';
+import '../../core/motion/motion.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/app_button.dart';
 import '../../shared/widgets/msg_bottom_sheet.dart';
@@ -236,14 +237,16 @@ class _SenderSheetState extends ConsumerState<_SenderSheet> {
       future: _chats,
       builder: (context, snapshot) {
         final rows = snapshot.data?.rows;
+        // The wheel turns into the chats.
+        Widget faded(Widget child) => MsgReveal(child: KeyedSubtree(key: ValueKey(rows == null), child: child));
         if (rows == null) {
-          return SizedBox(
+          return faded(SizedBox(
             height: 120,
             child: Center(child: snapshot.hasError ? const Text("Couldn't load your chats.") : const CircularProgressIndicator()),
-          );
+          ));
         }
         final shown = [for (final r in rows) if (r.title.toLowerCase().contains(_query)) r];
-        return Column(
+        return faded(Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
@@ -266,7 +269,7 @@ class _SenderSheetState extends ConsumerState<_SenderSheet> {
               ),
             ),
           ],
-        );
+        ));
       },
     ),
   );

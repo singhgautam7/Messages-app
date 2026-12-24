@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/channel/api.g.dart';
 import '../../core/channel/rules.g.dart';
 import '../../core/data/apis.dart';
+import '../../core/motion/motion.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/app_button.dart';
 import '../../shared/widgets/msg_app_bar.dart';
@@ -160,20 +161,24 @@ class _FullScreenPageState extends ConsumerState<FullScreenPage> {
         id: 'full-screen',
         child: MsgFormScaffold(
           appBar: const MsgAppBar(showBack: true, title: 'Full screen alerts'),
-          body: body,
+          // Android said no: the pitch turns into what that means.
+          body: MsgReveal(child: KeyedSubtree(key: ValueKey(_refused), child: body)),
           bottomAction: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: MsgSpace.sm,
             children: [
-              if (_refused)
-                AppButton(
-                  label: 'Test it',
-                  type: AppButtonType.normal,
-                  onPressed: () => ref.read(rulesApiProvider).test(rules.isEmpty ? (newRule()..style = RulesStyle.fullScreen) : rules.first),
-                )
-              else
-                AppButton(label: 'Not now', type: AppButtonType.text, height: 48, onPressed: () => context.pop()),
+              MsgReveal(
+                child: _refused
+                    ? AppButton(
+                        key: const ValueKey('test'),
+                        label: 'Test it',
+                        type: AppButtonType.normal,
+                        fullWidth: true,
+                        onPressed: () => ref.read(rulesApiProvider).test(rules.isEmpty ? (newRule()..style = RulesStyle.fullScreen) : rules.first),
+                      )
+                    : AppButton(label: 'Not now', type: AppButtonType.text, height: 48, fullWidth: true, onPressed: () => context.pop()),
+              ),
               AppButton(label: 'Open Android settings', type: AppButtonType.primary, onPressed: _openSettings),
             ],
           ),
