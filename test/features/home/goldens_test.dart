@@ -55,7 +55,7 @@ Future<void> select(WidgetTester t) async {
   await t.longPress(find.text('Meera'));
   await settle(t);
   await t.tap(find.text('Ravi Kumar'));
-  await settle(t);
+  await settle(t, 30); // The ripples fade out.
 }
 
 void main() {
