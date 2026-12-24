@@ -96,7 +96,7 @@ internal class Facts(val text: String, address: String, country: String) {
 
         val MASKED = words("(?:(?<![a-z])(?:x{1,12}|n{2,6})|[*•·#…]{1,12}|\\.{2,6}) ?-?\\d{3,6}(?!\\d)|(?<![a-z\\d])x{2,12}\\d{2}(?!\\w)")
         val ENDING = words(
-            "(?:\\bending(?: in| with| on)?|\\bends(?: in| with)|\\bendet auf|\\bendend auf|\\bendung|eindigend op|(?<![a-z])sb|\\bberakhir|尾号为?|尾號|المنتهي\\p{L}{0,2}(?: ب\\p{L}{0,4})?|" +
+            "(?:\\bending(?: in| with| on)?|\\bends(?: in| with)|\\bendet auf|\\bendend auf|\\bendung|eindigend op|(?<![a-z])(?:sb|cc)|\\bberakhir|尾号为?|尾號|المنتهي\\p{L}{0,2}(?: ب\\p{L}{0,4})?|" +
                 "(?:(?<![a-z])(?:a/?c|acct?|account|card|konto|karte|checking|savings|khat[ae]|khaat[ae]|kad|akaun|rekening)|खात[ाे]|कार्ड)(?: ?(?:no|number|नंबर)\\b\\.?)?)" +
                 " ?[(:#ـ-]? ?(?:\\d{2,4}/)?(?:x|\\*){0,12} ?\\d{3,6}(?![\\d/-])",
         )

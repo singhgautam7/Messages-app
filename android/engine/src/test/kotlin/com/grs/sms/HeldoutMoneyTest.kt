@@ -30,7 +30,7 @@ class HeldoutMoneyTest {
     fun design2() {
         val odd = { id: String -> id.last().digitToInt() % 2 == 1 }
         println("SCORE half A"); score("money_design2.json", odd) { id, field -> println("MISS $id $field") }
-        if (System.getenv("HALF_B") != null) { println("SCORE half B"); score("money_design2.json", { !odd(it) }) { _, _ -> } }
+        println("SCORE half B"); score("money_design2.json", { !odd(it) }) { id, field -> println("MISS $id $field") }
     }
 
     private fun score(file: String, take: (String) -> Boolean = { true }, miss: (String, String) -> Unit): Map<String, IntArray> {
