@@ -38,6 +38,9 @@ class BillsTest {
         for (t in done.map { "$it $rest" } + ending) assertEquals(t, Category.BILLS, sort("VM-TELIOX-S", t))
         // From a phone company, a plan with its price or day is enough, as in English. An advert for paying by itself has neither.
         assertEquals(Category.BILLS, sort("VM-JIOPAY-S", "ಸಂಖ್ಯೆ 90000 00101 ಗಾಗಿ Rs 299_28D ಯೋಜನೆ ಸರದಿಯಲ್ಲಿದೆ"))
+        for (data in listOf("ಡೇಟಾ", "டேட்டா", "డేటా", "ഡാറ്റ", "ডেটা", "ડેટા", "डेटा", "ਡਾਟਾ")) {
+            assertEquals(data, Category.BILLS, sort("VM-JIOPAY-S", "$data 50%! 08-Mar-26 14:18, 90000 00101"))
+        }
         assertEquals(Category.OTHERS, sort("VM-JIOINF-S", "AutoPay ಆಯ್ಕೆ ಮಾಡಿ, ರೀಚಾರ್ಜ್ ದಿನಾಂಕವನ್ನು ಮರೆಯಬೇಡಿ"))
         // An advertiser's stays an offer, and a question about the service is neither.
         for (t in ending) assertEquals(t, Category.PROMOTIONAL, sort("VM-TELIOX-P", t))
