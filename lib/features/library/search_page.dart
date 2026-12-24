@@ -371,7 +371,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
         children: [
           const SizedBox(height: MsgSpace.sm),
           const SettingsSectionLabel(label: 'Filters'),
-          Wrap(spacing: MsgSpace.sm, children: _chips()),
+          Wrap(spacing: MsgSpace.sm, children: _chips(start: true)),
           if (_history.isNotEmpty && ref.watch(settingProvider('home.searchHistory')) == true) ...[
             const SizedBox(height: MsgSpace.md),
             Row(
@@ -419,37 +419,54 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     );
   }
 
-  List<Widget> _chips() {
+  /// The start screen has each filter's icon before it; over results a filter shows
+  /// that it opens a list, or that a tap takes it off (boards SearchStart, SearchResults).
+  List<Widget> _chips({bool start = false}) {
     final f = _filters;
     final sims = ref.watch(statusProvider.select((s) => s.valueOrNull?.sims ?? 1));
-    final chips = <(bool, String, VoidCallback)>[
-      (f.sender != null, f.sender?.title ?? 'Sender', _pickSender),
-      (f.date != null, f.date?.$1 ?? 'Date', _pickDate),
-      (f.from != null || f.to != null, amountLabel(f.from, f.to), _pickAmount),
-      (f.chip != null, f.chip == null ? 'Category' : chipLabels[f.chip]!, _pickChip),
-      (f.bank != null, f.bank ?? 'Bank', _pickBank),
+    // On, label, tap, icon, whether a tap opens something to pick from.
+    final chips = <(bool, String, VoidCallback, IconData, bool)>[
+      (f.sender != null, f.sender?.title ?? 'Sender', _pickSender, Icons.person_rounded, true),
+      (f.date != null, f.date?.$1 ?? 'Date', _pickDate, Icons.calendar_today_rounded, true),
+      (f.from != null || f.to != null, amountLabel(f.from, f.to), _pickAmount, Icons.payments_rounded, true),
+      (f.chip != null, f.chip == null ? 'Category' : chipLabels[f.chip]!, _pickChip, Icons.category_rounded, true),
+      (f.bank != null, f.bank ?? 'Bank', _pickBank, Icons.account_balance_rounded, true),
       (
         f.incoming != null,
         switch (f.incoming) { null => 'In or Out', true => 'In', false => 'Out' },
         () => _set(f.copyWith(incoming: () => switch (f.incoming) { null => true, true => false, false => null })),
+        Icons.swap_vert_rounded,
+        true,
       ),
       if (sims > 1)
         (
           f.sim != null,
           f.sim == null ? 'SIM' : 'SIM ${f.sim}',
           () => _set(f.copyWith(sim: () => switch (f.sim) { null => 1, 1 => 2, _ => null })),
+          Icons.sim_card_rounded,
+          true,
         ),
-      (f.unread, 'Unread', () => _set(f.copyWith(unread: !f.unread))),
-      (f.starred, 'Starred', () => _set(f.copyWith(starred: !f.starred))),
-      (f.hasLink, 'Has link', () => _set(f.copyWith(hasLink: !f.hasLink))),
-      (f.hasAttachment, 'Has attachment', () => _set(f.copyWith(hasAttachment: !f.hasAttachment))),
-      (f.tracking != null, f.tracking ?? 'Tracking ID', _pickTracking),
+      (f.unread, 'Unread', () => _set(f.copyWith(unread: !f.unread)), Icons.mark_chat_unread_rounded, false),
+      (f.starred, 'Starred', () => _set(f.copyWith(starred: !f.starred)), Icons.star_border_rounded, false),
+      (f.hasLink, 'Has link', () => _set(f.copyWith(hasLink: !f.hasLink)), Icons.link_rounded, false),
+      (f.hasAttachment, 'Has attachment', () => _set(f.copyWith(hasAttachment: !f.hasAttachment)), Icons.attach_file_rounded, false),
+      (f.tracking != null, f.tracking ?? 'Tracking ID', _pickTracking, Icons.inventory_2_outlined, true),
     ];
     // The ones that are on come first.
     return [
       for (final on in const [true, false])
-        for (final (selected, label, tap) in chips)
-          if (selected == on) MsgChip(label: label, selected: selected, showCheck: false, compact: true, onTap: tap),
+        for (final (selected, label, tap, icon, picks) in chips)
+          if (selected == on)
+            MsgChip(
+              label: label,
+              selected: selected,
+              showCheck: false,
+              compact: true,
+              icon: start ? icon : null,
+              iconColor: selected ? null : Theme.of(context).colorScheme.onSurfaceVariant,
+              trailing: start ? null : (selected ? Icons.close_rounded : (picks ? Icons.expand_more_rounded : null)),
+              onTap: tap,
+            ),
     ];
   }
 

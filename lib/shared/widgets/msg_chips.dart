@@ -17,6 +17,9 @@ class MsgChip extends StatelessWidget {
   final IconData? icon;
   final Color? iconColor;
   final bool dropdown;
+
+  /// Any other icon after the label (the search filters).
+  final IconData? trailing;
   final String? badge;
   final VoidCallback? onTap;
   final VoidCallback? onDeleted;
@@ -44,6 +47,7 @@ class MsgChip extends StatelessWidget {
     this.icon,
     this.iconColor,
     this.dropdown = false,
+    this.trailing,
     this.badge,
     this.onTap,
     this.onDeleted,
@@ -81,7 +85,7 @@ class MsgChip extends StatelessWidget {
                 size: 18,
                 color: iconColor ??
                     (selected ? onSel : cs.primary)));
-    final hasTrail = dropdown || onDeleted != null;
+    final hasTrail = dropdown || trailing != null || onDeleted != null;
 
     final style = theme.textTheme.labelLarge!.copyWith(color: fg);
     final text = AnimatedWeight(
@@ -152,6 +156,10 @@ class MsgChip extends StatelessWidget {
               if (dropdown) ...[
                 const SizedBox(width: 8),
                 Icon(Icons.arrow_drop_down_rounded, size: 18, color: fg),
+              ],
+              if (trailing != null) ...[
+                const SizedBox(width: 4),
+                Icon(trailing, size: 18, color: fg),
               ],
               if (onDeleted != null) ...[
                 const SizedBox(width: 8),
