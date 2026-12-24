@@ -249,8 +249,6 @@ class ChatTile extends StatelessWidget {
                       onLongPress!();
                     },
               borderRadius: selected ? MsgShape.largeR : null,
-              // A splash would lie over the fill as it changes: the press shows as the state layer only.
-              splashFactory: NoSplash.splashFactory,
               child: content(_padH + (MsgSpace.md - _padH) * k),
             ),
           ),
