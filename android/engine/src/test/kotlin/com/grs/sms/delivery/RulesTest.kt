@@ -89,6 +89,13 @@ class RulesTest {
         assertEquals(LinkedBy.SENDER, p.linkedBy)
     }
 
+    @Test fun aHandoverToANameNeverClosesTheCard() {
+        val p = match(
+            sms("AWB AB123456789 is out for delivery", sent = at(18)), sms("AWB AB123456789 has been handed over to Suresh and will reach you today", sent = at(19)),
+        ).single()
+        assertEquals(OUT_FOR_DELIVERY, p.status)
+    }
+
     @Test fun rule5ItemMustAgree() {
         assertEquals(2, match(sms("Your kettle has shipped", sent = at(18)), sms("Your blanket is out for delivery", sent = at(19))).size)
     }

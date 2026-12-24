@@ -169,7 +169,7 @@ private class Reading(private val input: MoneyText) {
         val verbs = around(at, OUT, IN, SEND)
         val back = hits.any { (BACK in it.ideas || REFUND in it.ideas) && !coming(it.from) }
         val failed = hits.any { h -> FAILED in h.ideas && !(EDGE in h.ideas && has(SETUP)) && !(CHARGE in ideasAround(h.from) && around(h.from, OUT).any { it.from < h.from }) } ||
-            main != null && around(at, NOT).isNotEmpty()
+            main != null && around(at, NOT).any { n -> verbs.isEmpty() || verbs.any { denies(n, it) } }
         // "Autopay: Rs 199 to Spotify on 15/12": no verb, and the day is still to come.
         val ahead = verbs.isEmpty() && !has(BILL) && dates.any { d -> d.day(true).let { it != null && it > received } } && has(MOVE)
         val paysCard = direction == Direction.OUT && paysCard()
@@ -203,6 +203,12 @@ private class Reading(private val input: MoneyText) {
             known.none { h -> (OUT in h.ideas || IN in h.ideas || SEND in h.ideas) && PARTICIPLE.containsMatchIn(text.substring(h.from, h.to)) }
     }
 
+    /** "not debited", "debit nahi hua". Not "debited for not keeping the balance" or "debited, wasn't you?". */
+    private fun denies(no: Facts.Hit, verb: Facts.Hit): Boolean {
+        val gap = if (no.from < verb.from) text.substring(minOf(no.to, verb.from), verb.from) else text.substring(minOf(verb.to, no.from), no.from)
+        return gap.none { it in ",;?(" } && gap.split(' ').count { it.isNotBlank() } <= if (no.from < verb.from) 3 else 1
+    }
+
     private fun ideasAround(at: Int) = hits.filter { near(it.from, at) }.flatMapTo(HashSet()) { it.ideas }
 
     /** An account pays a card: "debited from A/c X towards Credit Card Y", "SBI Card Y payment". */
@@ -224,7 +230,8 @@ private class Reading(private val input: MoneyText) {
     private fun direction(main: Figure?): Direction? {
         // Which side of the move the reader's own account stands on. It holds for verbs nobody listed, and settles two that disagree.
         val from = FROM_ME.containsMatchIn(text)
-        val into = INTO_MINE.containsMatchIn(text)
+        // "Avl bal in a/c X" says where the balance is, not where the money went.
+        val into = INTO_MINE.findAll(text).any { m -> hits.none { BALANCE in it.ideas && it.from < m.range.first && m.range.first - it.to < 12 } }
         if (OUT_OF_DEPOSIT.containsMatchIn(text)) return Direction.IN
         val side = if (from == into) null else if (from) Direction.OUT else Direction.IN
         val verbs = hits.filter { OUT in it.ideas || IN in it.ideas || SEND in it.ideas }

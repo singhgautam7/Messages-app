@@ -8,6 +8,7 @@ import android.content.pm.ProviderInfo
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import com.grs.sms.Category
+import com.grs.sms.delivery.ParcelStatus
 import com.grs.sms.compose.ScheduledEntity
 import com.grs.sms.data.DerivedRow
 import com.grs.sms.money.MoneyStore
@@ -395,8 +396,12 @@ class LibraryTest {
         add(4, 0, today, null) // due today
         add(5, 3, today - 30, null) // went quiet long ago
         add(6, 2, today - 41, fx.clock - 40 * day) // before the period
+        add(7, 2, today, null) // marked as delivered by the user, no text says so
+        sql.execSQL("UPDATE parcel SET status = ${ParcelStatus.DELIVERED.id}, status_ms = ${fx.clock} WHERE id = 7")
+        add(8, 0, today - 1, null) // cancelled, still shown until the end of the day
+        sql.execSQL("UPDATE parcel SET status = ${ParcelStatus.CANCELLED.id} WHERE id = 8")
         val data = library.analytics(fx.clock - 7 * day, "day")
-        assertEquals(2L, data.parcels)
+        assertEquals(3L, data.parcels)
         assertEquals(2L, data.late)
     }
 

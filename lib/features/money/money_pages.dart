@@ -413,7 +413,7 @@ class _NewAccountState extends State<_NewAccount> {
       controller: _text,
       autofocus: true,
       keyboardType: TextInputType.number,
-      inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
+      inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(4)],
       decoration: const InputDecoration(labelText: 'Last digits of the account or card'),
     ),
   );

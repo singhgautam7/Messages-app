@@ -23,6 +23,16 @@ class MoneyWordingTest {
         assertNull(bank("HDFCBK", "US"))
     }
 
+    @Test fun `a not elsewhere in the sentence doesn't undo a payment`() {
+        for (body in listOf(
+            "Rs 590 debited from A/c XX1234 for not maintaining minimum balance", "Rs 499 debited from A/c XX1234 for Netflix, wasn't you? Call 1800123",
+        )) assertEquals(body, Status.POSTED to Direction.OUT, read(body)!!.let { it.status to it.direction })
+        for (body in listOf("Rs 590 was not debited from A/c XX1234", "Rs 590 could not be paid from A/c XX1234")) assertEquals(body, Status.FAILED, read(body)?.status)
+    }
+
+    @Test fun `where the balance is says nothing about where the money went`() =
+        assertEquals(Direction.OUT, read("Rs.200 paid to Ramesh. Avl bal in a/c XX1234 Rs 5000")?.direction)
+
     private fun due(day: String) = LocalDate.parse(day).toEpochDay()
 
     @Test fun `the event is read from who did what, and when`() {

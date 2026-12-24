@@ -556,12 +556,13 @@ class Library(
         for (p in db.parcels().all()) {
             // Steps are `status:atMs:ids`, joined by `|`.
             val arrived = p.steps.split('|').firstOrNull { it.startsWith("${ParcelStatus.DELIVERED.id}:") }?.split(':')?.get(1)?.toLong()
+                ?: p.statusMs.takeIf { p.status == ParcelStatus.DELIVERED.id } // Marked by the user.
             val expected = p.expectedDay
             if (arrived != null) {
                 if (arrived < fromMs) continue
                 received++
                 if (expected != null && day(arrived) > expected) late++
-            } else if (expected != null && expected < today && !p.returnPickup && p.state in ON_THE_WAY) {
+            } else if (expected != null && expected < today && !p.returnPickup && p.state in ON_THE_WAY && p.status !in GOING_BACK) {
                 late++
             }
         }
@@ -575,6 +576,7 @@ class Library(
         const val OLD_PROMO = "cleanup.oldPromo"
         const val OLD_BLOCKED = "cleanup.oldBlocked"
         const val OTP_DELETE = "otp.autoDelete"
+        private val GOING_BACK = setOf(ParcelStatus.CANCELLED.id, ParcelStatus.RETURNING.id, ParcelStatus.RETURNED.id)
         private val ON_THE_WAY = setOf(CardState.OPEN.ordinal, CardState.ASKING.ordinal)
         private const val SORTED = "library.sorted"
         private const val SORT_AFTER = "library.sort_after"

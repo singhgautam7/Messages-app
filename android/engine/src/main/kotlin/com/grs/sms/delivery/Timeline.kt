@@ -35,7 +35,8 @@ private fun accept(card: Card, was: ParcelStatus?, wasMs: Long, f: Facts): Parce
     // A code alone says nothing about where the parcel is; one that says it is coming does, and a bank's refund.
     val atDoor = f.text.category == com.grs.sms.Category.OTP && next == OUT_FOR_DELIVERY
     if (f.text.category != com.grs.sms.Category.DELIVERY && next != REFUNDED && !atDoor) return null
-    if (f.givenToName && next == SHIPPED && was == OUT_FOR_DELIVERY) next = DELIVERED
+    // "Handed to Suresh" may be the rider or the neighbour. A parcel is never closed on a guess: the card asks later.
+    if (f.givenToName && next == SHIPPED && was == OUT_FOR_DELIVERY) return null
     if (card.returnCard) {
         if (next == IN_TRANSIT || next == RETURNING || next == SHIPPED || next == DELIVERED) next = PICKED_UP
         return next.takeIf { it == CANCELLED || RETURN_LINE.indexOf(it) >= RETURN_LINE.indexOf(was) && it in RETURN_LINE }
