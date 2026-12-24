@@ -5,12 +5,14 @@ import 'package:go_router/go_router.dart';
 import '../../app/routes.dart';
 import '../../core/channel/api.g.dart' hide ChatPage;
 import '../../core/data/apis.dart';
+import '../../core/motion/motion.dart';
 import '../../core/settings/settings_store.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/app_button.dart';
 import '../../shared/widgets/app_icon_button.dart';
 import '../../shared/widgets/person_avatar.dart';
 import 'widgets/chat_tokens.dart';
+import 'widgets/grow.dart';
 import 'widgets/sheets.dart';
 
 /// New message, and the chat picker of a share: pick people, or a recent chat (board Recipients).
@@ -35,6 +37,9 @@ String? phoneNumberFrom(String typed) {
 class _RecipientsPageState extends ConsumerState<RecipientsPage> {
   final _field = TextEditingController();
   final _numbers = <String>[];
+
+  /// The chips drawn: the picked numbers, and those still shrinking away.
+  final _chips = <String>[];
 
   /// Names of the picked numbers that are contacts.
   final _names = <String, String>{};
@@ -69,9 +74,19 @@ class _RecipientsPageState extends ConsumerState<RecipientsPage> {
     if (mounted && asked == _asked) setState(() => _hits = hits);
   }
 
+  void _take(String n) {
+    if (!_numbers.contains(n)) _numbers.add(n);
+    if (!_chips.contains(n)) _chips.add(n);
+  }
+
+  void _unpick(String n) => setState(() {
+    _numbers.remove(n);
+    if (MsgMotion.levelOf(context) == MotionLevel.off) _chips.remove(n);
+  });
+
   void _pick(ContactHit hit) {
     setState(() {
-      if (!_numbers.contains(hit.number)) _numbers.add(hit.number);
+      _take(hit.number);
       _names[hit.number] = hit.name;
       _hits = [];
       _field.clear();
@@ -88,7 +103,7 @@ class _RecipientsPageState extends ConsumerState<RecipientsPage> {
     final n = phoneNumberFrom(_field.text);
     if (n == null) return;
     setState(() {
-      if (!_numbers.contains(n)) _numbers.add(n);
+      _take(n);
       _field.clear();
     });
   }
@@ -144,23 +159,38 @@ class _RecipientsPageState extends ConsumerState<RecipientsPage> {
                         onEditingComplete: _add,
                         decoration: const InputDecoration(hintText: 'Name or phone number'),
                       ),
-                      if (_numbers.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(top: MsgSpace.md),
-                          child: Wrap(
-                            spacing: MsgSpace.sm,
-                            children: [
-                              for (final n in _numbers)
-                                InputChip(
-                                  label: Text(_names[n] ?? n),
-                                  deleteButtonTooltipMessage: 'Remove ${_names[n] ?? n}',
-                                  materialTapTargetSize: MaterialTapTargetSize.padded,
-                                  onDeleted: () => setState(() => _numbers.remove(n)),
+                      MsgReveal(
+                        child: _chips.isEmpty
+                            ? null
+                            : Padding(
+                                padding: const EdgeInsets.only(top: MsgSpace.md),
+                                child: Wrap(
+                                  children: [
+                                    for (final n in _chips)
+                                      Grow(
+                                        key: ValueKey(n),
+                                        present: _numbers.contains(n),
+                                        onGone: () => setState(() => _chips.remove(n)),
+                                        child: Padding(
+                                          padding: const EdgeInsets.only(right: MsgSpace.sm),
+                                          child: InputChip(
+                                            label: Text(_names[n] ?? n),
+                                            deleteButtonTooltipMessage: 'Remove ${_names[n] ?? n}',
+                                            materialTapTargetSize: MaterialTapTargetSize.padded,
+                                            onDeleted: () => _unpick(n),
+                                          ),
+                                        ),
+                                      ),
+                                  ],
                                 ),
-                            ],
-                          ),
-                        ),
-                      if (_hits.isNotEmpty) ...[
+                              ),
+                      ),
+                      MsgReveal(
+                        child: !(_hits.isNotEmpty)
+                            ? null
+                            : Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
                         const SizedBox(height: MsgSpace.lg),
                         SheetCard(
                           children: [
@@ -174,8 +204,15 @@ class _RecipientsPageState extends ConsumerState<RecipientsPage> {
                               ),
                           ],
                         ),
-                      ],
-                      if (typed.isEmpty && _numbers.isEmpty && _recent.isNotEmpty) ...[
+                                ],
+                              ),
+                      ),
+                      MsgReveal(
+                        child: !(typed.isEmpty && _numbers.isEmpty && _recent.isNotEmpty)
+                            ? null
+                            : Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
                         const SizedBox(height: 20),
                         Text('RECENT', style: theme.textTheme.labelMedium!.copyWith(color: cs.onSurfaceVariant, letterSpacing: 0.8, fontWeight: FontWeight.w600)),
                         const SizedBox(height: MsgSpace.sm),
@@ -190,8 +227,15 @@ class _RecipientsPageState extends ConsumerState<RecipientsPage> {
                               ),
                           ],
                         ),
-                      ],
-                      if (typed.isNotEmpty) ...[
+                                ],
+                              ),
+                      ),
+                      MsgReveal(
+                        child: !(typed.isNotEmpty)
+                            ? null
+                            : Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
                         const SizedBox(height: 20),
                         SheetCard(
                           children: [
@@ -209,8 +253,15 @@ class _RecipientsPageState extends ConsumerState<RecipientsPage> {
                             ),
                           ],
                         ),
-                      ],
-                      if (_numbers.length > 1) ...[
+                                ],
+                              ),
+                      ),
+                      MsgReveal(
+                        child: !(_numbers.length > 1)
+                            ? null
+                            : Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
                         const SizedBox(height: 20),
                         SheetCard(
                           children: [
@@ -230,7 +281,9 @@ class _RecipientsPageState extends ConsumerState<RecipientsPage> {
                             ),
                           ],
                         ),
-                      ],
+                                ],
+                              ),
+                      ),
                     ],
                   );
                 },

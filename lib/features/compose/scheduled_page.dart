@@ -11,7 +11,7 @@ import '../../core/data/apis.dart';
 import '../../core/data/events.dart';
 import '../../core/errors/error_table.dart';
 import '../../core/format/format.dart';
-import '../../core/motion/animated_list.dart';
+import '../../core/motion/motion.dart';
 import '../../core/settings/settings_store.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/app_button.dart';
@@ -40,6 +40,9 @@ class _ScheduledPageState extends ConsumerState<ScheduledPage> {
   List<ComposeScheduled>? _rows;
   bool _failed = false;
 
+  /// Only the rows of the first load fade in; later ones grow.
+  bool _fresh = true;
+
   @override
   void initState() {
     super.initState();
@@ -59,10 +62,12 @@ class _ScheduledPageState extends ConsumerState<ScheduledPage> {
     try {
       final rows = await _api.scheduled(0);
       if (!mounted) return;
+      final first = _rows == null;
       setState(() {
         _rows = rows;
         _failed = false;
       });
+      if (first) WidgetsBinding.instance.addPostFrameCallback((_) => _fresh = false);
     } catch (_) {
       if (mounted) setState(() => _failed = true);
     }
@@ -164,26 +169,42 @@ class _ScheduledPageState extends ConsumerState<ScheduledPage> {
                   hasScrollBody: false,
                   child: MsgEmptyState(icon: Icons.schedule_rounded, title: 'Nothing scheduled', description: 'Hold Send in any chat to pick a time.'),
                 ),
-                row: (s, _, _) {
+                row: (s, i, _) {
                   final when = '${formatScheduled(s.atMs, h24: _h24)}${s.simSlot == null ? '' : ', SIM ${s.simSlot}'}';
                   final problem = s.errorId != null
                       ? errorFor(s.errorId).message
                       : (s.missed ? errorFor('E-58').message : null);
-                  return ListTile(
+                  return StaggeredEntrance(
+                    index: i,
+                    animate: _fresh,
+                    child: ListTile(
                     contentPadding: const EdgeInsets.symmetric(horizontal: MsgSpace.screenMargin, vertical: MsgSpace.xs),
                     leading: PersonAvatar(senderKey: s.title, colorIndex: s.colorSeed, name: s.title, size: 40),
                     title: Text(s.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.titleMedium),
                     subtitle: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(s.text, maxLines: 2, overflow: TextOverflow.ellipsis, style: muted),
-                        Text(when, style: theme.textTheme.bodySmall!.copyWith(color: cs.onSurfaceVariant)),
-                        if (problem != null) Text(problem, style: theme.textTheme.bodySmall!.copyWith(color: cs.error, fontWeight: FontWeight.w600)),
+                        // Edited text, time, SIM or a problem cross-fades.
+                        MsgReveal(
+                          alignment: Alignment.topLeft,
+                          child: Text(s.text, key: ValueKey(s.text), maxLines: 2, overflow: TextOverflow.ellipsis, style: muted),
+                        ),
+                        MsgReveal(
+                          alignment: Alignment.topLeft,
+                          child: Text(when, key: ValueKey(when), style: theme.textTheme.bodySmall!.copyWith(color: cs.onSurfaceVariant)),
+                        ),
+                        MsgReveal(
+                          alignment: Alignment.topLeft,
+                          child: problem == null
+                              ? const SizedBox.shrink(key: ValueKey('fine'))
+                              : Text(problem, key: ValueKey(problem), style: theme.textTheme.bodySmall!.copyWith(color: cs.error, fontWeight: FontWeight.w600)),
+                        ),
                       ],
                     ),
                     onTap: () => context.push(Routes.chat(s.chatId)),
                     onLongPress: () => _menu(s),
                     trailing: IconButton(tooltip: 'Options', icon: const Icon(Icons.more_vert_rounded), onPressed: () => _menu(s)),
+                    ),
                   );
                 },
               ),

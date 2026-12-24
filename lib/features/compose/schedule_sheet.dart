@@ -123,13 +123,20 @@ press: PressKind.card,
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.all(MsgSpace.lg),
-            child: Column(
+            // The new date or time cross-fades in.
+            child: AnimatedSwitcher(
+              duration: MsgMotion.levelOf(context) == MotionLevel.off ? Duration.zero : MsgMotion.fast,
+              reverseDuration: MsgMotion.levelOf(context) == MotionLevel.off ? Duration.zero : MsgMotion.instant,
+              layoutBuilder: (current, previous) => Stack(fit: StackFit.passthrough, children: [...previous, ?current]),
+              child: Column(
+              key: ValueKey((top, big, small)),
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(top, style: muted),
                 FittedBox(fit: BoxFit.scaleDown, child: Text(big, style: theme.textTheme.headlineLarge!.copyWith(fontWeight: FontWeight.w700, color: wrong ? cs.error : null))),
                 Text(small, style: muted.copyWith(color: wrong ? cs.error : null)),
               ],
+              ),
             ),
           ),
         ),
@@ -173,21 +180,28 @@ press: PressKind.card,
               ],
             ),
           ),
-          if (past)
-            Text('It is ${formatMinutes(now.hour * 60 + now.minute, h24: widget.h24)} now. Pick a later time.', style: muted.copyWith(color: cs.error))
-          else if (widget.exactAllowed)
-            Text('The phone must be on and have signal.', style: muted)
-          else
-            InkWell(
-              onTap: widget.allowAlarms,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: MsgSpace.tapTarget),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text('May be sent late. Allow alarms to send on time.', style: muted.copyWith(decoration: TextDecoration.underline)),
-                ),
-              ),
-            ),
+          MsgReveal(
+            alignment: Alignment.topLeft,
+            child: past
+                ? Text(
+                    'It is ${formatMinutes(now.hour * 60 + now.minute, h24: widget.h24)} now. Pick a later time.',
+                    key: const ValueKey('past'),
+                    style: muted.copyWith(color: cs.error),
+                  )
+                : widget.exactAllowed
+                ? Text('The phone must be on and have signal.', key: const ValueKey('on'), style: muted)
+                : InkWell(
+                    key: const ValueKey('late'),
+                    onTap: widget.allowAlarms,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: MsgSpace.tapTarget),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text('May be sent late. Allow alarms to send on time.', style: muted.copyWith(decoration: TextDecoration.underline)),
+                      ),
+                    ),
+                  ),
+          ),
         ],
       ),
     );

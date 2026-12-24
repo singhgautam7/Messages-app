@@ -10,17 +10,35 @@ import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/app_icon_button.dart';
 import 'chat_tokens.dart';
 import 'compose_controller.dart';
+import 'grow.dart';
 
 const double _thumb = 88;
 
 /// Above the field: the error, then what is attached and its size (boards ComposeMms, ComposeTooBig).
-class AttachTray extends StatelessWidget {
+class AttachTray extends StatefulWidget {
   const AttachTray({required this.compose, required this.onChooseAgain, super.key});
   final ComposeController compose;
   final VoidCallback onChooseAgain;
 
   @override
+  State<AttachTray> createState() => _AttachTrayState();
+}
+
+class _AttachTrayState extends State<AttachTray> {
+  /// What is drawn: the attached files, and those still shrinking away.
+  late final _shown = <ComposeFile>[...widget.compose.files];
+
+  /// Files that were here when the tray came: they arrive with it.
+  late final _first = <ComposeFile>{...widget.compose.files};
+
+  @override
   Widget build(BuildContext context) {
+    final compose = widget.compose;
+    final onChooseAgain = widget.onChooseAgain;
+    final off = MsgMotion.levelOf(context) == MotionLevel.off;
+    // The controller changes its list in place, so the difference is taken here.
+    if (off) _shown.removeWhere((f) => !compose.files.contains(f));
+    _shown.addAll(compose.files.where((f) => !_shown.contains(f)));
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final error = compose.error ?? (compose.tooBig ? errorFor('E-43', [formatBytes(compose.maxBytes)]) : null);
@@ -28,8 +46,11 @@ class AttachTray extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (error != null)
-          Container(
+        MsgReveal(
+          child: error == null
+              ? null
+              : Container(
+            key: ValueKey(error.message),
             margin: const EdgeInsets.only(bottom: MsgSpace.xs),
             padding: const EdgeInsets.fromLTRB(MsgSpace.lg, ChatSize.padH, MsgSpace.xs, ChatSize.padH),
             decoration: BoxDecoration(color: t.scamContainer, borderRadius: MsgShape.cardR),
@@ -56,7 +77,8 @@ class AttachTray extends StatelessWidget {
               ],
             ),
           ),
-        if (compose.files.isNotEmpty)
+        ),
+        if (_shown.isNotEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(MsgSpace.xs, 0, MsgSpace.xs, MsgSpace.xs),
             child: Row(
@@ -67,8 +89,19 @@ class AttachTray extends StatelessWidget {
                   child: SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: Row(
-                      spacing: MsgSpace.sm,
-                      children: [for (final f in compose.files) _Attached(file: f, onRemove: () => compose.remove(f))],
+                      children: [
+                        for (final (i, f) in _shown.indexed)
+                          Grow(
+                            key: ObjectKey(f),
+                            present: compose.files.contains(f),
+                            animateIn: !_first.contains(f),
+                            onGone: () => setState(() => _shown.remove(f)),
+                            child: Padding(
+                              padding: EdgeInsets.only(left: i == 0 ? 0 : MsgSpace.sm),
+                              child: _Attached(file: f, onRemove: () => compose.remove(f)),
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                 ),
@@ -79,11 +112,16 @@ class AttachTray extends StatelessWidget {
                     spacing: ChatSize.tail,
                     children: [
                       Text(compose.sizeLine, style: theme.textTheme.labelMedium!.copyWith(color: cs.onSurfaceVariant)),
-                      LinearProgressIndicator(
-                        value: compose.maxBytes == 0 ? 0 : (compose.bytes / compose.maxBytes).clamp(0, 1),
-                        color: compose.tooBig ? cs.error : cs.primary,
-                        backgroundColor: cs.surfaceContainerHigh,
-                        semanticsLabel: 'Size',
+                      TweenAnimationBuilder<double>(
+                        tween: Tween(end: compose.maxBytes == 0 ? 0 : (compose.bytes / compose.maxBytes).clamp(0, 1).toDouble()),
+                        duration: off ? Duration.zero : MsgMotion.fxDefault,
+                        curve: MsgMotion.curveEffects,
+                        builder: (context, v, _) => LinearProgressIndicator(
+                          value: v,
+                          color: compose.tooBig ? cs.error : cs.primary,
+                          backgroundColor: cs.surfaceContainerHigh,
+                          semanticsLabel: 'Size',
+                        ),
                       ),
                     ],
                   ),
