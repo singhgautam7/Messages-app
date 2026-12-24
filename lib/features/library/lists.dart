@@ -16,6 +16,7 @@ import '../../shared/widgets/msg_ink_well.dart';
 import '../../shared/widgets/msg_list.dart';
 import '../../shared/widgets/person_avatar.dart';
 import '../../shared/widgets/settings_section.dart';
+import '../chat/widgets/sender_avatar.dart' as chat;
 import '../home/chat_tile.dart';
 import '../home/chip_bar.dart' show chipLabels;
 import '../home/home_providers.dart';
@@ -27,9 +28,16 @@ import 'page.dart';
 
 /// Where blocked contacts are added and unblocked.
 
-/// The avatar of a sender in a list.
-Widget senderAvatar(WidgetRef ref, SenderEntry s, {double size = 40}) =>
-    PersonAvatar.sender(title: s.title, kind: s.kind, colorSeed: s.colorSeed, isContact: s.isContact, size: size);
+/// The avatar of a sender in a list. [chip] is that of the message it stands beside.
+Widget senderAvatar(WidgetRef ref, SenderEntry s, {double size = 40, Chip? chip}) => chat.senderAvatar(
+  title: s.title,
+  kind: s.kind,
+  colorSeed: s.colorSeed,
+  isContact: s.isContact,
+  size: size,
+  chip: chip ?? s.chip,
+  photo: contactPhoto(ref, s.photoUri, size),
+);
 
 /// A line under a list, there while [show].
 SliverToBoxAdapter _note(BuildContext context, String text, bool show) => SliverToBoxAdapter(
@@ -64,7 +72,7 @@ press: PressKind.row,
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            senderAvatar(ref, found.from),
+            senderAvatar(ref, found.from, chip: m.chip),
             const SizedBox(width: MsgSpace.md),
             Expanded(
               child: Column(

@@ -22,6 +22,7 @@ class MessageList extends StatefulWidget {
     required this.lift,
     required this.liftFrom,
     required this.scrollable,
+    this.topInset = 0,
     this.header,
     this.footer,
     this.selected,
@@ -41,6 +42,9 @@ class MessageList extends StatefulWidget {
 
   /// Off while two fingers pinch.
   final bool scrollable;
+
+  /// The page's header lies over the list, this high.
+  final double topInset;
 
   /// Above the oldest message (the scam box).
   final Widget? header;
@@ -228,6 +232,7 @@ class _MessageListState extends State<MessageList> {
       sliver(count: newerCount, index: (i) => newerCount - 1 - i, childOf: (i) => i < newerCount ? newerCount - 1 - i : null),
       sliver(key: _centre, count: c.older.length, index: (i) => newerCount + i, childOf: (i) => i >= newerCount ? i - newerCount : null),
       if (widget.header != null && c.olderCursor == null) SliverToBoxAdapter(child: widget.header),
+      SliverToBoxAdapter(child: SizedBox(height: widget.topInset)),
     ];
     final surface = Theme.of(context).colorScheme.surface;
     return Stack(
@@ -378,7 +383,8 @@ class _DayHeader extends StatelessWidget {
   );
 }
 
-/// The message a link opened the chat at: fade in 150 ms, hold 2 s, fade out 300 ms.
+/// The message a link opened the chat at (board ChatBalance): a band round the bubble and its time, 10 dp wider on
+/// both sides. Fade in 150 ms, hold 2 s, fade out 300 ms. Its room stays, so that the list does not move.
 class HighlightFade extends StatefulWidget {
   const HighlightFade({required this.child, super.key});
   final Widget child;
@@ -427,13 +433,22 @@ class _HighlightFadeState extends State<HighlightFade> {
 
   @override
   Widget build(BuildContext context) {
-    final color = Theme.of(context).colorScheme.secondaryContainer;
-    return AnimatedContainer(
-      key: const ValueKey('highlight'),
-      duration: _duration,
-      curve: MsgMotion.curveEffects,
-      decoration: BoxDecoration(color: color.withValues(alpha: _alpha), borderRadius: MsgShape.largeR),
-      child: widget.child,
+    final color = Theme.of(context).colorScheme.primaryContainer;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned.fill(
+          left: -ChatSize.padV,
+          right: -ChatSize.padV,
+          child: AnimatedContainer(
+            key: const ValueKey('highlight'),
+            duration: _duration,
+            curve: MsgMotion.curveEffects,
+            decoration: BoxDecoration(color: color.withValues(alpha: _alpha), borderRadius: MsgShape.cardR),
+          ),
+        ),
+        Padding(padding: const EdgeInsets.symmetric(vertical: MsgSpace.sm), child: widget.child),
+      ],
     );
   }
 }

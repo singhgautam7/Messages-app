@@ -81,7 +81,17 @@ class MsgHeaderSearch {
   });
 }
 
-class MsgAppBar extends StatefulWidget implements PreferredSizeWidget {
+/// What a [MsgHeaderPage] asks of its header.
+abstract interface class MsgPageHeader implements Widget {
+  /// False: fixed at rest (a selection).
+  bool get floating;
+  bool get tall;
+
+  /// Below the status bar.
+  double restHeight(BuildContext context);
+}
+
+class MsgAppBar extends StatefulWidget implements PreferredSizeWidget, MsgPageHeader {
   final String? title;
 
   /// One line under the title (bodyMedium, onSurfaceVariant).
@@ -120,11 +130,13 @@ class MsgAppBar extends StatefulWidget implements PreferredSizeWidget {
   /// The tall header (HANDOFF 2.3): 184 with a 34 title, shrinking with the
   /// finger to 74 and then, 32 further on, the pill. Needs a [MsgHeaderPage].
   /// Its title is one line and [subtitle] is left out.
+  @override
   final bool tall;
 
   /// Inside a [MsgHeaderPage]: false keeps this header fixed at rest (no
   /// pill, no hiding, never scrolls away), for contextual (selection)
   /// headers and edit modes (v7c.F8 "Left out"). No effect elsewhere.
+  @override
   final bool floating;
 
   /// Adds the search button; see [MsgHeaderSearch].
@@ -150,6 +162,7 @@ class MsgAppBar extends StatefulWidget implements PreferredSizeWidget {
   /// Exact height of the header at rest below the status bar: 14 + 48 + 12,
   /// or with a subtitle 14 + 48 + its one line + 8 (measured, so it holds at
   /// every text size and script).
+  @override
   double restHeight(BuildContext context) {
     if (tall) return tallHeight;
     final sub = subtitle;
@@ -683,7 +696,7 @@ class MsgHeaderPage extends StatefulWidget {
     this.nested = false,
   });
 
-  final MsgAppBar header;
+  final MsgPageHeader header;
   final Widget body;
 
   /// Overrides the setting (the settings previews).
@@ -1218,13 +1231,51 @@ class _SurfacePainter extends CustomPainter {
       old.progress != progress;
 }
 
+/// A header with content of its own, one row [height] high: a chat's, or a search field. Inside a
+/// [MsgHeaderPage] it turns into the pill like every other.
+class MsgCustomHeader extends StatelessWidget implements MsgPageHeader {
+  const MsgCustomHeader({super.key, required this.child, this.height = 64, this.floating = true, this.background});
+  final Widget child;
+  final double height;
+  @override
+  final bool floating;
+  final Color? background;
+
+  @override
+  bool get tall => false;
+  @override
+  double restHeight(BuildContext context) => height;
+
+  @override
+  Widget build(BuildContext context) {
+    final scope = _FloatScope.maybeOf(context)!;
+    // The same tree when it is fixed, so that a change of the content is animated: the progress then goes to rest.
+    return _FloatingHeaderSurface(
+      scope: scope,
+      background: background,
+      // From the middle of the row to the middle of the pill.
+      shift: _Fh.top + _Fh.pillHeight / 2 - height / 2,
+      child: AnimatedBuilder(
+        animation: scope.progress,
+        child: Center(child: child),
+        // The pill's round ends need a little more room beside the buttons.
+        builder: (_, c) => Padding(padding: EdgeInsets.symmetric(horizontal: MsgSpace.xs * scope.progress.value.clamp(0.0, 1.0)), child: c),
+      ),
+    );
+  }
+}
+
 /// The header's surface and content inside a [MsgHeaderPage].
 class _FloatingHeaderSurface extends StatelessWidget {
   const _FloatingHeaderSurface({
     required this.scope,
     required this.background,
     required this.child,
+    this.shift = -2,
   });
+
+  /// How far the content moves down on its way into the pill.
+  final double shift;
 
   final _FloatScope scope;
   final Color? background;
@@ -1263,9 +1314,9 @@ class _FloatingHeaderSurface extends StatelessWidget {
             child: AnimatedBuilder(
               animation: scope.progress,
               child: child,
-              // Buttons keep x and their design; they move 2 dp up (y 14 → 12).
+              // Buttons keep their design; those of the common header move 2 dp up (y 14 → 12).
               builder: (_, c) => Transform.translate(
-                offset: Offset(0, -2 * scope.progress.value.clamp(0.0, 1.0)),
+                offset: Offset(0, shift * scope.progress.value.clamp(0.0, 1.0)),
                 child: c,
               ),
             ),

@@ -4,6 +4,9 @@ Newest first. This file wins over every other spec. "User" means decided in chat
 
 | # | Decision | By | Notes |
 |---|---|---|---|
+| D54 | Every page with something to scroll has the floating header, a chat too: 64 dp and still at the newest message, a pill further up. The setting "Floating header" governs it. Not: the welcome tour, setup, the picture viewer, and a selection | **Owner, 24 Dec 2026** | Replaces "a chat's header is fixed" of the handoff |
+| D53 | The round buttons of a chat's menu (Pin, Mute, Archive, Move to) leave the menu open and change in place. A row opens something else, so it closes the menu | **Owner, 24 Dec 2026** | Android's Back or a tap beside it closes it |
+| D52 | Every sender is a circle: a person with initials or a photo, a business with the icon of its category | Claude, after the owner asked | The boards draw a named bank as a square with a letter. The app never knows a bank's name, and any sender id with a small letter (`JZ-AbcPay-S`) was taken for one |
 | D51 | A photo of a contact is read through the engine (`contactPhoto`), as Flutter cannot open Android's `content://` addresses | Claude | Contact photos never showed before, only initials |
 | D50 | Rate the app is only behind the profile icon. It never opens by itself, and a rating is neither asked nor stored in the app | Claude, from the board's note | The stars and the button both open Google Play |
 | D49 | Report a problem from a chat can add its newest received message, masked: only words on a fixed list of plain words stay, digits become `#`, links, addresses and every other word are hidden. Never for a contact or a group. The user sees all of it, can edit it and sends the email themselves | **Owner, 24 Dec 2026** (from the new boards) | Replaces "no message is added". The list is `engine/report/Mask.kt`. The privacy policy says so |

@@ -15,6 +15,7 @@ import '../../core/settings/settings_store.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/app_button.dart';
 import '../../shared/widgets/app_icon_button.dart';
+import '../../shared/widgets/msg_app_bar.dart';
 import '../../shared/widgets/msg_bottom_sheet.dart';
 import '../../shared/widgets/msg_chips.dart';
 import '../../shared/widgets/msg_list.dart';
@@ -251,112 +252,112 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     final nothing = found != null && found.rows.isEmpty && found.senders.isEmpty;
 
     return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(MsgSpace.lg, 10, MsgSpace.lg, MsgSpace.sm),
-              child: Row(
-                spacing: MsgSpace.xs,
-                children: [
-                  AppIconButton(
-                    icon: Icons.arrow_back_rounded,
-                    semanticLabel: 'Back',
-                    onPressed: () => context.pop(),
+      body: MsgHeaderPage(
+        header: MsgCustomHeader(
+          height: 66,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: MsgSpace.lg),
+            child: Row(
+              spacing: MsgSpace.xs,
+              children: [
+                AppIconButton(
+                  icon: Icons.arrow_back_rounded,
+                  semanticLabel: 'Back',
+                  onPressed: () => context.pop(),
+                ),
+                Expanded(
+                  child: MsgSearchPill(
+                    controller: _text,
+                    hint: 'Search messages',
+                    onChanged: _typed,
+                    interceptBack: false,
+                    onSubmitted: (_) => _remember(),
                   ),
-                  Expanded(
-                    child: MsgSearchPill(
-                      controller: _text,
-                      hint: 'Search messages',
-                      onChanged: _typed,
-                      interceptBack: false,
-                      onSubmitted: (_) => _remember(),
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
-            MsgReveal(
-              child: !showFilters
-                  ? null
-                  : SizedBox(
-                      height: 48,
-                      child: ListView(
-                        scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsets.symmetric(horizontal: MsgSpace.screenMargin),
-                        children: _chips(),
+          ),
+        ),
+        body: CustomScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          slivers: [
+            MsgHeaderPage.sliverGap(),
+            SliverToBoxAdapter(
+              child: MsgReveal(
+                child: !showFilters
+                    ? null
+                    : SizedBox(
+                        height: 48,
+                        child: ListView(
+                          scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsets.symmetric(horizontal: MsgSpace.screenMargin),
+                          children: _chips(),
+                        ),
                       ),
-                    ),
-            ),
-            Expanded(
-              child: CustomScrollView(
-                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                slivers: [
-                  SliverToBoxAdapter(
-                    child: MsgReveal(
-                      child: !sorting
-                          ? null
-                          : const Padding(
-                              padding: EdgeInsets.fromLTRB(MsgSpace.screenMargin, MsgSpace.sm, MsgSpace.screenMargin, 0),
-                              child: MsgInfoLine(icon: Icons.hourglass_empty_rounded, text: 'Still indexing older messages.'),
-                            ),
-                    ),
-                  ),
-                  if (_idle)
-                    SliverToBoxAdapter(
-                      child: StaggeredEntrance(key: const ValueKey('start'), index: 0, animate: _left, child: _start(context)),
-                    ),
-                  if (nothing) SliverToBoxAdapter(child: _NoMatches(onClear: _clear)),
-                  if (!_idle && found != null && found.senders.isNotEmpty) ...[
-                    _title('Senders'),
-                    SliverList.builder(
-                      itemCount: found.senders.length,
-                      itemBuilder: (context, i) {
-                        final s = found.senders[i];
-                        return StaggeredEntrance(
-                          key: ValueKey(s.chatId),
-                          index: i,
-                          animate: _fresh,
-                          child: _ResultRow(
-                            sender: s,
-                            title: s.title,
-                            text: s.address,
-                            words: words,
-                            onTap: () => _open(s.chatId),
-                          ),
-                        );
-                      },
-                    ),
-                  ],
-                  if (!_idle && found != null && found.rows.isNotEmpty) ...[
-                    _title('Messages', '${formatCount(found.total)} found'),
-                    SliverList.builder(
-                      itemCount: found.rows.length,
-                      itemBuilder: (context, i) {
-                        if (i >= found.rows.length - 10) Future.microtask(_next);
-                        final f = found.rows[i];
-                        return StaggeredEntrance(
-                          key: ValueKey(f.message.id),
-                          index: i,
-                          // ponytail: only a screenful; a row further down arrives by scrolling.
-                          animate: _fresh && i < 8,
-                          child: _ResultRow(
-                            sender: f.from,
-                            title: f.from.title,
-                            date: formatRowDate(f.message.timeMs, now: ref.watch(clockProvider)()),
-                            text: f.message.text,
-                            words: words,
-                            onTap: () => _open(f.from.chatId, f.message.id),
-                          ),
-                        );
-                      },
-                    ),
-                  ],
-                  SliverToBoxAdapter(child: SizedBox(height: MsgSpace.xl + MediaQuery.paddingOf(context).bottom)),
-                ],
               ),
             ),
+            SliverToBoxAdapter(
+              child: MsgReveal(
+                child: !sorting
+                    ? null
+                    : const Padding(
+                        padding: EdgeInsets.fromLTRB(MsgSpace.screenMargin, MsgSpace.sm, MsgSpace.screenMargin, 0),
+                        child: MsgInfoLine(icon: Icons.hourglass_empty_rounded, text: 'Still indexing older messages.'),
+                      ),
+              ),
+            ),
+            if (_idle)
+              SliverToBoxAdapter(
+                child: StaggeredEntrance(key: const ValueKey('start'), index: 0, animate: _left, child: _start(context)),
+              ),
+            if (nothing) SliverToBoxAdapter(child: _NoMatches(onClear: _clear)),
+            if (!_idle && found != null && found.senders.isNotEmpty) ...[
+              _title('Senders'),
+              SliverList.builder(
+                itemCount: found.senders.length,
+                itemBuilder: (context, i) {
+                  final s = found.senders[i];
+                  return StaggeredEntrance(
+                    key: ValueKey(s.chatId),
+                    index: i,
+                    animate: _fresh,
+                    child: _ResultRow(
+                      sender: s,
+                      title: s.title,
+                      text: s.address,
+                      words: words,
+                      onTap: () => _open(s.chatId),
+                    ),
+                  );
+                },
+              ),
+            ],
+            if (!_idle && found != null && found.rows.isNotEmpty) ...[
+              _title('Messages', '${formatCount(found.total)} found'),
+              SliverList.builder(
+                itemCount: found.rows.length,
+                itemBuilder: (context, i) {
+                  if (i >= found.rows.length - 10) Future.microtask(_next);
+                  final f = found.rows[i];
+                  return StaggeredEntrance(
+                    key: ValueKey(f.message.id),
+                    index: i,
+                    // ponytail: only a screenful; a row further down arrives by scrolling.
+                    animate: _fresh && i < 8,
+                    child: _ResultRow(
+                      sender: f.from,
+                      chip: f.message.chip,
+                      title: f.from.title,
+                      date: formatRowDate(f.message.timeMs, now: ref.watch(clockProvider)()),
+                      text: f.message.text,
+                      words: words,
+                      onTap: () => _open(f.from.chatId, f.message.id),
+                    ),
+                  );
+                },
+              ),
+            ],
+                  SliverToBoxAdapter(child: SizedBox(height: MsgSpace.xl + MediaQuery.paddingOf(context).bottom)),
           ],
         ),
       ),
@@ -712,8 +713,12 @@ class _ResultRow extends ConsumerWidget {
     required this.words,
     required this.onTap,
     this.date,
+    this.chip,
   });
   final SenderEntry sender;
+
+  /// Of the message, for the icon of a business.
+  final Chip? chip;
   final String title;
   final String? date;
   final String text;
@@ -738,7 +743,7 @@ press: PressKind.row,
         padding: const EdgeInsets.symmetric(horizontal: MsgSpace.screenMargin, vertical: 10),
         child: Row(
           children: [
-            senderAvatar(ref, sender, size: 48),
+            senderAvatar(ref, sender, size: 48, chip: chip),
             const SizedBox(width: 14),
             Expanded(
               child: Column(

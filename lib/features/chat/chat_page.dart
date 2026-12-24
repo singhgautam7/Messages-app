@@ -18,6 +18,7 @@ import '../../core/motion/motion.dart';
 import '../../core/settings/settings_store.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/app_icon_button.dart';
+import '../../shared/widgets/msg_app_bar.dart';
 import '../../shared/widgets/msg_bottom_sheet.dart';
 import '../../shared/widgets/msg_menu.dart';
 import '../../shared/widgets/timed_snackbar.dart';
@@ -1126,6 +1127,7 @@ class _ChatPageState extends ConsumerState<ChatPage> with WidgetsBindingObserver
         ? [..._list.newer.reversed, ..._list.older].where((n) => n.value.scam).firstOrNull?.value
         : null;
     final selecting = _selected != null;
+    final banned = banner != null && info?.canReply != false;
 
     return PopScope(
       canPop: !selecting && _search == null,
@@ -1144,95 +1146,113 @@ class _ChatPageState extends ConsumerState<ChatPage> with WidgetsBindingObserver
         child: LayoutBuilder(
           builder: (context, box) => Column(
             children: [
-              MsgReveal(
-                child: KeyedSubtree(
-                  key: ValueKey(selecting ? 'select' : _search != null ? 'search' : info == null ? 'loading' : 'chat'),
-                  child: selecting
-                      ? _SelectionHeader(
-                          count: _selected!.length,
-                          starred: _chosen.every((m) => m.starred),
-                          onClose: () => setState(() => _selected = null),
-                          onStar: () => _selection(MessageChoice.star),
-                          onDelete: () => _selection(MessageChoice.delete),
-                        )
-                      : _search != null
-                      ? _SearchHeader(field: _search!, starred: _starredOnly, onChanged: _runSearch, onClose: _closeSearch)
-                      : ChatHeader(info: info, photo: contactPhoto(ref, info?.photoUri, ChatSize.avatar), chip: _chip, scam: scam != null, onDial: () => _system.dial(info!.address), onMenu: _menu),
-                ),
-              ),
-              MsgReveal(
-                child: banner == null || info?.canReply == false
-                    ? null
-                    : ConstrainedBox(
-                        key: ValueKey(banner.message),
-                        constraints: BoxConstraints(maxHeight: box.maxHeight / 4),
-                        child: SingleChildScrollView(
-                          padding: const EdgeInsets.fromLTRB(20, 0, 20, MsgSpace.sm),
-                          child: ProblemCard(
-                            error: banner,
-                            onAction: () => _fix(banner.fix),
-                            onDismiss: status?.isDefault != false && info?.sim.errorId == 'E-12' ? () => setState(() => _noSimClosed = true) : null,
-                          ),
+              Expanded(
+                child: MsgHeaderPage(
+                  header: MsgCustomHeader(
+                    // At rest at the newest message; a pill further up. With the pill off it stays where it is.
+                    floating: !selecting && HeaderSettings.of(context) != FloatingHeaderMode.off,
+                    background: cs.surface,
+                    child: MsgReveal(
+                      child: KeyedSubtree(
+                        key: ValueKey(selecting ? 'select' : _search != null ? 'search' : info == null ? 'loading' : 'chat'),
+                        child: selecting
+                            ? _SelectionHeader(
+                                count: _selected!.length,
+                                starred: _chosen.every((m) => m.starred),
+                                onClose: () => setState(() => _selected = null),
+                                onStar: () => _selection(MessageChoice.star),
+                                onDelete: () => _selection(MessageChoice.delete),
+                              )
+                            : _search != null
+                            ? _SearchHeader(field: _search!, starred: _starredOnly, onChanged: _runSearch, onClose: _closeSearch)
+                            : ChatHeader(controller: _list, photo: contactPhoto(ref, info?.photoUri, ChatSize.avatar), chip: _chip, scam: scam != null, onDial: () => _system.dial(info!.address), onMenu: _menu),
+                      ),
+                    ),
+                  ),
+                  body: Builder(
+                    builder: (context) => Column(
+                      children: [
+                      MsgReveal(
+                        child: !banned
+                            ? null
+                            // It lies between the header and the list, which then starts under it.
+                            : Container(
+                                key: ValueKey(banner.message),
+                                margin: EdgeInsets.only(top: MsgHeaderPage.insetOf(context)),
+                                constraints: BoxConstraints(maxHeight: box.maxHeight / 4),
+                                child: SingleChildScrollView(
+                                  padding: const EdgeInsets.fromLTRB(20, 0, 20, MsgSpace.sm),
+                                  child: ProblemCard(
+                                    error: banner,
+                                    onAction: () => _fix(banner.fix),
+                                    onDismiss: status?.isDefault != false && info?.sim.errorId == 'E-12' ? () => setState(() => _noSimClosed = true) : null,
+                                  ),
+                                ),
+                              ),
+                      ),
+                      Expanded(
+                        child: Stack(
+                          children: [
+                            Listener(
+                              onPointerDown: _pointer,
+                              onPointerMove: _pointer,
+                              onPointerUp: _pointer,
+                              onPointerCancel: _pointer,
+                              // Its own context: only the list follows the keyboard's frames.
+                              child: SearchWords(words: _search?.text.trim() ?? '', child: Builder(builder: (context) => MediaQuery(
+                                data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(MediaQuery.textScalerOf(context).scale(16) / 16 * size / 100)),
+                                child: !_list.loaded
+                                    ? const SizedBox.expand()
+                                    : MessageList(
+                                        key: ValueKey(_highlight),
+                                        controller: _list,
+                                        topInset: banned ? 0 : MsgHeaderPage.insetOf(context),
+                                        actions: this,
+                                        scroll: _scroll,
+                                        h24: _h24,
+                                        highlightId: _highlight ?? widget.messageId,
+                                        selected: _selected,
+                                        onToggle: _toggle,
+                                        footer: MsgReveal(child: _scheduledRows()),
+                                        lift: _lift,
+                                        liftFrom: () {
+                                          final box = _fieldKey.currentContext?.findRenderObject() as RenderBox?;
+                                          return box == null ? null : box.localToGlobal(Offset.zero) & box.size;
+                                        },
+                                        scrollable: _pointers.length < 2,
+                                        header: MsgReveal(
+                                          child: scam == null ? null : _scamBox(scam, info?.blocked == true),
+                                        ),
+                                      ),
+                              ))),
+                            ),
+                            // The first page, and a jump to a hit, fade in from the page's colour.
+                            if (_list.loaded) Positioned.fill(key: ValueKey(('veil', _highlight)), child: const _Veil()),
+                            Positioned(
+                              left: 0,
+                              right: 0,
+                              bottom: MsgSpace.sm,
+                              child: MsgReveal(
+                                alignment: Alignment.bottomCenter,
+                                child: !_jump
+                                    ? null
+                                    : Center(
+                                        heightFactor: 1,
+                                        child: FilledButton.tonalIcon(
+                                          onPressed: _showNewest,
+                                          icon: const Icon(Icons.arrow_downward_rounded, size: 18),
+                                          label: const Text('New messages'),
+                                          style: FilledButton.styleFrom(minimumSize: const Size(MsgSpace.tapTarget, MsgSpace.tapTarget)),
+                                        ),
+                                      ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-              ),
-              Expanded(
-                child: Stack(
-                  children: [
-                    Listener(
-                      onPointerDown: _pointer,
-                      onPointerMove: _pointer,
-                      onPointerUp: _pointer,
-                      onPointerCancel: _pointer,
-                      // Its own context: only the list follows the keyboard's frames.
-                      child: SearchWords(words: _search?.text.trim() ?? '', child: Builder(builder: (context) => MediaQuery(
-                        data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(MediaQuery.textScalerOf(context).scale(16) / 16 * size / 100)),
-                        child: !_list.loaded
-                            ? const SizedBox.expand()
-                            : MessageList(
-                                key: ValueKey(_highlight),
-                                controller: _list,
-                                actions: this,
-                                scroll: _scroll,
-                                h24: _h24,
-                                highlightId: _highlight ?? widget.messageId,
-                                selected: _selected,
-                                onToggle: _toggle,
-                                footer: MsgReveal(child: _scheduledRows()),
-                                lift: _lift,
-                                liftFrom: () {
-                                  final box = _fieldKey.currentContext?.findRenderObject() as RenderBox?;
-                                  return box == null ? null : box.localToGlobal(Offset.zero) & box.size;
-                                },
-                                scrollable: _pointers.length < 2,
-                                header: MsgReveal(
-                                  child: scam == null ? null : _scamBox(scam, info?.blocked == true),
-                                ),
-                              ),
-                      ))),
+                      ],
                     ),
-                    // The first page, and a jump to a hit, fade in from the page's colour.
-                    if (_list.loaded) Positioned.fill(key: ValueKey(('veil', _highlight)), child: const _Veil()),
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: MsgSpace.sm,
-                      child: MsgReveal(
-                        alignment: Alignment.bottomCenter,
-                        child: !_jump
-                            ? null
-                            : Center(
-                                heightFactor: 1,
-                                child: FilledButton.tonalIcon(
-                                  onPressed: _showNewest,
-                                  icon: const Icon(Icons.arrow_downward_rounded, size: 18),
-                                  label: const Text('New messages'),
-                                  style: FilledButton.styleFrom(minimumSize: const Size(MsgSpace.tapTarget, MsgSpace.tapTarget)),
-                                ),
-                              ),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
               MsgReveal(

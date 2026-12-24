@@ -82,7 +82,8 @@ Changed in the export with nothing to see: `LinkConfirm`, `MessageInfo`, `ScamWh
 
 ## Differences kept, with the reason
 - The microphone at the end of `Store7` is on a store picture, not in the app.
-- Red words in menus are one step darker than the board: on the red tint the board's red has a contrast of 4.2, and small text needs 4.5.
+- In light, red words in menus are one step darker than the board: on the red tint the board's red has a contrast of 4.2, and small text needs 4.5. In dark they are the board's red.
+- Banks are circles, not squares (D52), and a chat's header floats (D54).
 - The dots of the tour can't be tapped: seven in a row are under 48 dp. Swiping and Next do the same.
 - The report's preview also shows what was typed and the versions, because the line above it says "This is what gets sent".
 - A draft's date is written as everywhere else in the app: "Thu", not "Thu 7 Jan".
@@ -95,3 +96,7 @@ Changed in the export with nothing to see: `LinkConfirm`, `MessageInfo`, `ScamWh
 - A sheet or menu left the strip behind the status bar bright. Pages now keep to below it themselves (`BelowStatusBar`), and what lies over them covers all.
 - A button that left a row slid 18 dp down on its way out (`MsgReveal`).
 - A person's colour under New message could differ from their colour in the chat list.
+- The dark chat menu had Material's icons, wider letter spacing and a paler red than `ChatMenu`. Its icons are now the board's own, in `MsgIcons.ttf` (`tool/icons/build.py`).
+- That font left out the margin on the left of each icon, so New message's stood 1 to 2 dp too far left.
+- The band round a message opened from a search had no room around the bubble. It is now as on `ChatBalance`.
+- Search showed the shop icon for every business, not that of the message's category.

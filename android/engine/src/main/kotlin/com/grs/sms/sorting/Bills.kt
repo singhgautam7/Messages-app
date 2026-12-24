@@ -25,6 +25,16 @@ internal object Bills {
     private val ENDING_SOON = words("\\b(?:$PLAN)\\b.{0,60}?\\b(?:expir\\w{1,4}|ends?|ending|lapse[sd]?|khatam|samapt|over|renew\\w{0,4}|due for renewal)\\b|\\b(?:expir\\w{1,4}|renew\\w{0,4})\\b.{0,40}?\\b(?:$PLAN)\\b|(?:प्लान|रिचार्ज|वैधता|पैक).{0,40}?(?:समाप्त|खत्म)")
     /** The reader's own, with the day: no offer knows that. */
     private val YOURS_ENDS = words("\\b(?:your|ur|aapka|aapki)\\b.{0,40}?\\b(?:$PLAN)\\b.{0,50}?\\b(?:expir\\w{1,4}|ends|ending|khatam)\\b.{0,20}?(?:\\d|today|tomorrow|tonight|aaj|kal)")
+    /** Switched on for the reader's own number: whatever else it praises, it is not an offer. */
+    private val SWITCHED_ON = words("\\b(?:$PLAN)\\b.{0,40}?\\b(?:is|are|has been|have been)(?: now| successfully)? (?:activated|active|renewed|credited|successful)\\b.{0,40}?[\\dx*]{5} ?[\\dx*]{5}(?!\\d)")
+
+    /**
+     * Phone companies write in the language of the region: Kannada, Tamil, Telugu, Malayalam, Bengali, Gujarati, Marathi, Punjabi.
+     * ponytail: recharges and plans only; their bills and dues came in English so far.
+     */
+    private const val R_PLAN = "ರೀಚಾರ್ಜ್|ಯೋಜನೆ|ಪ್ಲಾನ್|ಪ್ಯಾಕ್|ரீசார்ஜ்|திட்ட|பிளான்|ப்ளான்|பேக்|రీఛార్జ్|రీచార్జ్|ప్లాన్|ప్యాక్|റീചാർജ്|പ്ലാൻ|പായ്ക്ക്|রিচার্জ|প্ল্যান|প্যাক|રિચાર્જ|પ્લાન|પેક|रिचार्ज|प्लॅन|प्लान|पॅक|ਰੀਚਾਰਜ|ਪਲਾਨ|ਪੈਕ"
+    private val R_RECHARGED = words("(?:$R_PLAN).{0,30}?(?:ಯಶಸ್ವಿ|ಸಕ್ರಿಯಗೊ|வெற்றி|విజయవంత|വിജയ|സജീവമാ|সফল|সক্রিয় হয়েছে|સફળ|यशस्वी|ਸਫਲ)")
+    private val R_ENDING = words("(?:$R_PLAN).{0,40}?(?:ಮುಕ್ತಾಯ|ಮುಗಿದ|ಮುಗಿಯ|முடிவ|முடிந்த|முடிய|காலாவதி|ముగుస్త|ముగిసి|ముగియ|അവസാനി|കാലഹരണ|শেষ|સમાપ્ત|પૂર્ણ થ|संपत|संपल|समाप्त|ਖਤਮ|ਸਮਾਪਤ)")
     private val DID_NOT_PAY = words("\\b(?:payment|renewal|recharge)\\b.{0,30}?\\b(?:declined|failed|unsuccessful|didn'?t go through|could not be (?:processed|taken)|couldn'?t be (?:processed|taken))\\b")
     private val ORDERS = words("\\b(?:order|booking|ticket|seat|cart)\\b")
     private val SERVICE_WORD = words("\\b(?:recharge|bill|payment|dues|balance)\\b|बिल|रिचार्ज")
@@ -50,10 +60,10 @@ internal object Bills {
         val charge = CHARGES.containsMatchIn(text)
         val consumer = CONSUMER.containsMatchIn(text)
         // With the reader's own number or day in it, a word like "discount" doesn't make it an offer.
-        if (charge && consumer && (DUES.containsMatchIn(text) || PAID.containsMatchIn(text)) || YOURS_ENDS.containsMatchIn(text)) return true
+        if (charge && consumer && (DUES.containsMatchIn(text) || PAID.containsMatchIn(text)) || YOURS_ENDS.containsMatchIn(text) || SWITCHED_ON.containsMatchIn(text)) return true
         val stated = (amount && (charge || consumer) && (DUES.containsMatchIn(text) || PAID.containsMatchIn(text))) ||
             (BILL.containsMatchIn(text) && (DUES.containsMatchIn(text) || amount && MADE.containsMatchIn(text))) ||
-            RECHARGED.containsMatchIn(text) ||
+            RECHARGED.containsMatchIn(text) || R_RECHARGED.containsMatchIn(text) || R_ENDING.containsMatchIn(text) ||
             (DID_NOT_PAY.containsMatchIn(text) && !ORDERS.containsMatchIn(text)) ||
             (supplier && amount && (PAID.containsMatchIn(text) || DUES.containsMatchIn(text)))
         if (stated) return !facts.sells

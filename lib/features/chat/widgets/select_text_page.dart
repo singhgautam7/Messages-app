@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
-import '../../../shared/widgets/app_icon_button.dart';
+import '../../../shared/widgets/msg_app_bar.dart';
 import 'chat_tokens.dart';
 
 /// Board SelectText: characters of one message, chosen by dragging.
@@ -50,70 +50,57 @@ class _SelectTextPageState extends State<SelectTextPage> {
     return Scaffold(
       backgroundColor: cs.surface,
       body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: MsgSpace.md, vertical: MsgSpace.sm),
-              child: Row(
-                spacing: MsgSpace.sm,
+        top: false,
+        child: MsgHeaderPage(
+          header: const MsgAppBar(showBack: true, closeIcon: true, title: 'Copy a part'),
+          body: Align(
+            alignment: const Alignment(-1, -0.3),
+            child: Builder(builder: (context) => SingleChildScrollView(
+              padding: const EdgeInsets.all(MsgSpace.lg) + EdgeInsets.only(top: MsgHeaderPage.insetOf(context)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: MsgSpace.xl,
                 children: [
-                  AppIconButton(icon: Icons.close_rounded, semanticLabel: 'Done', onPressed: () => Navigator.of(context).pop()),
-                  Expanded(child: Text('Copy a part', style: theme.textTheme.titleMedium!.copyWith(fontSize: 18))),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: ChatSize.padH),
+                    decoration: BoxDecoration(
+                      color: cs.surfaceContainerHigh,
+                      borderRadius: const BorderRadius.all(Radius.circular(ChatSize.radius)).copyWith(bottomLeft: const Radius.circular(ChatSize.tail)),
+                    ),
+                    child: IntrinsicWidth(
+                      child: TextSelectionTheme(
+                        data: TextSelectionThemeData(selectionColor: cs.primary, selectionHandleColor: cs.primary),
+                        child: TextField(
+                        controller: _field,
+                        focusNode: _focus,
+                        readOnly: true,
+                        maxLines: null,
+                        style: theme.textTheme.bodyLarge!.copyWith(fontSize: 18, height: 26 / 18),
+                        decoration: const InputDecoration.collapsed(hintText: null, filled: false),
+                        // The bar below does what the pop-up would, and marks a code as sensitive.
+                        contextMenuBuilder: (_, _) => const SizedBox.shrink(),
+                      ),
+                      ),
+                    ),
+                  ),
+                  Material(
+                    color: cs.inverseSurface,
+                    shape: const StadiumBorder(),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: ChatSize.tail),
+                      child: Wrap(
+                        children: [
+                          TextButton(style: button, onPressed: _copy, child: const Text('Copy')),
+                          TextButton(style: button, onPressed: () => widget.onShare(_part), child: const Text('Share')),
+                          TextButton(style: button, onPressed: _selectAll, child: const Text('Select all')),
+                        ],
+                      ),
+                    ),
+                  ),
                 ],
               ),
+            )),
             ),
-            Expanded(
-              child: Align(
-                alignment: const Alignment(-1, -0.3),
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(MsgSpace.lg),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: MsgSpace.xl,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: ChatSize.padH),
-                        decoration: BoxDecoration(
-                          color: cs.surfaceContainerHigh,
-                          borderRadius: const BorderRadius.all(Radius.circular(ChatSize.radius)).copyWith(bottomLeft: const Radius.circular(ChatSize.tail)),
-                        ),
-                        child: IntrinsicWidth(
-                          child: TextSelectionTheme(
-                            data: TextSelectionThemeData(selectionColor: cs.primary, selectionHandleColor: cs.primary),
-                            child: TextField(
-                            controller: _field,
-                            focusNode: _focus,
-                            readOnly: true,
-                            maxLines: null,
-                            style: theme.textTheme.bodyLarge!.copyWith(fontSize: 18, height: 26 / 18),
-                            decoration: const InputDecoration.collapsed(hintText: null, filled: false),
-                            // The bar below does what the pop-up would, and marks a code as sensitive.
-                            contextMenuBuilder: (_, _) => const SizedBox.shrink(),
-                          ),
-                          ),
-                        ),
-                      ),
-                      Material(
-                        color: cs.inverseSurface,
-                        shape: const StadiumBorder(),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: ChatSize.tail),
-                          child: Wrap(
-                            children: [
-                              TextButton(style: button, onPressed: _copy, child: const Text('Copy')),
-                              TextButton(style: button, onPressed: () => widget.onShare(_part), child: const Text('Share')),
-                              TextButton(style: button, onPressed: _selectAll, child: const Text('Select all')),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ],
         ),
       ),
     );

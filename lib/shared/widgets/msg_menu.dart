@@ -68,10 +68,15 @@ const _closing = Duration(milliseconds: 100);
 /// tapped at once and scrolls when taller than the screen. A text field lets go of the keyboard
 /// first, or closing the menu would open it again. With [buttonIcon] the button that opened it
 /// is shown as a filled square over the scrim.
+///
+/// A row closes the menu and is its result. A quick action goes to [onQuick] and the menu stays:
+/// [quick] is read again each time [live] tells of a change.
 Future<T?> showMsgMenu<T>({
   required BuildContext context,
   required List<MsgMenuEntry<T>> entries,
-  List<MsgMenuEntry<T>> quick = const [],
+  List<MsgMenuEntry<T>> Function()? quick,
+  Listenable? live,
+  void Function(T)? onQuick,
   IconData? buttonIcon,
   double? minWidth,
 }) {
@@ -84,8 +89,10 @@ Future<T?> showMsgMenu<T>({
     anchor: anchor,
     entries: entries,
     quick: quick,
+    live: live,
+    onQuick: onQuick,
     buttonIcon: buttonIcon,
-    minWidth: minWidth ?? (quick.isEmpty ? _width : _quickWidth),
+    minWidth: minWidth ?? (quick == null ? _width : _quickWidth),
     scrim: Theme.of(context).colorScheme.scrim.withValues(alpha: 0.36),
     themes: InheritedTheme.capture(from: context, to: nav.context),
     label: MaterialLocalizations.of(context).modalBarrierDismissLabel,
@@ -98,6 +105,8 @@ class _MenuRoute<T> extends PopupRoute<T> {
     required this.anchor,
     required this.entries,
     required this.quick,
+    required this.live,
+    required this.onQuick,
     required this.buttonIcon,
     required this.minWidth,
     required this.scrim,
@@ -107,7 +116,10 @@ class _MenuRoute<T> extends PopupRoute<T> {
   });
 
   final Rect anchor;
-  final List<MsgMenuEntry<T>> entries, quick;
+  final List<MsgMenuEntry<T>> entries;
+  final List<MsgMenuEntry<T>> Function()? quick;
+  final Listenable? live;
+  final void Function(T)? onQuick;
   final IconData? buttonIcon;
   final double minWidth;
   final Color scrim;
@@ -126,7 +138,7 @@ class _MenuRoute<T> extends PopupRoute<T> {
     return [for (final g in groups) if (g.isNotEmpty) g];
   }();
 
-  int get _count => _groups.length + (quick.isEmpty ? 0 : 1);
+  int get _count => _groups.length + (quick == null ? 0 : 1);
 
   @override
   Color? get barrierColor => scrim;
@@ -210,7 +222,8 @@ class _MenuRoute<T> extends PopupRoute<T> {
     // Above its button, the last group is the nearest.
     final below = anchor.center.dy < MediaQuery.sizeOf(context).height / 2;
     final groups = <Widget>[
-      if (quick.isNotEmpty) _QuickRow<T>(quick),
+      if (quick case final quick?)
+        ListenableBuilder(listenable: live ?? const AlwaysStoppedAnimation(0), builder: (_, _) => _QuickRow<T>(quick(), onQuick!)),
       for (final g in _groups)
         Padding(
           padding: const EdgeInsets.symmetric(vertical: MsgSpace.xs),
@@ -340,13 +353,15 @@ class _MenuLayout extends SingleChildLayoutDelegate {
 
 /// The four round buttons over the rows.
 class _QuickRow<T> extends StatelessWidget {
-  const _QuickRow(this.actions);
+  const _QuickRow(this.actions, this.onTap);
   final List<MsgMenuEntry<T>> actions;
+  final void Function(T) onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final off = MsgMotion.levelOf(context) == MotionLevel.off;
     return Padding(
       padding: const EdgeInsets.fromLTRB(6, MsgSpace.md, 6, 10),
       child: Row(
@@ -360,16 +375,19 @@ class _QuickRow<T> extends StatelessWidget {
                 child: MsgInkWell(
                   borderRadius: MsgShape.mediumR,
                   material: true,
-                  onTap: () => Navigator.pop<T>(context, a.value),
+                  onTap: () => onTap(a.value as T),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Container(
+                      AnimatedContainer(
+                        duration: off ? Duration.zero : MsgMotion.fast,
+                        curve: MsgMotion.curveEffects,
                         width: MsgSpace.tapTarget,
                         height: MsgSpace.tapTarget,
                         decoration: BoxDecoration(
                           color: a.selected ? cs.primary : cs.primaryContainer,
-                          borderRadius: a.selected ? MsgShape.largeR : MsgShape.fullR,
+                          // Half the size is a circle: from "full" the corners would only move at the very end.
+                          borderRadius: a.selected ? MsgShape.largeR : const BorderRadius.all(Radius.circular(MsgSpace.tapTarget / 2)),
                         ),
                         child: Icon(a.icon, size: 22, color: a.selected ? cs.onPrimary : cs.onPrimaryContainer),
                       ),
@@ -377,7 +395,7 @@ class _QuickRow<T> extends StatelessWidget {
                       Text(
                         a.label,
                         textAlign: TextAlign.center,
-                        style: MsgMotion.weightStyle(theme.textTheme.labelMedium!, 600).copyWith(fontSize: 12, height: 16 / 12, color: cs.onSurface),
+                        style: MsgMotion.weightStyle(theme.textTheme.labelMedium!, 600).copyWith(fontSize: 12, height: 16 / 12, letterSpacing: 0, color: cs.onSurface),
                       ),
                     ],
                   ),
@@ -399,8 +417,10 @@ class _MenuRow<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final fg = entry.destructive ? cs.onErrorContainer : (entry.selected ? cs.onSecondaryContainer : cs.onSurface);
-    final iconColor = entry.destructive ? cs.onErrorContainer : (entry.selected ? cs.onSecondaryContainer : cs.primary);
+    // The board's red. On the light tint it falls short of a contrast of 4.5, so there it is a step darker.
+    final red = theme.brightness == Brightness.dark ? cs.error : cs.onErrorContainer;
+    final fg = entry.destructive ? red : (entry.selected ? cs.onSecondaryContainer : cs.onSurface);
+    final iconColor = entry.destructive ? red : (entry.selected ? cs.onSecondaryContainer : cs.primary);
     return Container(
       constraints: const BoxConstraints(minHeight: MsgSpace.tapTarget),
       padding: const EdgeInsets.symmetric(horizontal: _rowPad),
@@ -418,7 +438,7 @@ class _MenuRow<T> extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(entry.label, style: MsgMotion.weightStyle(theme.textTheme.labelLarge!, 500).copyWith(fontSize: 15, height: 20 / 15, color: fg)),
+                  Text(entry.label, style: MsgMotion.weightStyle(theme.textTheme.labelLarge!, 500).copyWith(fontSize: 15, height: 20 / 15, letterSpacing: 0, color: fg)),
                   if (entry.subtitle != null) Text(entry.subtitle!, style: theme.textTheme.bodySmall!.copyWith(color: cs.onSurfaceVariant)),
                 ],
               ),

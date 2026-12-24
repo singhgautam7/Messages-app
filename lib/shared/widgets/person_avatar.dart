@@ -35,11 +35,10 @@ class PersonAvatar extends StatelessWidget {
     this.icon,
     this.photo,
     this.colorIndex,
-    this.square = false,
   });
 
   /// A chat's sender, drawn the same everywhere: the engine's colour seed; a
-  /// bank is a square with one letter, another business an icon.
+  /// business is an icon.
   factory PersonAvatar.sender({
     Key? key,
     required String title,
@@ -51,27 +50,21 @@ class PersonAvatar extends StatelessWidget {
     ImageProvider? photo,
   }) {
     final business = kind == SenderKind.letters || kind == SenderKind.shortCode;
-    // Only banks get a name in place of their sender id.
-    final bank = business && !isContact && title != title.toUpperCase();
     return PersonAvatar(
       key: key,
       senderKey: '$colorSeed',
       colorIndex: colorSeed,
-      name: bank ? title.split(' ').first : title,
+      name: title,
       size: size,
-      square: bank,
       photo: photo,
       icon: kind == SenderKind.group
           ? Icons.group_rounded
-          : (business && !bank && !isContact ? businessIcon ?? Icons.storefront_rounded : null),
+          : (business && !isContact ? businessIcon ?? Icons.storefront_rounded : null),
     );
   }
 
   /// The engine's colour seed, used instead of [senderKey].
   final int? colorIndex;
-
-  /// A rounded square (a bank).
-  final bool square;
 
   /// What the colour is chosen by (address or sender ID), so a renamed contact
   /// keeps it.
@@ -97,8 +90,7 @@ class PersonAvatar extends StatelessWidget {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: bg,
-          shape: square ? BoxShape.rectangle : BoxShape.circle,
-          borderRadius: square ? MsgShape.mediumR : null,
+          shape: BoxShape.circle,
         ),
         foregroundDecoration: photo == null
             ? null

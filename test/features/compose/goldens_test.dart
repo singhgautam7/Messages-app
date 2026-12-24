@@ -157,7 +157,9 @@ void main() {
       await _golden(t, 'move_to.${b.name}');
       await t.tapAt(const Offset(10, 60));
       await t.pumpAndSettle();
-      await menu('Media and links');
+      // The menu is still open behind the sheet.
+      await t.tap(find.text('Media and links'));
+      await t.pumpAndSettle();
       await t.tap(find.text('Links'));
       await t.pumpAndSettle();
       await _golden(t, 'media_links.${b.name}');

@@ -663,19 +663,29 @@ void main() {
     });
   });
 
-  testWidgets('the overflow pins, mutes and archives', (t) async {
+  testWidgets('the round buttons of the overflow pin, mute and archive, and the menu stays and shows it', (t) async {
     usePhone(t);
     final e = engineWith([]);
     await pumpChat(t, e);
+    await t.tap(find.bySemanticsLabel('More'));
+    await t.pumpAndSettle();
+    when(() => e.thread.info(1)).thenAnswer((_) async => chat(pinned: true));
     for (final label in ['Pin', 'Mute', 'Archive']) {
-      await t.tap(find.bySemanticsLabel('More'));
-      await t.pumpAndSettle();
       await t.tap(find.text(label));
       await t.pumpAndSettle();
+      expect(find.byKey(const ValueKey('msg-menu')), findsOneWidget);
     }
+    // The engine tells of the change.
+    e.emit(ChatsEvent(chatIds: [1], chips: []));
+    await t.pumpAndSettle();
     verify(() => e.chats.setPinned([1], true)).called(1);
     verify(() => e.chats.setMuted([1], -1)).called(1);
     verify(() => e.chats.setArchived([1], true)).called(1);
+    expect(find.text('Unpin'), findsOneWidget);
+    // A row closes it.
+    await t.tap(find.text('Search in chat'));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('msg-menu')), findsNothing);
     await _done(t);
   });
 

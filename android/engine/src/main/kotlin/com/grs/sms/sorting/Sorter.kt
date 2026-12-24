@@ -4,7 +4,7 @@ import com.grs.sms.Category
 
 /** specs/engine.md, "Sorting order": first match wins. */
 object Sorter {
-    const val VERSION = 3
+    const val VERSION = 4
 
     private val SIX_DIGITS = Regex("\\d{6}")
 

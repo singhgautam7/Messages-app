@@ -3,19 +3,21 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/channel/api.g.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/msg_icons.dart';
 import '../../../shared/widgets/app_icon_button.dart';
 import '../../../shared/widgets/msg_menu.dart';
 import 'chat_tokens.dart';
 import 'sender_avatar.dart';
+import 'thread_controller.dart';
 
 enum ChatMenu { search, starred, media, details, move, pin, mute, archive, addContact, block, report, delete }
 
 /// Back, who, Call and the overflow.
 class ChatHeader extends StatelessWidget {
-  const ChatHeader({required this.info, required this.onMenu, required this.onDial, this.chip, this.scam = false, this.photo, super.key});
+  const ChatHeader({required this.controller, required this.onMenu, required this.onDial, this.chip, this.scam = false, this.photo, super.key});
 
-  /// Null until it arrives.
-  final ChatInfo? info;
+  /// Its info is null until it arrives.
+  final ThreadController controller;
   final void Function(ChatMenu) onMenu;
   final VoidCallback onDial;
 
@@ -27,28 +29,34 @@ class ChatHeader extends StatelessWidget {
   final ImageProvider? photo;
 
   Future<void> _menu(BuildContext context, ChatInfo i) async {
-    final muted = i.mutedUntilMs != 0;
-    MsgMenuEntry<ChatMenu> e(ChatMenu v, String label, IconData icon, {bool destructive = false}) =>
-        MsgMenuEntry(value: v, label: label, icon: icon, destructive: destructive);
+    MsgMenuEntry<ChatMenu> e(ChatMenu v, String label, IconData icon, {bool destructive = false, bool on = false}) =>
+        MsgMenuEntry(value: v, label: label, icon: icon, destructive: destructive, selected: on);
     final choice = await showMsgMenu<ChatMenu>(
       context: context,
       buttonIcon: Icons.more_vert_rounded,
-      quick: [
-        MsgMenuEntry(value: ChatMenu.pin, label: i.pinned ? 'Unpin' : 'Pin', icon: i.pinned ? Icons.push_pin_rounded : Icons.push_pin_outlined, selected: i.pinned),
-        MsgMenuEntry(value: ChatMenu.mute, label: muted ? 'Unmute' : 'Mute', icon: muted ? Icons.notifications_off_rounded : Icons.notifications_off_outlined, selected: muted),
-        e(ChatMenu.archive, i.archived ? 'Unarchive' : 'Archive', i.archived ? Icons.unarchive_outlined : Icons.archive_outlined),
-        if (i.kind != SenderKind.group) e(ChatMenu.move, 'Move to', Icons.drive_file_move_outline),
-      ],
+      // These four leave the menu open, and show what they did.
+      live: controller,
+      onQuick: onMenu,
+      quick: () {
+        final now = controller.info ?? i;
+        final muted = now.mutedUntilMs != 0;
+        return [
+          e(ChatMenu.pin, now.pinned ? 'Unpin' : 'Pin', now.pinned ? MsgIcons.unpin : MsgIcons.pin, on: now.pinned),
+          e(ChatMenu.mute, muted ? 'Unmute' : 'Mute', muted ? MsgIcons.unmute : MsgIcons.mute, on: muted),
+          e(ChatMenu.archive, now.archived ? 'Unarchive' : 'Archive', MsgIcons.archive, on: now.archived),
+          if (now.kind != SenderKind.group) e(ChatMenu.move, 'Move to', MsgIcons.move),
+        ];
+      },
       entries: [
-        e(ChatMenu.search, 'Search in chat', Icons.search_rounded),
-        e(ChatMenu.starred, 'Starred in this chat', Icons.star_border_rounded),
-        e(ChatMenu.media, 'Media and links', Icons.perm_media_outlined),
-        e(ChatMenu.details, 'Chat details', Icons.info_outline_rounded),
+        e(ChatMenu.search, 'Search in chat', MsgIcons.search),
+        e(ChatMenu.starred, 'Starred in this chat', MsgIcons.star),
+        e(ChatMenu.media, 'Media and links', MsgIcons.media),
+        e(ChatMenu.details, 'Chat details', MsgIcons.info),
         const MsgMenuEntry.divider(),
-        if (i.kind == SenderKind.number && !i.isContact) e(ChatMenu.addContact, 'Add to contacts', Icons.person_add_alt_outlined),
-        e(ChatMenu.report, 'Report a problem', Icons.flag_outlined),
-        if (i.kind != SenderKind.group) e(ChatMenu.block, i.blocked ? 'Unblock' : 'Block', Icons.block_rounded, destructive: true),
-        e(ChatMenu.delete, 'Delete chat', Icons.delete_outline_rounded, destructive: true),
+        if (i.kind == SenderKind.number && !i.isContact) e(ChatMenu.addContact, 'Add to contacts', MsgIcons.addPerson),
+        e(ChatMenu.report, 'Report a problem', MsgIcons.flag),
+        if (i.kind != SenderKind.group) e(ChatMenu.block, i.blocked ? 'Unblock' : 'Block', MsgIcons.block, destructive: true),
+        e(ChatMenu.delete, 'Delete chat', MsgIcons.delete, destructive: true),
       ],
     );
     if (choice != null) onMenu(choice);
@@ -58,15 +66,16 @@ class ChatHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final i = info;
+    final i = controller.info;
     final title = theme.textTheme.titleMedium!.copyWith(fontSize: 18, height: 1.33, fontWeight: FontWeight.w600);
     final sub = i == null
         ? null
         : i.kind == SenderKind.group
         ? '${i.members.length + 1} people'
         : (i.kind == SenderKind.letters && i.title != i.address ? i.address : null);
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 64),
+    // Two lines have to fit into the pill at every text size.
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: sub == null ? 2 : 1.2,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: MsgSpace.md, vertical: MsgSpace.sm),
         child: Row(

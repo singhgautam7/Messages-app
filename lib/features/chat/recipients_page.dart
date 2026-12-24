@@ -11,6 +11,7 @@ import '../../core/settings/settings_store.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/app_button.dart';
 import '../../shared/widgets/app_icon_button.dart';
+import '../../shared/widgets/msg_app_bar.dart';
 import '../../shared/widgets/msg_list.dart';
 import '../../shared/widgets/person_avatar.dart';
 import 'widgets/chat_tokens.dart';
@@ -404,49 +405,35 @@ class _RecipientsPageState extends ConsumerState<RecipientsPage> {
       child: Scaffold(
         backgroundColor: cs.surface,
         body: SafeArea(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: MsgSpace.lg, vertical: 13),
-                child: Row(
-                  spacing: MsgSpace.sm,
-                  children: [
-                    AppIconButton(icon: Icons.close_rounded, semanticLabel: 'Close', onPressed: () => context.canPop() ? context.pop() : context.go(Routes.home)),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Semantics(header: true, child: Text(_group ? 'New group' : 'New message', style: theme.textTheme.titleLarge)),
-                          if (_group) Text('Pick two or more people', style: theme.textTheme.bodyMedium!.copyWith(color: cs.onSurfaceVariant)),
-                        ],
-                      ),
-                    ),
-                  ],
+          top: false,
+          child: MsgHeaderPage(
+            header: MsgAppBar(showBack: true, closeIcon: true, title: _group ? 'New group' : 'New message', subtitle: _group ? 'Pick two or more people' : null),
+            body: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: ListenableBuilder(
+                    listenable: _field,
+                    builder: (context, _) => CustomScrollView(slivers: [MsgHeaderPage.sliverGap(), ..._slivers(_field.text.trim())]),
+                  ),
                 ),
-              ),
-              Expanded(
-                child: ListenableBuilder(
+                ListenableBuilder(
                   listenable: _field,
-                  builder: (context, _) => CustomScrollView(slivers: _slivers(_field.text.trim())),
-                ),
-              ),
-              ListenableBuilder(
-                listenable: _field,
-                // Only once there is somebody, or something typed.
-                builder: (context, _) => !(_group || _numbers.isNotEmpty || _field.text.trim().isNotEmpty)
-                    ? const SizedBox.shrink()
-                    : Padding(
-                        padding: const EdgeInsets.fromLTRB(MsgSpace.screenMargin, 0, MsgSpace.screenMargin, MsgSpace.xl),
-                        child: AppButton(
-                          label: 'Next',
-                          type: AppButtonType.primary,
-                          fullWidth: true,
-                          onPressed: _count >= (_group ? 2 : 1) ? _next : null,
+                  // Only once there is somebody, or something typed.
+                  builder: (context, _) => !(_group || _numbers.isNotEmpty || _field.text.trim().isNotEmpty)
+                      ? const SizedBox.shrink()
+                      : Padding(
+                          padding: const EdgeInsets.fromLTRB(MsgSpace.screenMargin, 0, MsgSpace.screenMargin, MsgSpace.xl),
+                          child: AppButton(
+                            label: 'Next',
+                            type: AppButtonType.primary,
+                            fullWidth: true,
+                            onPressed: _count >= (_group ? 2 : 1) ? _next : null,
+                          ),
                         ),
-                      ),
-              ),
-            ],
+                ),
+              ],
+            ),
           ),
         ),
       ),

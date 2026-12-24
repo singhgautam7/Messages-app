@@ -3,6 +3,7 @@ package com.grs.sms.sorting
 import com.grs.sms.Category
 import com.grs.sms.TestJson
 import java.time.OffsetDateTime
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -16,6 +17,36 @@ class BillsTest {
 
     @Test fun firstSet() = score("bills_unseen.json")
     @Test fun secondSet() = score("bills_unseen2.json")
+
+    private fun sort(sender: String, body: String) = Sorter.sort(SortInput(sender, body, true, 0L, "IN")).category
+
+    /** Invented, in the words phone companies use in each language. The rest of such a text is often in English. */
+    @Test fun rechargesInRegionalLanguages() {
+        val rest = "90000 00101 Benefits: Unlimited data, 40GB (2GB/Day), Unlimited Voice, 100 SMS/Day & more"
+        val done = listOf(
+            "ರೀಚಾರ್ಜ್ ಯಶಸ್ವಿಯಾಗಿದೆ! ಯೋಜನೆಯ ಹೆಸರು: 299", "ரீசார்ஜ் வெற்றிகரமாக முடிந்தது! திட்டம்: 299", "రీఛార్జ్ విజయవంతమైంది! ప్లాన్: 299", "റീചാർജ് വിജയകരമായി! പ്ലാൻ: 299",
+            "রিচার্জ সফল হয়েছে! প্ল্যান: 299", "રિચાર્જ સફળ થયું! પ્લાન: 299", "रिचार्ज यशस्वी झाला! प्लॅन: 299", "ਰੀਚਾਰਜ ਸਫਲ ਹੋਇਆ! ਪਲਾਨ: 299",
+        )
+        val ending = listOf(
+            "ನಿಮ್ಮ ಸಂಖ್ಯೆ 90000 00101 ಯೋಜನೆ ಶೀಘ್ರದಲ್ಲೇ ಮುಕ್ತಾಯಗೊಳ್ಳುತ್ತದೆ. ಈಗ ರೀಚಾರ್ಜ್ ಮಾಡಿ", "உங்கள் 90000 00101 திட்டம் விரைவில் முடிவடைகிறது. இப்போது ரீசார்ஜ் செய்யுங்கள்",
+            "మీ 90000 00101 ప్లాన్ త్వరలో ముగుస్తుంది. ఇప్పుడే రీఛార్జ్ చేయండి", "നിങ്ങളുടെ 90000 00101 പ്ലാൻ ഉടൻ അവസാനിക്കും. ഇപ്പോൾ റീചാർജ് ചെയ്യൂ",
+            "আপনার 90000 00101 প্ল্যানের মেয়াদ শেষ হচ্ছে। এখনই রিচার্জ করুন", "તમારો 90000 00101 પ્લાન ટૂંક સમયમાં સમાપ્ત થાય છે. હમણાં રિચાર્જ કરો",
+            "तुमचा 90000 00101 प्लॅन लवकरच संपत आहे. आता रिचार्ज करा", "ਤੁਹਾਡਾ 90000 00101 ਪਲਾਨ ਜਲਦੀ ਖਤਮ ਹੋ ਰਿਹਾ ਹੈ। ਹੁਣੇ ਰੀਚਾਰਜ ਕਰੋ",
+        )
+        for (t in done.map { "$it $rest" } + ending) assertEquals(t, Category.BILLS, sort("VM-TELIOX-S", t))
+        // An advertiser's stays an offer, and a question about the service is neither.
+        for (t in ending) assertEquals(t, Category.PROMOTIONAL, sort("VM-TELIOX-P", t))
+        assertEquals(Category.OTHERS, sort("VM-TELIOX-S", "ನಿಮ್ಮ ಅಭಿಪ್ರಾಯ ನಮಗೆ ಮುಖ್ಯ. ದಯವಿಟ್ಟು ನಿಮ್ಮ ಪ್ರತಿಕ್ರಿಯೆ ಹಂಚಿಕೊಳ್ಳಿ telio.example/f"))
+    }
+
+    /** What is switched on for the reader's own number is no offer, however it is praised. */
+    @Test fun switchedOnForYourNumber() {
+        val praise = "Congratulations! Your 1-month StreamBox subscription is now activated on Telio number 9000000101. Please note, this subscription can be availed for up to 2 more months. Enjoy exclusive shows, download the app"
+        assertEquals(Category.BILLS, sort("VM-TELIOX-S", praise))
+        assertEquals(Category.BILLS, sort("VM-TELIOX-S", "Your data pack has been activated for 90000 00101. Get free cricket, exclusive offers and more"))
+        assertEquals(Category.PROMOTIONAL, sort("VM-TELIOX-S", "Get a free StreamBox subscription activated today! Exclusive offer, recharge now with Rs 899. Call 9000000101"))
+        assertEquals(Category.PROMOTIONAL, sort("VM-TELIOX-S", "Recharge now Telio no. 9000000101 with Rs. 899 plan & get exclusive offer! StreamBox free"))
+    }
 
     private fun score(file: String) {
         val rows = TestJson.corpus(file)
