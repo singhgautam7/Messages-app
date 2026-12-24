@@ -56,7 +56,7 @@ internal object MoneyWords {
         add(EDGE, words = "below, less than, minimum balance, minimum balance of, min bal, required, required amb, up to, upto, worth")
 
         // From here to the end of the sentence the text talks to the reader: what to do, whom to call, what if.
-        add(ASIDE, words = """not you, not u, not by you, not done by, not done, if, incase, in case, call, dial, sms, fwd, report, dispute, never ask*, pay at, pay online, pay via, to block, convert to emi, convert into emi, helpline, toll free, queries, query, visit, click, tap, never share, not share, don t share, dont share, beware, for details, know more, t c, download, manage, raise, reply, contact, fraud, ignore, to avoid, avoid, to stop, to cancel, win, offer,
+        add(ASIDE, words = """not you, not u, not by you, not done by, not done, if, incase, in case, call, dial, sms, fwd, report, dispute, never ask*, pay at, pay online, pay via, to block, convert purchases, convert your purchases, convert to emi, convert into emi, helpline, toll free, queries, query, visit, click, tap, never share, not share, don t share, dont share, beware, for details, know more, t c, download, manage, raise, reply, contact, fraud, ignore, to avoid, avoid, to stop, to cancel, win, offer,
             nahi kiya, aapne nahi, aap nahi, agar, toh, yadi, card lock, late fee se, kripya call, नहीं किया, अगर, यदि, कॉल करें, शिकायत""")
     }
 }

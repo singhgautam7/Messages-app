@@ -107,6 +107,9 @@ private class Reading(private val input: MoneyText) {
                 main == null -> return null
                 dueDay != null -> if (status == Status.STATEMENT) Status.STATEMENT else if (coming(main.from) && AUTO.containsMatchIn(text)) UPCOMING else BILL_DUE
                 input.category == Category.GOVERNMENT -> return null
+                // A payment that did not go through, and a mandate switched on: nothing moved, still worth showing.
+                status == Status.FAILED && has(MOVE) -> status
+                status == NOTICE && has(SETUP) && AUTO.containsMatchIn(text) -> status
                 has(MOVE, SEND, BILL) && (has(IN) || PAID_BY.containsMatchIn(text)) && !coming(main.from) -> RECEIPT
                 bank != null && direction != null -> NOT_UNDERSTOOD
                 else -> return null
@@ -130,11 +133,14 @@ private class Reading(private val input: MoneyText) {
             Status.STATEMENT, BILL_DUE, UPCOMING, CARD_BILL_DEBIT, Status.FAILED -> Direction.OUT
             else -> direction
         }
-        val done = dates.mapNotNull { d -> d.day(false)?.toEpochDay()?.takeIf { d.spelled || dueDay == null } }.firstOrNull { it != dueDay && abs(it - received.toEpochDay()) <= 7 }
+        // "The debit on 26 Nov has been reversed": that day is the debit's, not the day the money came back.
+        val back = if (status == REVERSED && has(OUT)) hits.firstOrNull { BACK in it.ideas }?.from ?: 0 else 0
+        val done = dates.filter { it.from >= back }.mapNotNull { d -> d.day(false)?.toEpochDay()?.takeIf { d.spelled || dueDay == null } }.firstOrNull { it != dueDay && abs(it - received.toEpochDay()) <= 7 }
         val ending = ending(way)
         return MoneyFacts(
             amount = amount,
-            currency = main?.currency ?: figures.firstNotNullOfOrNull { it.currency },
+            // UPI is rupees, whatever the alert leaves out.
+            currency = main?.currency ?: figures.firstNotNullOfOrNull { it.currency } ?: "INR".takeIf { input.country == "IN" && UPI.containsMatchIn(text) },
             direction = way,
             status = status,
             instrument = instrument(limit != null, balance != null, status, ending != null),
@@ -213,12 +219,13 @@ private class Reading(private val input: MoneyText) {
         (if (direction == Direction.IN) FROM_MINE else TO_MINE).containsMatchIn(String(left)) ||
         has(WALLET) && has(IN) && (endings.isNotEmpty() || FROM_BANK.containsMatchIn(text)) ||
         // Between the reader's own kinds of account, or into a deposit of theirs.
-        BETWEEN_OWN.containsMatchIn(text) || direction == Direction.OUT && INTO_DEPOSIT.containsMatchIn(text)
+        BETWEEN_OWN.containsMatchIn(text) || OUT_OF_DEPOSIT.containsMatchIn(text) || direction == Direction.OUT && INTO_DEPOSIT.containsMatchIn(text)
 
     private fun direction(main: Figure?): Direction? {
         // Which side of the move the reader's own account stands on. It holds for verbs nobody listed, and settles two that disagree.
         val from = FROM_ME.containsMatchIn(text)
         val into = INTO_MINE.containsMatchIn(text)
+        if (OUT_OF_DEPOSIT.containsMatchIn(text)) return Direction.IN
         val side = if (from == into) null else if (from) Direction.OUT else Direction.IN
         val verbs = hits.filter { OUT in it.ideas || IN in it.ideas || SEND in it.ideas }
         val beside = verbs.filter { main != null && near(it.from, main.from) }.ifEmpty { verbs }
@@ -255,12 +262,14 @@ private class Reading(private val input: MoneyText) {
     private fun endings(): List<Ending> {
         val now = String(left)
         val masked = Facts.MASKED.findAll(now).filter { !Facts.OTHER_NUMBER.containsMatchIn(now.substring(maxOf(0, it.range.first - 24), it.range.first)) }
-        return (Facts.ENDING.findAll(now) + masked + LABELLED_ENDING.findAll(now)).sortedBy { it.range.first }.mapNotNull { m ->
+        val found = (Facts.ENDING.findAll(now) + masked + LABELLED_ENDING.findAll(now)).sortedBy { it.range.first }.toList()
+        // "#552" numbers a shop's branch where the message names the account some other way.
+        return found.filter { m -> m.value[0] != '#' || found.all { it.value[0] == '#' } }.mapNotNull { m ->
             val digits = m.value.takeLastWhile { it.isDigit() }
             val next = text.getOrNull(m.range.last + 1)
             if (digits.length < 2 || next != null && (next in 'a'..'z' || next in 'A'..'Z' || next == '*')) null
             else (m.range.last + 1 - digits.length).let { at -> Ending(digits.takeLast(4), at - text.substring(0, at).takeLastWhile { it in "xX*•·#…" }.length, m.range.last + 1) }
-        }.distinctBy { it.to }.toList()
+        }.distinctBy { it.to }
     }
 
     /** The account acted on: not a loan or payee, and not the one on the far side of the move. */
@@ -450,7 +459,7 @@ private class Reading(private val input: MoneyText) {
         if (words.all { it.lowercase() in PLACES }) return null
         val s = words.joinToString(" ")
         val first = words.firstOrNull() ?: return null
-        return s.takeIf { it.length in 2..40 && first.any(Char::isLetter) && first !in NOT_FIRST && first.lowercase() !in MINE }
+        return s.takeIf { it.length in 2..40 && !PLATE.matches(it) && first.any(Char::isLetter) && first !in NOT_FIRST && first.lowercase() !in MINE }
     }
 
     private companion object {
@@ -480,10 +489,12 @@ private class Reading(private val input: MoneyText) {
         val YOURS = words("\\b(?:your|ur) (?:\\S{1,12} ){0,4}\\S{0,8}$")
         val TO_MINE = words("(?<!debited )(?<!debit )(?<!charged )\\bto (?:your|my) (?!.{0,20}(?:loan|card|wallet))(?:[a-z&]{1,15} ){0,3}(?:a/?c|acct?|account)\\b")
         val FROM_MINE = words("\\bfrom (?:your|my) (?:[a-z&]{1,15} ){0,3}(?:a/?c|acct?|account)\\b")
-        val FROM_BANK = words("\\bfrom .{0,30}(?:bank|a/c|account|card)\\b")
+        val FROM_BANK = words("\\bfrom .{0,30}(?:bank|a/c|account|card)\\b|(?:bank|a/c|account|card) se\\b")
+        val OUT_OF_DEPOSIT = words("\\bfrom (?:your |my )?(?:(?:term|fixed|recurring) deposit|fd|rd)\\b")
         val FROM_ME = words("\\b(?:from|using) (?:your|ur|my)\\b|\\b(?:from|out of|using|with) (?:(?!(?:to|in|into|for|has|is)\\b)\\S{1,15} ){0,3}?(?:a/c|ac\\b|acct?|account|wallet|card)|(?:khat[ae]|account|a/c|wallet|card)\\b.{0,20}? se\\b|(?:खात[ेा]|कार्ड|वॉलेट) .{0,20}से")
         val TO_ME = words("\\b(?:sent|paid|transferred|bheje?) (?:to )?you\\b|\\byou(?: ha|.)ve been (?:paid|sent)|\\byou (?:were|got) (?:paid|sent)|\\bsent by\\b|\\breached (?:your|ur)\\b|\\baapko\\b|आपको|\\b(?:in|into|to) (?:your|ur)\\b|(?:account|a/c|wallet)\\b.{0,20}? (?:me|mein)\\b")
         val INTO_MINE = words("\\b(?:in|into|to (?:your|ur)) (?:(?!(?:from|for|with|by|at)\\b)\\S{1,12} ){0,4}?(?:a/c|acct?\\b|account|wallet)|(?:account|a/c|wallet)\\b.{0,20}? (?:me|mein)\\b|खात[ेा] .{0,20}में")
+        val PLATE = Regex("[A-Z]{2}\\d{1,2}[A-Z]{1,3}\\d{4}")
         val AT = words("\\bat\\b")
         val UPI = words("\\bupi\\b")
         val CARD_BILL = words("(?:payment|bill|dues|बिल)")
@@ -493,7 +504,7 @@ private class Reading(private val input: MoneyText) {
 
         const val NO = "(?:\\.? ?(?:no|number|num|id|नंबर|संख्या|सं)(?![a-z]))?[ .:#/-]{0,3}(?:is )?"
         const val CODE = "([a-z0-9]{6,30}(?:-\\d[a-z0-9]{1,12}){0,3})(?![a-z0-9])"
-        val REFERENCE = words("(?<![\\p{L}\\d])(?:(?:upi|imps|neft|rtgs|txn|bank) ?ref|ref(?:erence|no)?|utr|rrn|txn|trxn|transaction|cheque|chq|check|upi txn|si hub|रेफ|संदर्भ|यूटीआर)$NO$CODE")
+        val REFERENCE = words("(?<![\\p{L}\\d])(?:(?:upi|imps|neft|rtgs|txn|bank) ?ref|ref(?:erence|no)?|utr|rrn|txn|trxn|transaction|cheque|chq|check|upi txn|si hub|रेफ|संदर्भ|यूटीआर)$NO${CODE.replace("{6,30}", "{4,30}")}")
         val RAIL_NUMBER = words("(?<![\\p{L}\\d])(?:upi|imps|neft|rtgs|atm|umn)(?:/[a-z0-9]{1,5}){0,2}[ .:#/-]{1,3}$CODE")
         val ORDER_NUMBER = words("(?<![\\p{L}\\d])(?:order|pnr|return|invoice|booking|receipt|mandate|bill|bp|rr|policy|consumer|loan|folio)$NO([a-z0-9-]{6,30})(?![a-z0-9])")
         val BARE_REFERENCE = Regex("(?<![\\w+@.-])(\\d{12})(?![\\w@])|(?<![A-Za-z0-9])([A-Z]{2,5}\\d{5,20})(?![A-Za-z0-9])")
@@ -508,7 +519,7 @@ private class Reading(private val input: MoneyText) {
         val ORDER_WORD = words("(?<= )(?:order|return|purchase|bill|invoice|premium|(?:\\w+ )?tax|fees?|auto-?pay|mandate|subscription|membership|recharge|renewal|refund)\\b")
         val UPI_ID = Regex("(?<![\\w.-])([\\w.-]{2,30})@[a-z]{2,15}(?!\\w|\\.\\w)")
         /** "MakeMyTrip has refunded": who acts, where it is not the reader's money that "has been" something. */
-        val HAS = words("(?<=\\p{L}) ha(?:s|ve) (?!been|you)")
+        val HAS = words("(?<=\\p{L}) (?:ha(?:s|ve) (?!been|you)|refunded)")
         val WILL_TAKE = words("(?<=\\p{L}) (?:renews|(?:will|may|can) (?!be)[a-z]+)\\b")
         val FROM_SLOT = slot("from")
         val GIVER = words("(?<= )(?:ne|ने)(?![\\p{L}\\p{M}])")
@@ -526,7 +537,7 @@ private class Reading(private val input: MoneyText) {
         val LABEL = words("(?<![\\p{L}])(?:payee|merchant|beneficiary|biller|store|payer|sender|remitter|paid to|sent to|received from|to|from|at|by|name) ?[:=] ?(?=\\p{L})")
         val COLON = words("(?<=\\p{L}): ")
         val BRACKETS = words("\\((?:upi[ :-]{1,3})?")
-        val SIGNED = Regex("[-–] ?([A-Z][\\w&]{1,14}(?: [A-Z][\\w&]{1,14}){0,2})\\.?$")
+        val SIGNED = Regex("[-–] ?([A-Z][\\w&]{1,14}(?: (?:of )?[A-Z][\\w&]{1,14}){0,2})\\.?$")
         val HEADED = Regex("^([\\p{Lu}\\p{Lo}][\\p{L}\\p{M}\\d&.'-]{1,14}(?: [\\p{Lu}\\p{Lo}][\\p{L}\\p{M}\\d&.'-]{1,14}){0,2}) ?(?::(?!\\d)|$BLANK)")
         val CAPITALS = Regex("(?<![\\p{L}\\d-])[A-Z][A-Z&'.]{1,20}(?![a-z])")
         val BANKISH = Regex("(?<!\\w)(?:HDFC|ICICI|SBI|Axis|AXIS|Kotak|KOTAK|PNB|Canara|IDFC|IndusInd|RBL|HSBC)(?!\\w)")
@@ -534,14 +545,14 @@ private class Reading(private val input: MoneyText) {
         val BANK_HINT = Regex("(?<!\\w)(?:HDFC|ICICI|SBI|Axis|Kotak|PNB|Canara|IDFC|IndusInd|RBL|HSBC|[A-Z][a-z]{2,15} Bank)(?!\\w)")
 
         private fun set(words: String) = words.split(' ').toSet()
-        val STOP = set("on ref refno upi imps neft rtgs via from with has have is was using by successful gets not ka ko ki ke se ne pe par me mein thru through of for will do or goes to in at into as against dated over did does ho hua hue hai hain gaya gaye wala be are been and because due utr rrn txn id को के का की में से पर ने है हैं हुआ हुए गया गए द्वारा mit am van op")
+        val STOP = set("keep thanks successfully on ref refno upi imps neft rtgs via from with has have is was using by successful gets not ka ko ki ke se ne pe par me mein thru through of for will do or goes to in at into as against dated over did does ho hua hue hai hain gaya gaye wala be are been and because due utr rrn txn id को के का की में से पर ने है हैं हुआ हुए गया गए द्वारा mit am van op")
         val PREFIX = set("vpa beneficiary payee mr mrs ms m/s shri smt merchant p2a p2m upi imps neft rtgs ach nach ecs bbps pos info")
         val GENERIC = set("salary sal sip emi emis loan bill bills payment instalment installment order orders subscription mandate autopay auto recharge rent dividend interest charges fees fee sms services service number no amount amt usage monthly annual cash withdrawal redemption purchase payee beneficiary customer reminder alert update dear reason next previous cheque postpaid piped credit mode loc user more details security safety any all date time order. qtr ist hrs dec december jan january feb february mar march apr april may jun june jul july aug august sep september oct october nov november branch clg txn ref inr rs a/c")
         val BANK_WORDS = set("bank bk sfb card cards credit debit ltd a/c ac net banking upi alert alerts india")
         val PLACES = set("atm bank cash water gas electricity broadband internet")
         /** Said of a payment that went through. */
         val SETTLED = set("completed processed approved authorised authorized confirmed done settled accepted given initiated linked required needed updated reflected attached")
-        val MINE = set("your you ur my our this aapke aapka aapki aapko aapne apke self own linked it")
+        val MINE = set("we your you ur my our this aapke aapka aapki aapko aapne apke self own linked it")
         val NOT_FIRST = set("the a an")
     }
 }
