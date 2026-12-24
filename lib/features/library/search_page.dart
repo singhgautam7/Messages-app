@@ -22,6 +22,7 @@ import '../../shared/widgets/msg_list.dart';
 import '../../shared/widgets/msg_search_pill.dart';
 import '../../shared/widgets/settings_section.dart';
 import '../home/chip_bar.dart' show chipLabels;
+import '../chat/widgets/grow.dart';
 import '../home/home_providers.dart';
 import 'lists.dart';
 
@@ -144,6 +145,15 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   var _ask = 0;
   var _more = false;
 
+  /// Results fade in when they come to an empty page, the start page when it comes back.
+  bool _fresh = false, _left = false;
+
+  /// History rows on their way out.
+  final _gone = <String>{};
+
+  /// The filters that were on at the last build of the chips.
+  Set<IconData>? _on;
+
   bool get _keeps => ref.read(settingProvider('home.searchHistory')) == true;
   bool get _idle => _text.text.trim().isEmpty && !_filters.any;
 
@@ -191,6 +201,11 @@ class _SearchPageState extends ConsumerState<SearchPage> {
       _filters.sender == null ? ref.read(chatsApiProvider).senders(text) : Future.value(<SenderEntry>[]),
     ).wait;
     if (!mounted || ask != _ask) return;
+    _left = true;
+    if (_found == null || _found!.rows.isEmpty) {
+      _fresh = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _fresh = false);
+    }
     setState(() => _found = _Results(senders, messages.rows, messages.cursor, messages.total ?? messages.rows.length));
   }
 
@@ -263,28 +278,36 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                 ],
               ),
             ),
-            if (showFilters)
-              SizedBox(
-                height: 48,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: MsgSpace.screenMargin),
-                  children: [
-                    for (final c in _chips())
-                      Padding(padding: const EdgeInsets.only(right: MsgSpace.sm), child: Center(child: c)),
-                  ],
-                ),
-              ),
+            MsgReveal(
+              child: !showFilters
+                  ? null
+                  : SizedBox(
+                      height: 48,
+                      child: ListView(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.symmetric(horizontal: MsgSpace.screenMargin),
+                        children: _chips(),
+                      ),
+                    ),
+            ),
             Expanded(
               child: CustomScrollView(
                 keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                 slivers: [
-                  if (sorting)
-                    const SliverPadding(
-                      padding: EdgeInsets.fromLTRB(MsgSpace.screenMargin, MsgSpace.sm, MsgSpace.screenMargin, 0),
-                      sliver: SliverToBoxAdapter(child: MsgInfoLine(text: 'Still indexing older messages.')),
+                  SliverToBoxAdapter(
+                    child: MsgReveal(
+                      child: !sorting
+                          ? null
+                          : const Padding(
+                              padding: EdgeInsets.fromLTRB(MsgSpace.screenMargin, MsgSpace.sm, MsgSpace.screenMargin, 0),
+                              child: MsgInfoLine(text: 'Still indexing older messages.'),
+                            ),
                     ),
-                  if (_idle) SliverToBoxAdapter(child: _start(context)),
+                  ),
+                  if (_idle)
+                    SliverToBoxAdapter(
+                      child: StaggeredEntrance(key: const ValueKey('start'), index: 0, animate: _left, child: _start(context)),
+                    ),
                   if (nothing)
                     SliverFillRemaining(
                       hasScrollBody: false,
@@ -303,13 +326,17 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                       itemCount: found.senders.length,
                       itemBuilder: (context, i) {
                         final s = found.senders[i];
-                        return _ResultRow(
+                        return StaggeredEntrance(
                           key: ValueKey(s.chatId),
-                          sender: s,
-                          title: s.title,
-                          text: s.address,
-                          words: words,
-                          onTap: () => _open(s.chatId),
+                          index: i,
+                          animate: _fresh,
+                          child: _ResultRow(
+                            sender: s,
+                            title: s.title,
+                            text: s.address,
+                            words: words,
+                            onTap: () => _open(s.chatId),
+                          ),
                         );
                       },
                     ),
@@ -321,14 +348,19 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                       itemBuilder: (context, i) {
                         if (i >= found.rows.length - 10) Future.microtask(_next);
                         final f = found.rows[i];
-                        return _ResultRow(
+                        return StaggeredEntrance(
                           key: ValueKey(f.message.id),
-                          sender: f.from,
-                          title: f.from.title,
-                          date: formatRowDate(f.message.timeMs, now: ref.watch(clockProvider)()),
-                          text: f.message.text,
-                          words: words,
-                          onTap: () => _open(f.from.chatId, f.message.id),
+                          index: i,
+                          // ponytail: only a screenful; a row further down arrives by scrolling.
+                          animate: _fresh && i < 8,
+                          child: _ResultRow(
+                            sender: f.from,
+                            title: f.from.title,
+                            date: formatRowDate(f.message.timeMs, now: ref.watch(clockProvider)()),
+                            text: f.message.text,
+                            words: words,
+                            onTap: () => _open(f.from.chatId, f.message.id),
+                          ),
                         );
                       },
                     ),
@@ -351,10 +383,14 @@ class _SearchPageState extends ConsumerState<SearchPage> {
         children: [
           Expanded(child: SettingsSectionLabel(label: text)),
           if (right != null)
-            Text(
-              right,
-              style: Theme.of(context).textTheme.bodySmall!
-                  .copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+            MsgReveal(
+              alignment: Alignment.centerRight,
+              child: Text(
+                right,
+                key: ValueKey(right),
+                style: Theme.of(context).textTheme.bodySmall!
+                    .copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+              ),
             ),
         ],
       ),
@@ -372,52 +408,76 @@ class _SearchPageState extends ConsumerState<SearchPage> {
           const SizedBox(height: MsgSpace.sm),
           const SettingsSectionLabel(label: 'Filters'),
           Wrap(spacing: MsgSpace.sm, children: _chips(start: true)),
-          if (_history.isNotEmpty && ref.watch(settingProvider('home.searchHistory')) == true) ...[
-            const SizedBox(height: MsgSpace.md),
-            Row(
-              children: [
-                const Expanded(child: SettingsSectionLabel(label: 'Recent')),
-                AppButton(
-                  label: 'Clear all',
-                  type: AppButtonType.text,
-                  height: 48,
-                  onPressed: () async {
-                    await ref.read(chatsApiProvider).removeSearch(null);
-                    if (mounted) setState(() => _history = const []);
-                  },
-                ),
-              ],
-            ),
-            SettingsCard(
-              children: [
-                for (final (i, q) in _history.indexed) ...[
-                  if (i > 0) Divider(height: 1, thickness: 1, color: cs.outlineVariant),
-                  MsgListRow(
-                    leading: Icon(Icons.history_rounded, color: cs.onSurfaceVariant),
-                    title: q,
-                    minHeight: 52,
-                    onTap: () {
-                      _text.text = q;
-                      _search();
-                    },
-                    trailing: AppIconButton(
-                      icon: Icons.close_rounded,
-                      semanticLabel: 'Remove $q',
-                      size: 36,
-                      onPressed: () async {
-                        await ref.read(chatsApiProvider).removeSearch(q);
-                        await _readHistory();
-                      },
-                    ),
+          MsgReveal(
+            child: _history.isEmpty || ref.watch(settingProvider('home.searchHistory')) != true
+                ? null
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SizedBox(height: MsgSpace.md),
+                      Row(
+                        children: [
+                          const Expanded(child: SettingsSectionLabel(label: 'Recent')),
+                          AppButton(
+                            label: 'Clear all',
+                            type: AppButtonType.text,
+                            height: 48,
+                            onPressed: () async {
+                              await ref.read(chatsApiProvider).removeSearch(null);
+                              if (mounted) setState(() => _history = const []);
+                            },
+                          ),
+                        ],
+                      ),
+                      SettingsCard(
+                        children: [
+                          for (final (i, q) in _history.indexed)
+                            Grow(
+                              key: ValueKey(q),
+                              axis: Axis.vertical,
+                              animateIn: false,
+                              present: !_gone.contains(q),
+                              onGone: () => _forget(q),
+                              child: Column(
+                                children: [
+                                  if (i > 0) Divider(height: 1, thickness: 1, color: cs.outlineVariant),
+                                  MsgListRow(
+                                    leading: Icon(Icons.history_rounded, color: cs.onSurfaceVariant),
+                                    title: q,
+                                    minHeight: 52,
+                                    onTap: () {
+                                      _text.text = q;
+                                      _search();
+                                    },
+                                    trailing: AppIconButton(
+                                      icon: Icons.close_rounded,
+                                      semanticLabel: 'Remove $q',
+                                      size: 36,
+                                      onPressed: () async {
+                                        await ref.read(chatsApiProvider).removeSearch(q);
+                                        if (!mounted) return;
+                                        if (!context.mounted || MsgMotion.levelOf(context) == MotionLevel.off) return _forget(q);
+                                        setState(() => _gone.add(q));
+                                      },
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
                   ),
-                ],
-              ],
-            ),
-          ],
+          ),
         ],
       ),
     );
   }
+
+  void _forget(String q) => setState(() {
+    _gone.remove(q);
+    _history = [..._history]..remove(q);
+  });
 
   /// The start screen has each filter's icon before it; over results a filter shows
   /// that it opens a list, or that a tap takes it off (boards SearchStart, SearchResults).
@@ -452,23 +512,39 @@ class _SearchPageState extends ConsumerState<SearchPage> {
       (f.hasAttachment, 'Has attachment', () => _set(f.copyWith(hasAttachment: !f.hasAttachment)), Icons.attach_file_rounded, false),
       (f.tracking != null, f.tracking ?? 'Tracking ID', _pickTracking, Icons.inventory_2_outlined, true),
     ];
+    // A filter that was just turned on or off grows into its new place.
+    final was = _on;
+    if (!start) _on = {for (final c in chips) if (c.$1) c.$4};
     // The ones that are on come first.
     return [
       for (final on in const [true, false])
         for (final (selected, label, tap, icon, picks) in chips)
           if (selected == on)
-            MsgChip(
-              label: label,
-              selected: selected,
-              showCheck: false,
-              compact: true,
-              icon: start ? icon : null,
-              iconColor: selected ? null : Theme.of(context).colorScheme.onSurfaceVariant,
-              trailing: start ? null : (selected ? Icons.close_rounded : (picks ? Icons.expand_more_rounded : null)),
-              onTap: tap,
+            _chip(
+              key: ValueKey((icon, selected)),
+              start: start,
+              moved: !start && was != null && was.contains(icon) != selected,
+              MsgChip(
+                label: label,
+                selected: selected,
+                showCheck: false,
+                compact: true,
+                icon: start ? icon : null,
+                iconColor: selected ? null : Theme.of(context).colorScheme.onSurfaceVariant,
+                trailing: start ? null : (selected ? Icons.close_rounded : (picks ? Icons.expand_more_rounded : null)),
+                onTap: tap,
+              ),
             ),
     ];
   }
+
+  Widget _chip(Widget chip, {required Key key, required bool start, required bool moved}) => start
+      ? chip
+      : Grow(
+          key: key,
+          animateIn: moved,
+          child: Padding(padding: const EdgeInsets.only(right: MsgSpace.sm), child: Center(widthFactor: 1, child: chip)),
+        );
 
   Future<void> _pickSender() async {
     if (_filters.sender != null) return _set(_filters.copyWith(sender: () => null));
@@ -604,7 +680,6 @@ TextSpan marked(String text, List<String> words, Color bg, Color fg) {
 
 class _ResultRow extends ConsumerWidget {
   const _ResultRow({
-    super.key,
     required this.sender,
     required this.title,
     required this.text,

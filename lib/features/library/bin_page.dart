@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/channel/api.g.dart';
 import '../../core/data/apis.dart';
+import '../../core/motion/motion.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/app_button.dart';
 import '../../shared/widgets/app_icon_button.dart';
@@ -129,13 +130,18 @@ class _BinPageState extends ConsumerState<BinPageView> {
                   child: Semantics(
                     selected: on,
                     child: MsgListRow(
-                      leading: on
-                          ? CircleAvatar(
-                              radius: 20,
-                              backgroundColor: cs.primary,
-                              child: Icon(Icons.check_rounded, color: cs.onPrimary, size: 20),
-                            )
-                          : PersonAvatar.sender(title: r.title, kind: r.kind, colorSeed: r.colorSeed, isContact: r.isContact, size: 40),
+                      // The avatar turns into the tick.
+                      leading: AnimatedSwitcher(
+                        duration: MsgMotion.levelOf(context) == MotionLevel.off ? Duration.zero : MsgMotion.fast,
+                        child: on
+                            ? CircleAvatar(
+                                key: const ValueKey('on'),
+                                radius: 20,
+                                backgroundColor: cs.primary,
+                                child: Icon(Icons.check_rounded, color: cs.onPrimary, size: 20),
+                              )
+                            : PersonAvatar.sender(title: r.title, kind: r.kind, colorSeed: r.colorSeed, isContact: r.isContact, size: 40),
+                      ),
                       title: r.title,
                       subtitle: r.text,
                       selected: on,
@@ -153,13 +159,16 @@ class _BinPageState extends ConsumerState<BinPageView> {
                 );
               },
             ),
-            if (list.rows.isNotEmpty)
-              const SliverToBoxAdapter(
-                child: Padding(
-                  padding: EdgeInsets.fromLTRB(MsgSpace.screenMargin, MsgSpace.lg, MsgSpace.screenMargin, 0),
-                  child: MsgInfoLine(text: 'Hold a message to restore it.'),
-                ),
+            SliverToBoxAdapter(
+              child: MsgReveal(
+                child: list.rows.isEmpty
+                    ? null
+                    : const Padding(
+                        padding: EdgeInsets.fromLTRB(MsgSpace.screenMargin, MsgSpace.lg, MsgSpace.screenMargin, 0),
+                        child: MsgInfoLine(text: 'Hold a message to restore it.'),
+                      ),
               ),
+            ),
           ],
           bottom: [
             if (selecting) ...[

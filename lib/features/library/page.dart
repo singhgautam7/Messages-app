@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/channel/api.g.dart';
 import '../../core/data/apis.dart';
 import '../../core/data/events.dart';
-import '../../core/motion/animated_list.dart';
+import '../../core/motion/motion.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/msg_app_bar.dart';
 import '../../shared/widgets/msg_empty_state.dart';
@@ -31,38 +31,46 @@ class LibraryScaffold extends ConsumerWidget {
           controller: controller,
           slivers: [
             MsgHeaderPage.sliverGap(),
-            if (notDefault)
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: MsgSpace.screenMargin, vertical: MsgSpace.sm),
-                  child: MsgStatusBanner(
-                    icon: Icons.sms_failed_rounded,
-                    title: 'Not your SMS app',
-                    body: 'Set Messages as your SMS app to use it.',
-                    actionLabel: 'Set as default',
-                    onAction: () async {
-                      await ref.read(systemApiProvider).requestRole();
-                      await ref.read(statusProvider.notifier).refresh();
-                    },
-                  ),
-                ),
+            SliverToBoxAdapter(
+              child: MsgReveal(
+                child: !notDefault
+                    ? null
+                    : Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: MsgSpace.screenMargin, vertical: MsgSpace.sm),
+                        child: MsgStatusBanner(
+                          icon: Icons.sms_failed_rounded,
+                          title: 'Not your SMS app',
+                          body: 'Set Messages as your SMS app to use it.',
+                          actionLabel: 'Set as default',
+                          onAction: () async {
+                            await ref.read(systemApiProvider).requestRole();
+                            await ref.read(statusProvider.notifier).refresh();
+                          },
+                        ),
+                      ),
               ),
+            ),
             ...slivers,
             SliverToBoxAdapter(child: SizedBox(height: MsgSpace.xl + MediaQuery.paddingOf(context).bottom)),
           ],
         ),
       ),
-      bottomNavigationBar: bottom.isEmpty
-          ? null
-          : SafeArea(
-              minimum: const EdgeInsets.fromLTRB(
-                MsgSpace.screenMargin,
-                MsgSpace.sm,
-                MsgSpace.screenMargin,
-                MsgSpace.xl,
+      // The buttons come, go and change with the selection.
+      bottomNavigationBar: MsgReveal(
+        alignment: Alignment.bottomCenter,
+        child: bottom.isEmpty
+            ? null
+            : SafeArea(
+                key: ValueKey(bottom.length),
+                minimum: const EdgeInsets.fromLTRB(
+                  MsgSpace.screenMargin,
+                  MsgSpace.sm,
+                  MsgSpace.screenMargin,
+                  MsgSpace.xl,
+                ),
+                child: Column(mainAxisSize: MainAxisSize.min, spacing: MsgSpace.sm, children: bottom),
               ),
-              child: Column(mainAxisSize: MainAxisSize.min, spacing: MsgSpace.sm, children: bottom),
-            ),
+      ),
     );
   }
 }
@@ -85,6 +93,9 @@ class Paged<T> extends ChangeNotifier {
   String? _cursor;
   bool loaded = false;
   bool failed = false;
+
+  /// True while the first page is first drawn: only those rows fade in.
+  bool fresh = false;
   var _ask = 0;
   var _busy = false;
   var _disposed = false;
@@ -106,6 +117,10 @@ class Paged<T> extends ChangeNotifier {
       if (_disposed || ask != _ask) return;
       rows = replace ? next : [...rows, ...next];
       _cursor = at;
+      if (!loaded) {
+        fresh = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) => fresh = false);
+      }
       loaded = true;
       failed = false;
     } catch (_) {
@@ -172,7 +187,7 @@ Widget pagedSliver<T>(
   if (!list.loaded) return const SliverToBoxAdapter(child: SizedBox.shrink());
   Widget paged(T r, int i, int count) {
     if (i >= count - 10) Future.microtask(list.more);
-    return row(r, i, count);
+    return StaggeredEntrance(index: i, animate: list.fresh, child: row(r, i, count));
   }
 
   final none = SliverFillRemaining(hasScrollBody: false, child: empty);

@@ -7,7 +7,9 @@ import '../../app/routes.dart';
 import '../../core/channel/api.g.dart';
 import '../../core/data/apis.dart';
 import '../../core/format/format.dart';
+import '../../core/motion/motion.dart';
 import '../../core/theme/app_theme.dart';
+import '../../shared/widgets/animated_amount.dart';
 import '../../shared/widgets/msg_app_bar.dart';
 import '../../shared/widgets/msg_bar_chart.dart';
 import '../../shared/widgets/msg_chips.dart';
@@ -48,6 +50,9 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage> {
   Period _period = Period.month;
   Analytics? _data;
 
+  /// What [_data] is about: the old chart stays until the new numbers are here.
+  Period _shown = Period.month;
+
   @override
   void initState() {
     super.initState();
@@ -58,17 +63,22 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage> {
     final period = _period;
     final from = period.from(ref.read(clockProvider)()).millisecondsSinceEpoch;
     final data = await ref.read(chatsApiProvider).analytics(from, period.bucket);
-    if (mounted && period == _period) setState(() => _data = data);
+    if (mounted && period == _period) {
+      setState(() {
+        _data = data;
+        _shown = period;
+      });
+    }
   }
 
   /// Every day of the month, the quiet ones too. Weeks and months as they come.
   List<MsgBar> _bars(Analytics data, DateTime now) {
     final counts = {for (final d in data.days) DateTime.fromMillisecondsSinceEpoch(d.startMs): d.count};
-    if (_period == Period.month) {
+    if (_shown == Period.month) {
       final byDay = {for (final e in counts.entries) e.key.day: e.value};
       return [for (var d = 1; d <= now.day; d++) MsgBar('$d', [(byDay[d] ?? 0).toDouble()])];
     }
-    final format = DateFormat(_period == Period.year ? 'MMM' : 'd MMM');
+    final format = DateFormat(_shown == Period.year ? 'MMM' : 'd MMM');
     return [for (final e in counts.entries) MsgBar(format.format(e.key), [e.value.toDouble()])];
   }
 
@@ -76,11 +86,12 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final level = MsgMotion.levelOf(context);
     final data = _data;
     final now = ref.watch(clockProvider)();
     final total = data?.days.fold(0, (sum, d) => sum + d.count) ?? 0;
     final most = data == null || data.chips.isEmpty ? 1 : data.chips.first.count;
-    final span = switch (_period) {
+    final span = switch (_shown) {
       Period.month => 'in ${DateFormat('MMMM').format(now)} so far',
       Period.quarter => 'in 3 months',
       Period.year => 'in ${now.year} so far',
@@ -107,10 +118,7 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage> {
                         selected: p == _period,
                         showCheck: false,
                         onTap: () {
-                          setState(() {
-                            _period = p;
-                            _data = null;
-                          });
+                          setState(() => _period = p);
                           _read();
                         },
                       ),
@@ -123,7 +131,9 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage> {
                     description: 'Messages you receive show here.',
                   )
                 else if (data != null) ...[
-                  MsgCard(
+                  StaggeredEntrance(
+                    index: 0,
+                    child: MsgCard(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       spacing: MsgSpace.md,
@@ -131,12 +141,12 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage> {
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('Messages each ${_period.bucket}', style: head),
-                            Text('${formatCount(total)} $span', style: quiet),
+                            Text('Messages each ${_shown.bucket}', style: head),
+                            AnimatedValueText(value: total.toDouble(), text: '${formatCount(total)} $span', style: quiet),
                           ],
                         ),
                         Semantics(
-                          label: 'Messages each ${_period.bucket}',
+                          label: 'Messages each ${_shown.bucket}',
                           child: MsgBarChart(
                             bars: _bars(data, now),
                             colors: [cs.primary],
@@ -146,7 +156,10 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage> {
                       ],
                     ),
                   ),
-                  MsgCard(
+                  ),
+                  StaggeredEntrance(
+                    index: 1,
+                    child: MsgCard(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       spacing: MsgSpace.md,
@@ -154,6 +167,7 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage> {
                         Text('By chip', style: head),
                         for (final c in data.chips)
                           Row(
+                            key: ValueKey(c.chip),
                             spacing: 10,
                             children: [
                               SizedBox(width: 96, child: Text(chipLabels[c.chip]!, style: theme.textTheme.bodyMedium)),
@@ -162,18 +176,28 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage> {
                                   borderRadius: MsgShape.fullR,
                                   child: ColoredBox(
                                     color: cs.surfaceContainerHighest,
-                                    child: FractionallySizedBox(
-                                      alignment: AlignmentDirectional.centerStart,
-                                      widthFactor: (c.count / most).clamp(0.02, 1),
-                                      child: ColoredBox(color: cs.primary, child: const SizedBox(height: 12)),
+                                    // Draws in on first view and moves with the period.
+                                    child: TweenAnimationBuilder<double>(
+                                      tween: Tween(
+                                        begin: level == MotionLevel.expressive ? 0 : null,
+                                        end: (c.count / most).clamp(0.02, 1).toDouble(),
+                                      ),
+                                      duration: level == MotionLevel.off ? Duration.zero : MsgMotion.reflow,
+                                      curve: MsgMotion.curveEffects,
+                                      builder: (context, v, _) => FractionallySizedBox(
+                                        alignment: AlignmentDirectional.centerStart,
+                                        widthFactor: v,
+                                        child: ColoredBox(color: cs.primary, child: const SizedBox(height: 12)),
+                                      ),
                                     ),
                                   ),
                                 ),
                               ),
                               SizedBox(
                                 width: 40,
-                                child: Text(
-                                  formatCount(c.count),
+                                child: AnimatedValueText(
+                                  value: c.count.toDouble(),
+                                  text: formatCount(c.count),
                                   textAlign: TextAlign.end,
                                   style: theme.textTheme.labelLarge,
                                 ),
@@ -182,6 +206,7 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage> {
                           ),
                       ],
                     ),
+                  ),
                   ),
                   IntrinsicHeight(
                     child: Row(
@@ -198,7 +223,11 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(formatCount(n), style: theme.textTheme.titleLarge!.copyWith(fontWeight: FontWeight.w700)),
+                                  AnimatedValueText(
+                                    value: n.toDouble(),
+                                    text: formatCount(n),
+                                    style: theme.textTheme.titleLarge!.copyWith(fontWeight: FontWeight.w700),
+                                  ),
                                   Text(label, style: quiet),
                                 ],
                               ),

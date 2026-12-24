@@ -31,10 +31,15 @@ const blockedSendersPath = '/spam/senders';
 Widget senderAvatar(WidgetRef ref, SenderEntry s, {double size = 40}) =>
     PersonAvatar.sender(title: s.title, kind: s.kind, colorSeed: s.colorSeed, isContact: s.isContact, size: size);
 
-SliverToBoxAdapter _note(BuildContext context, String text) => SliverToBoxAdapter(
-  child: Padding(
-    padding: const EdgeInsets.fromLTRB(MsgSpace.screenMargin, MsgSpace.lg, MsgSpace.screenMargin, 0),
-    child: MsgInfoLine(text: text),
+/// A line under a list, there while [show].
+SliverToBoxAdapter _note(BuildContext context, String text, bool show) => SliverToBoxAdapter(
+  child: MsgReveal(
+    child: !show
+        ? null
+        : Padding(
+            padding: const EdgeInsets.fromLTRB(MsgSpace.screenMargin, MsgSpace.lg, MsgSpace.screenMargin, 0),
+            child: MsgInfoLine(text: text),
+          ),
   ),
 );
 
@@ -244,6 +249,7 @@ class ArchivedPage extends ConsumerWidget {
               title: 'Nothing archived',
               description: 'Swipe a chat left to archive it.',
             ),
+            id: (row) => row.chatId,
             row: (row, _, _) => _chatRow(
               ref,
               row,
@@ -251,8 +257,11 @@ class ArchivedPage extends ConsumerWidget {
               onLongPress: () => menu(row),
             ),
           ),
-          if (list.rows.isNotEmpty && ref.watch(settingProvider('home.keepArchived')) != true)
-            _note(context, 'A new message brings a chat back to Home. You can change that in Settings.'),
+          _note(
+            context,
+            'A new message brings a chat back to Home. You can change that in Settings.',
+            list.rows.isNotEmpty && ref.watch(settingProvider('home.keepArchived')) != true,
+          ),
         ],
       );
     },
@@ -292,6 +301,7 @@ class _SpamPageState extends ConsumerState<SpamPage> {
               title: 'Nothing blocked',
               description: 'Messages from blocked senders arrive here without a notification.',
             ),
+            id: (row) => row.chatId,
             row: (row, _, _) => _chatRow(
               ref,
               row,
@@ -300,8 +310,7 @@ class _SpamPageState extends ConsumerState<SpamPage> {
               onLongPress: () => toggle(row.chatId),
             ),
           ),
-          if (list.rows.isNotEmpty)
-            _note(context, 'Messages from blocked senders arrive here without a notification. Nothing is reported to anyone.'),
+          _note(context, 'Messages from blocked senders arrive here without a notification. Nothing is reported to anyone.', list.rows.isNotEmpty),
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(MsgSpace.screenMargin, MsgSpace.lg, MsgSpace.screenMargin, 0),
@@ -366,20 +375,22 @@ class _SpamPageState extends ConsumerState<SpamPage> {
 
 /// Sender rows in one card with a button each (board SenderRules).
 class _SenderList extends ConsumerWidget {
-  const _SenderList({required this.rows, required this.line, required this.button});
+  const _SenderList({required this.rows, required this.line, required this.button, required this.empty});
+  final Widget empty;
   final List<SenderEntry> rows;
   final String Function(SenderEntry) line;
   final Widget Function(SenderEntry) button;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => SliverList.builder(
-    itemCount: rows.length,
-    itemBuilder: (context, i) {
-      final s = rows[i];
+  Widget build(BuildContext context, WidgetRef ref) => MsgAnimatedRows<SenderEntry>(
+    rows: rows,
+    id: (s) => s.senderKey,
+    empty: SliverFillRemaining(hasScrollBody: false, child: empty),
+    row: (s, i, count) {
       return CardSlice(
         key: ValueKey(s.senderKey),
         first: i == 0,
-        last: i == rows.length - 1,
+        last: i == count - 1,
         child: MsgListRow(
           leading: senderAvatar(ref, s),
           title: s.title,
@@ -429,17 +440,13 @@ class _SenderRulesState extends ConsumerState<SenderRulesPage> with _Reloads {
     return LibraryScaffold(
       header: const MsgAppBar(showBack: true, title: 'Sender rules', subtitle: 'Sorting'),
       slivers: [
-        if (list != null && list.isEmpty)
-          const SliverFillRemaining(
-            hasScrollBody: false,
-            child: MsgEmptyState(
+        if (list != null) ...[
+          _SenderList(
+            empty: const MsgEmptyState(
               icon: Icons.rule_rounded,
               title: 'No sender rules',
               description: 'Hold a chat and choose Move to, to add one.',
             ),
-          )
-        else if (list != null) ...[
-          _SenderList(
             rows: list,
             line: (s) => 'Always ${chipLabels[s.chip] ?? ''}',
             button: (s) => AppIconButton(
@@ -460,7 +467,7 @@ class _SenderRulesState extends ConsumerState<SenderRulesPage> with _Reloads {
               },
             ),
           ),
-          _note(context, 'Hold a chat and choose Move to, to add one.'),
+          _note(context, 'Hold a chat and choose Move to, to add one.', list.isNotEmpty),
         ],
       ],
     );
@@ -493,17 +500,13 @@ class _BlockedSendersState extends ConsumerState<BlockedSendersPage> with _Reloa
     return LibraryScaffold(
       header: const MsgAppBar(showBack: true, title: 'Blocked senders'),
       slivers: [
-        if (list != null && list.isEmpty)
-          const SliverFillRemaining(
-            hasScrollBody: false,
-            child: MsgEmptyState(
+        if (list != null)
+          _SenderList(
+            empty: const MsgEmptyState(
               icon: Icons.block_rounded,
               title: 'No blocked senders',
               description: 'Messages from blocked senders arrive in Spam and blocked without a notification.',
             ),
-          )
-        else if (list != null)
-          _SenderList(
             rows: list,
             line: (s) => 'Blocked',
             button: (s) => AppButton(
