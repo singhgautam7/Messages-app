@@ -33,3 +33,9 @@ Release APK `msg-rc1.apk` (arm64, debug-signed, 11.7 MB). The Mac was busy (load
 | Android 16, 20,035 messages, first set just after boot and install | 1663, 948, 1326, 1078, 900 ms | 185 MB |
 | Android 16, same, 20 minutes later | 1452, 1049, 1063, 939, 970 ms | 280 MB |
 | Android 11 (2 GB), under 20 messages | 1178, 933, 743, 843, 754 ms | 93 MB |
+
+## Size, build after the review fixes, 24 Dec 2026
+| What | Value |
+|---|---|
+| Release APK, arm64 | 11.7 MB (limit 15) |
+| Search by bank or tracking ID, 20,000 rows, Robolectric | 4 to 6 ms (target 150) |
