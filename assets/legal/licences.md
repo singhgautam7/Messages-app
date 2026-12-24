@@ -385,8 +385,8 @@ Apache License
 ## SIL Open Font License 1.1: Inter, Instrument Serif, JetBrains Mono
 
 ```
-Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
-Copyright 2022 The Instrument Sans Project Authors (https://github.com/Instrument/instrument-sans)
+Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter)
+Copyright 2022 The Instrument Serif Project Authors (https://github.com/Instrument/instrument-serif)
 Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
 
 -----------------------------------------------------------
