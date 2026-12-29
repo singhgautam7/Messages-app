@@ -559,6 +559,7 @@ public class PduHeaders {
      * @return the EncodeStringValue array of the pdu header
      *          with specified header field
      */
+    @SuppressWarnings("unchecked")
     protected EncodedStringValue[] getEncodedStringValues(int field) {
         ArrayList<EncodedStringValue> list =
                 (ArrayList<EncodedStringValue>) mHeaderMap.get(field);
@@ -648,6 +649,7 @@ public class PduHeaders {
      * @param field the field
      * @throws NullPointerException if the value is null.
      */
+    @SuppressWarnings("unchecked")
     protected void appendEncodedStringValue(EncodedStringValue value,
                                     int field) {
         if (null == value) {

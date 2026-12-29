@@ -113,6 +113,7 @@ Google Play has required API 36 for new apps [since 31 August 2026](https://supp
 | shared_preferences | 2.5.6 | BSD-3 | UI-only settings |
 | dynamic_color | 1.9.0 | Apache-2.0 | Wallpaper colours |
 | material_color_utilities | 0.13.0 | Apache-2.0 | Theme maths |
+| cupertino_icons | 2.0.0 | MIT | Owner, 29 Dec 2026. The font Flutter's own Cupertino widgets name, so a build has no warning |
 | fl_chart | 1.3.2 | MIT | Analytics, with Trawl's bar chart |
 | intl | 0.20.3 | BSD-3 | Lakh grouping, dates |
 | Room runtime, ktx | 2.8.5 | Apache-2.0 | Index and user state |
