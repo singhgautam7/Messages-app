@@ -26,6 +26,7 @@ import com.grs.sms.store.SmsStore
 import com.grs.sms.system.LaunchParser
 import com.grs.sms.system.Settings
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -66,8 +67,8 @@ class Actions(
         } catch (e: Exception) {
             false
         }
-        // What is still there is announced again, and nothing says it was deleted.
-        if (!deleted) putBack(ids, under, batch)
+        // What went before it failed comes back, all of it is announced again, and nothing says it was deleted.
+        if (!deleted) putBack(ids + unbin(batch).orEmpty(), under, batch)
     }
 
     suspend fun undo(tag: String, batch: Long) = deleting.withLock {
@@ -78,7 +79,7 @@ class Actions(
 
     private suspend fun putBack(ids: List<Long>, tag: String, batch: Long) {
         val posts = ids.mapNotNull { postOf(context, db, it) }
-        notifier.again(posts)
+        notifier.again(posts, batch)
         notifier.undone(tag, batch)
         // A parcel gets its own notification back.
         posts.filter { it.category == Category.DELIVERY }.forEach { runCatching { enrich(it.ref) } }
@@ -105,6 +106,9 @@ class Actions(
         }
         if (sent) {
             read(refs)
+            // Android keeps a notification that was replied to, with dead buttons, unless it is updated before it goes.
+            said(chatId, text)
+            delay(REPLY_SHOWN_MS)
             notifier.cancelRead(refs)
             notifier.withdrawRead(tag, refs)
         } else {
@@ -117,14 +121,20 @@ class Actions(
 
     /** Also ends the spinner Android shows after a reply. */
     private fun failed(chatId: Long, text: String, why: Int) {
+        said(chatId, "${context.getString(why)} $text")
+    }
+
+    /** The user's own [line] in the chat's notification. */
+    private fun said(chatId: Long, line: String) {
         val chat = db.chats().byId(chatId) ?: return
-        val line = "${context.getString(why)} $text"
         notifier.post(
             Post(Category.PERSONAL, chat.contactName ?: chat.address, chat.address, line, System.currentTimeMillis(), chatId = chatId, mine = true),
             silent = true,
         )
     }
 }
+
+private const val REPLY_SHOWN_MS = 1_000L
 
 /** [Actions] is made per broadcast, so deleting and undoing take turns through this. */
 private val deleting = Mutex()

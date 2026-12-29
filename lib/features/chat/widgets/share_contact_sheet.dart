@@ -76,7 +76,12 @@ class _ShareContactSheetState extends State<ShareContactSheet> {
                 onPressed: _ticked.isEmpty
                     ? null
                     : () => Navigator.of(context).pop<ShareContact>((
-                        text: [name, for (final (i, n) in _numbers.indexed) if (_ticked.contains(i)) n.number].where((l) => l.isNotEmpty).join('\n'),
+                        text: [
+                          // Saved without a name, a contact is named after its number.
+                          if (!_numbers.any((n) => n.number == name)) name,
+                          for (final (i, n) in _numbers.indexed)
+                            if (_ticked.contains(i)) n.number,
+                        ].where((l) => l.isNotEmpty).join('\n'),
                       )),
               ),
             ),
@@ -92,7 +97,12 @@ class _ShareContactSheetState extends State<ShareContactSheet> {
                     controlAffinity: ListTileControlAffinity.leading,
                     value: _ticked.contains(i),
                     onChanged: (v) => setState(() => v! ? _ticked.add(i) : _ticked.remove(i)),
-                    title: Text(n.number, style: theme.textTheme.titleMedium!.copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
+                    // Smaller rather than broken over two lines.
+                    title: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(n.number, style: theme.textTheme.titleMedium!.copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
+                    ),
                     subtitle: n.label.isEmpty ? null : Text(n.label, style: muted),
                   ),
                 ],

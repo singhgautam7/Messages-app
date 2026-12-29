@@ -125,13 +125,14 @@ Analytics analytics({
   int unread = 12,
   int scams = 2,
   int media = 3,
+  int promotional = 41,
 }) => Analytics(
   days: [
     if (received > 0)
       for (var d = 1; d <= 8; d++) DayCount(startMs: at(0, 0, d), count: [9, 14, 11, 22, 8, 17, 12, 14][d - 1]),
   ],
   chips: [
-    ChipTotal(chip: Chip.promotional, count: 41),
+    ChipTotal(chip: Chip.promotional, count: promotional),
     ChipTotal(chip: Chip.personal, count: 28),
     ChipTotal(chip: Chip.transactions, count: 19),
     ChipTotal(chip: Chip.otp, count: 13),

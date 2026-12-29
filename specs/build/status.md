@@ -3,7 +3,7 @@
 Updated 29 Dec 2026. Pick the work up from here.
 
 ## State
-Every phase of the plan is built and on main. 1.1.0 (the owner's list of 29 Dec 2026, D61 to D72) is built and on main, not yet on the phone. Tests: 1,013 Flutter, 245 app, 152 engine (2 of them skipped), none fail. Release APK 11.9 MB, permissions match `permissions-release.txt`, no INTERNET.
+Every phase of the plan is built and on main. 1.1.0 (the owner's list of 29 Dec 2026, D61 to D72) is built and on main, not yet on the phone. Tests: 1,015 Flutter, 250 app, 153 engine (2 of them skipped), none fail. Release APK 11.9 MB, permissions match `permissions-release.txt`, no INTERNET.
 Reviewed twice by somebody who wrote none of the code. All 15 findings are fixed.
 
 | Part | Result on texts nobody had seen | Target |
@@ -36,6 +36,13 @@ More tuning on examples has stopped helping either. The two misses are the owner
 - A debit and a credit card of one bank with the same last digits share a row.
 - Without the Phone permission a phone with two SIMs sends from its default SIM only.
 - With the app lock on or the bin off, Delete on a notification closes the shade, so Undo is seen only after opening it again.
+
+## Checked again, 29 Dec 2026, Android 10, 11 and 16
+- Fixed: a paid card bill opened again by a total outstanding, a notification Delete that fails half way, a message that took Undo's place, dead buttons after a reply, contact names kept after Contacts was turned off, blocked senders in Analytics, the week over New Year in two bars, words and counts broken over two lines at large text.
+- Speed against 1.0.0 on the same Android 16 image with `-gpu host`: the same. Median frame 16 ms, cold start 574 ms (was 686). Without `-gpu host` the emulator draws in software and its frame times say nothing.
+- Never start a test emulator with `-read-only`: `msg_play` went back to an older disk after it.
+- Fixed after the owner's first setup: reminders for bills already in the history (seen on Android 10: two before, none after), and a second copy on Undo when Android ends the app in the middle of a delete.
+- Not tried: Delete with the app lock on, two SIMs, a contact card by MMS, a real phone.
 
 ## Seen on emulators, 24 Dec 2026
 - Android 10, 11, 16: role, receiving with the app dead, code, bank, person and parcel notifications.

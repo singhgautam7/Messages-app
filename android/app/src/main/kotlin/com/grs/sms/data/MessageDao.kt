@@ -28,7 +28,8 @@ class CategoryTotal(val category: Int, val total: Int)
 /** Analytics over every SIM. */
 const val ANY_SUB = Int.MIN_VALUE
 
-private const val SUB = "(:sub = -2147483648 OR sub_id = :sub)"
+/** The SIM asked for, without blocked chats. */
+private const val SUB = "(:sub = -2147483648 OR sub_id = :sub) AND chat_id NOT IN (SELECT id FROM chat WHERE place = 2)"
 
 class Body(val id: Long, val body: String) {
     override fun toString() = "Body"

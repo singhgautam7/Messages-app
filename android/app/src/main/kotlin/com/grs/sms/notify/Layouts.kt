@@ -62,6 +62,7 @@ internal class Layouts(private val context: Context, codeSize: String = "") {
 
     fun otp(code: String, money: MoneyLine?, from: String, body: String, timeMs: Long, note: String?, copy: PendingIntent? = null): Pair {
         val wide = code.length <= 6
+        val bare = copy != null && (context.resources.configuration.screenWidthDp < 390 || !wide)
         val small = views(R.layout.n_otp)
         // Slimmer beside the copy icon, so the amount and the shop keep their room.
         small.cells(code, if (wide && copy == null) R.layout.n_cell else R.layout.n_cell_narrow)
@@ -72,7 +73,7 @@ internal class Layouts(private val context: Context, codeSize: String = "") {
             small.setViewVisibility(R.id.copy, View.VISIBLE)
             small.setOnClickPendingIntent(R.id.copy, copy)
             // A narrow phone has no room for them: the expanded view says them. Invisible, so the icon stays at the end.
-            if (context.resources.configuration.screenWidthDp < 390 || !wide) small.setViewVisibility(R.id.side, View.INVISIBLE)
+            if (bare) small.setViewVisibility(R.id.side, View.INVISIBLE)
         }
         val big = views(R.layout.n_otp_big)
         big.note(note)
@@ -80,7 +81,7 @@ internal class Layouts(private val context: Context, codeSize: String = "") {
         big.text(R.id.purpose, money?.party?.let { context.getString(R.string.notify_to_pay, money.amount, it) })
         val until = validMinutes(body)?.let { DateFormat.getTimeFormat(context).format(Date(timeMs + it * 60_000L)) }
         val sender = if (until == null) context.getString(R.string.notify_from, from) else context.getString(R.string.notify_from_until, from, until)
-        big.text(R.id.sub, sender.takeUnless { tight(body) })
+        big.text(R.id.sub, sender.takeUnless { tight(body) && (!bare || body.length > 160) })
         big.text(R.id.body, body)
         return Pair(small, big)
     }

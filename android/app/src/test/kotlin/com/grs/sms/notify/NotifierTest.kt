@@ -158,14 +158,31 @@ class NotifierTest {
         val batch = batch()
         h.f.clock += 1000
         with(h) { receiver().receive(sms("+919800000001", "three")) }
-        assertEquals(listOf("three"), h.lines)
-        h.notifier.undone(tag, batch)
-        assertEquals(listOf("three"), h.lines)
+        // Undo makes room for it, and still works from where it went.
+        assertEquals(setOf(tag, "undo:$batch"), h.shown.map { it.tag }.toSet())
+        assertEquals(batch, h.shown.single { it.tag != tag }.notification.extras.getLong("msg.batch"))
+        actions.undo("undo:$batch", batch)
+        assertEquals(tag, h.shown.single().tag)
+        assertEquals(listOf("one", "two", "three"), h.lines)
+        assertEquals(3, h.stored())
     }
 
     @Test fun aRefusedDeletePutsTheNotificationBack() = runBlocking {
         twoMessages()
         deleter(refuse = true).delete(h.shown.single().tag)
+        assertEquals(listOf("one", "two"), h.lines)
+        assertTrue(titles().none { it == "Undo" })
+        assertEquals(2, h.stored())
+    }
+
+    @Test fun aDeleteThatFailsHalfWayPutsEverythingBack() = runBlocking {
+        twoMessages()
+        val library = bin()
+        Actions(
+            h.context, h.f.store, h.f.db, h.f.index, h.notifier,
+            bin = { ids, batch -> library.deleteForUndo(ids.take(1), batch).copy(ok = false) },
+            unbin = library::undoForNotification, enrich = {},
+        ) { _, _ -> true }.delete(h.shown.single().tag)
         assertEquals(listOf("one", "two"), h.lines)
         assertTrue(titles().none { it == "Undo" })
         assertEquals(2, h.stored())

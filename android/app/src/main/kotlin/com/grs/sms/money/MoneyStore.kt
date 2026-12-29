@@ -231,9 +231,9 @@ class MoneyStore(
 
     /**
      * Reminders still to come or due now: the day before a payment at [dueMinute], the evening before a trip. Each stays
-     * for a day, so one that was already past when the history was first read is never posted.
+     * for a day. One whose moment had passed when the history was first read, at [readAt], is only for a text that came after.
      */
-    fun reminders(bills: Boolean, travel: Boolean, dueMinute: Int): List<Reminder> {
+    fun reminders(bills: Boolean, travel: Boolean, dueMinute: Int, readAt: Long = 0): List<Reminder> {
         val snap = snap()
         val day = java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", java.util.Locale.ENGLISH)
         fun date(d: Long) = day.format(LocalDate.ofEpochDay(d))
@@ -257,7 +257,10 @@ class MoneyStore(
             }
         }
         val now = now()
-        return out.filter { it.atMs + DAY_MS > now && dao.set(Set_.REMINDED, it.key) == null }
+        fun sent(id: Long) = snap.txns[id]?.timeMs ?: db.messages().byId(id)?.dateMs ?: 0
+        return out.filter {
+            it.atMs + DAY_MS > now && (it.atMs > readAt || sent(it.messageId) > readAt) && dao.set(Set_.REMINDED, it.key) == null
+        }
     }
 
     fun reminded(key: String) = dao.put(MoneySetEntity(Set_.REMINDED, key, "1"))

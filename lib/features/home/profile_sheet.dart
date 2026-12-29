@@ -356,7 +356,11 @@ class _ProfileSheetState extends ConsumerState<_ProfileSheet> with SingleTickerP
         ProfileAvatar(icon: ref.watch(profileIconProvider), size: 48),
         const SizedBox(width: MsgSpace.md),
         Expanded(
-          child: Text('Messages', style: theme.textTheme.titleMedium!.copyWith(fontSize: 18, fontWeight: FontWeight.w600)),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: Text('Messages', style: theme.textTheme.titleMedium!.copyWith(fontSize: 18, fontWeight: FontWeight.w600)),
+          ),
         ),
         const SizedBox(width: MsgSpace.md),
         AppIconButton(icon: Icons.edit_outlined, semanticLabel: 'Change icon', size: 36, onPressed: () => _pick('icon')),

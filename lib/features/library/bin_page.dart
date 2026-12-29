@@ -42,7 +42,7 @@ Future<void> _act(
     return;
   }
   final result = await (restore ? api.restore(ids) : api.binDelete(ids));
-  done?.call();
+  if (context.mounted) done?.call();
   await list.reload();
   if (context.mounted) {
     report(context, ref, result, '${_messages(ids.length)} ${restore ? 'restored' : 'deleted'}');

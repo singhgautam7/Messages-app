@@ -12,6 +12,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
+import android.service.notification.StatusBarNotification
 import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
 import androidx.core.app.RemoteInput
@@ -93,6 +94,9 @@ class Notifier(
 
     /** Tags showing "Message deleted", with its batch. Android shows that late too. */
     private val undos = ConcurrentHashMap<String, Long>()
+
+    /** The batch [again] is putting back, whose "Message deleted" goes. */
+    private var restoring = 0L
 
     // ── posting ──
 
@@ -204,17 +208,13 @@ class Notifier(
     /** "Grouped by chat": one summary once a chat has two of these up. Children do the alerting. */
     private fun summary(p: Post) {
         val group = "chat:${p.chatId}"
-        val children = active().filter { it.notification.group == group && !it.tag.startsWith(GROUP) }.associate {
-            it.tag to (it.notification.extras.getStringArray(TEXTS)?.lastOrNull().orEmpty())
-        } + recent.filter { fresh(it.value) && it.value.post.chatId == p.chatId && it.key.startsWith("msg:") }
-            .mapValues { it.value.lines.last().text }
-        if (children.size < 2) return
-        val style = NotificationCompat.InboxStyle()
-        children.values.take(5).forEach(style::addLine)
+        val children = active().filter { it.notification.group == group && !it.tag.startsWith(GROUP) }.map { it.tag } +
+            recent.filter { fresh(it.value) && it.value.post.chatId == p.chatId && it.key.startsWith("msg:") }.keys
+        if (children.distinct().size < 2) return
+        // No text of its own: Android draws the children, and one that is deleted would stay in here.
         val builder = NotificationCompat.Builder(context, channel(p.category))
             .setSmallIcon(R.drawable.ic_stat_messages)
             .setContentTitle(p.title)
-            .setStyle(style)
             .setGroup(group)
             .setGroupSummary(true)
             .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
@@ -363,8 +363,9 @@ class Notifier(
     }
 
     private fun put(tag: String, builder: NotificationCompat.Builder, p: Post, lines: List<Line>) {
+        val undo = active().firstOrNull { it.tag == tag && it.notification.extras.containsKey(BATCH) }
         // Android may keep the timer of the "Message deleted" this replaces, which would take the message down.
-        if (undos.remove(tag) != null || extras(tag)?.containsKey(BATCH) == true) builder.setTimeoutAfter(NO_TIMEOUT_MS)
+        if (undos.remove(tag) != null || undo != null) builder.setTimeoutAfter(NO_TIMEOUT_MS)
         builder.addExtras(
             Bundle().apply {
                 putLongArray(REFS, LongArray(lines.size) { lines[it].ref })
@@ -382,7 +383,29 @@ class Notifier(
         recent.values.removeAll { !fresh(it) }
         recent[tag] = Recent(p, lines, SystemClock.elapsedRealtime())
         show(tag, builder.build())
+        undo?.let(::moveUndo)
     }
+
+    /** A new message took the place of this "Message deleted", which goes beside it. Folded there, so its time starts again. */
+    private fun moveUndo(old: StatusBarNotification) {
+        val e = old.notification.extras
+        val batch = e.getLong(BATCH)
+        if (batch == restoring) return
+        val under = "undo:$batch"
+        undos[under] = batch
+        show(under, undoable(under, batch, PERSONAL, e.getCharSequence(Notification.EXTRA_TITLE), e.getCharSequence(Notification.EXTRA_TEXT)).setSilent(true).build())
+    }
+
+    private fun undoable(under: String, batch: Long, channel: String, title: CharSequence?, text: CharSequence?) =
+        NotificationCompat.Builder(context, channel)
+            .setSmallIcon(R.drawable.ic_stat_messages)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .addAction(button(R.string.notify_undo, under, ActionReceiver.UNDO, ActionReceiver.BATCH to "$batch"))
+            .setTimeoutAfter(UNDO_SHOWN_MS)
+            .setAutoCancel(false)
+            .addExtras(Bundle().apply { putLong(BATCH, batch) })
 
     /** The one place a notification goes up. None after "Don't allow": the message is stored and shown all the same. */
     private fun show(tag: String, notification: Notification) {
@@ -436,15 +459,10 @@ class Notifier(
         val last = recent[under]?.takeIf(::fresh)?.post
         val channel = up?.channelId ?: last?.let(::channelFor)
         val group = up?.group ?: last?.chatId?.takeIf { it > 0 }?.let { "chat:$it" }
-        val builder = NotificationCompat.Builder(context, channel ?: PERSONAL)
-            .setSmallIcon(R.drawable.ic_stat_messages)
-            .setContentTitle(context.resources.getQuantityString(R.plurals.notify_deleted, refs.size, refs.size))
-            .setContentText(string(if (kept) R.string.notify_deleted_kept else R.string.notify_deleted_gone))
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .addAction(button(R.string.notify_undo, under, ActionReceiver.UNDO, ActionReceiver.BATCH to "$batch"))
-            .setTimeoutAfter(UNDO_SHOWN_MS)
-            .setAutoCancel(false)
-            .addExtras(Bundle().apply { putLong(BATCH, batch) })
+        val builder = undoable(
+            under, batch, channel ?: PERSONAL, context.resources.getQuantityString(R.plurals.notify_deleted, refs.size, refs.size),
+            string(if (kept) R.string.notify_deleted_kept else R.string.notify_deleted_gone),
+        )
         if (channel != null) builder.setOnlyAlertOnce(true) else builder.setSilent(true)
         recent.remove(under)
         undos[under] = batch
@@ -462,11 +480,12 @@ class Notifier(
 
     /**
      * Puts restored messages back, without a sound. Android drops fast updates of one notification, so those that
-     * share one go up together.
+     * share one go up together. [batch] is the delete they come back from.
      */
     @Synchronized
-    fun again(posts: List<Post>) {
+    fun again(posts: List<Post>, batch: Long) {
         channels()
+        restoring = batch
         for ((tag, list) in posts.groupBy(::sharedTag)) {
             if (tag == null) {
                 list.forEach { post(it, silent = true) }

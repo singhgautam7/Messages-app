@@ -22,6 +22,7 @@ import com.grs.sms.channel.colorSeed
 import com.grs.sms.channel.failed
 import com.grs.sms.compose.ScheduledState
 import com.grs.sms.data.ANY_SUB
+import com.grs.sms.data.BucketCount
 import com.grs.sms.data.ChatEntity
 import com.grs.sms.data.Contacts
 import com.grs.sms.data.Db
@@ -558,11 +559,7 @@ class Library(
     // ── analytics ──
 
     fun analytics(fromMs: Long, bucket: String, previousFromMs: Long, previousToMs: Long, chip: Chip?, simSlot: Int?): Analytics {
-        val format = when (bucket) {
-            "month" -> "%Y-%m"
-            "week" -> "%Y-%W"
-            else -> "%Y-%m-%d"
-        }
+        val format = if (bucket == "month") "%Y-%m" else "%Y-%m-%d"
         val all = Category.entries.map { it.id }
         // A chip's raw value is its category's id, All is none of them.
         val cats = if (chip == null || chip == Chip.ALL) all else listOf(chip.raw)
@@ -577,7 +574,8 @@ class Library(
         }
         val (parcels, late) = parcelsSince(fromMs)
         return Analytics(
-            days = messages.perBucket(fromMs, format, cats, sub).map { DayCount(it.startMs, it.count.toLong()) },
+            days = messages.perBucket(fromMs, format, cats, sub).let { if (bucket == "week") weeks(it) else it }
+                .map { DayCount(it.startMs, it.count.toLong()) },
             // Every category, so that another can be picked.
             chips = messages.perCategory(fromMs, all, sub).sortedByDescending { it.total }
                 .mapNotNull { row -> Chip.ofRaw(row.category)?.let { ChipTotal(it, row.total.toLong()) } },
@@ -600,6 +598,11 @@ class Library(
             weekdays = weekdays.toList(),
         )
     }
+
+    /** [days] by their Monday. SQLite's own week numbers start again on 1 January. */
+    private fun weeks(days: List<BucketCount>): List<BucketCount> = days.groupBy {
+        java.time.Instant.ofEpochMilli(it.startMs).atZone(java.time.ZoneId.systemDefault()).toLocalDate().with(java.time.DayOfWeek.MONDAY)
+    }.values.map { week -> BucketCount(week.first().startMs, week.sumOf { it.count }) }
 
     /**
      * Parcels that arrived since [fromMs], and late ones: those of them that came after their expected date, and every

@@ -1,5 +1,7 @@
 package com.grs.sms.system
 
+import android.Manifest
+import android.content.Context
 import android.database.ContentObserver
 import com.grs.sms.Graph
 import com.grs.sms.channel.ImportEvent
@@ -53,6 +55,15 @@ class Engine {
         Graph.scope.launch { Graph.changes.events.filterIsInstance<ImportEvent>().collect { importProgress = it.done to it.total } }
         Graph.sync.watch(Graph.app.contentResolver, Graph.scope)
         watchContacts()
+        // Android ends the process when a permission is turned off, so what the names were last read with is kept.
+        val prefs = Graph.app.getSharedPreferences("engine_system", Context.MODE_PRIVATE)
+        val allowed = Consent.allowed(Graph.app, Manifest.permission.READ_CONTACTS)
+        if (allowed != prefs.getBoolean(NAMED, true)) {
+            Graph.scope.launch {
+                Graph.index.refreshContacts()
+                prefs.edit().putBoolean(NAMED, allowed).apply()
+            }
+        }
     }
 
     /** Null without Android's permission, and tried again by [allowed]. */
@@ -76,5 +87,6 @@ class Engine {
 
     private companion object {
         const val LIST_MS = 3_000L
+        const val NAMED = "contacts_named"
     }
 }

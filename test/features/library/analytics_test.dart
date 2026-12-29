@@ -107,6 +107,11 @@ void main() {
     expect(find.text('picture messages'), findsNothing);
   });
 
+  testWidgets('a count in the thousands stays on one line', (t) async {
+    await _open(t, _engine(answer: (_, _) async => analytics(promotional: 11937)));
+    expect(t.getSize(find.text('11,937').last).height, t.getSize(find.text('28').last).height);
+  });
+
   testWidgets('a filter that finds nothing can be cleared', (t) async {
     await _open(t, _engine(answer: (chip, _) async => chip == null ? analytics() : analytics(received: 0, sent: 0)));
     await _tap(t, find.text('Delivery'));

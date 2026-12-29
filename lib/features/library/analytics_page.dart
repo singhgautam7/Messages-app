@@ -380,6 +380,8 @@ class _Categories extends StatelessWidget {
       if (selected != null && !chips.any((c) => c.chip == selected)) ChipTotal(chip: selected!, count: 0),
     ];
     final most = rows.fold(1, (m, c) => math.max(m, c.count));
+    // One width for all, so that the bars end together: room for the longest count on one line.
+    final countWidth = math.max(40.0, MediaQuery.textScalerOf(context).scale(10) * formatCount(most).length);
     Widget bar(ChipTotal c, bool quiet) => ClipRRect(
       borderRadius: MsgShape.fullR,
       child: ColoredBox(
@@ -452,9 +454,9 @@ class _Categories extends StatelessWidget {
                                 : Row(
                                     spacing: 10,
                                     children: [
-                                      SizedBox(width: 96, child: name),
+                                      SizedBox(width: MediaQuery.textScalerOf(context).scale(96), child: name),
                                       Expanded(child: bar(c, selected != null && !on)),
-                                      SizedBox(width: 40, child: count),
+                                      SizedBox(width: countWidth, child: count),
                                     ],
                                   ),
                           ),

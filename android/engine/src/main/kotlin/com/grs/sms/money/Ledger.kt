@@ -249,9 +249,10 @@ object Ledger {
                     it.status == Status.CARD_BILL_RECEIVED && it.reason != Reason.SECOND_ALERT && fits(it) && it.account.bank == item.account.bank &&
                         it.day in item.day..due + 5
                 }
-                // A later payment, spend or refund that states the total revises the statement; what was paid by then is in it.
+                // A later payment, spend or refund that states a lower total revises the statement; what was paid by then is in it.
+                // A higher one has new spending in it, which is for the next statement.
                 val revised = if (item.id in fixed || item.account.ending == null) null else rows.lastOrNull {
-                    it.facts.totalDue != null && it.moved() && it.timeMs > item.timeMs && it.day in item.day..due + 5 &&
+                    it.facts.totalDue.let { total -> total != null && total <= item.amount } && it.moved() && it.timeMs > item.timeMs && it.day in item.day..due + 5 &&
                         it.reason != Reason.NOT_TRANSACTION && it.currency == item.currency && it.account.bank == item.account.bank &&
                         it.account.ending != null && endingsFit(it.account.ending, item.account.ending)
                 }
@@ -262,7 +263,12 @@ object Ledger {
                 val after = if (revised == null) payments else payments.filter { it.timeMs > revised.timeMs }
                 paid = after.sumOf { it.amount ?: 0 }
                 used += payments.map { it.id }
-                if (revised != null && amount == 0L) revised else after.lastOrNull()?.takeIf { paid >= amount }
+                when {
+                    revised != null && amount == 0L -> revised
+                    // Paid as billed. A total stated with it is new spending.
+                    payments.sumOf { it.amount ?: 0 } >= item.amount -> payments.lastOrNull()
+                    else -> after.lastOrNull()?.takeIf { paid >= amount }
+                }
             } else {
                 rows.firstOrNull { r ->
                     val debit = r.counted && r.status == Status.POSTED && r.direction == Direction.OUT && r.day in due - 10..due + 5 &&

@@ -7,6 +7,7 @@ import com.grs.sms.channel.DataEvent
 import com.grs.sms.channel.money.MoneyApi
 import com.grs.sms.data.Derived
 import com.grs.sms.data.DerivedRow
+import com.grs.sms.data.Importer
 import com.grs.sms.system.Due
 import com.grs.sms.system.Moment
 import io.flutter.plugin.common.BinaryMessenger
@@ -41,9 +42,15 @@ object MoneyFeature : Feature {
     }
 
     override val due: Due = object : Due {
-        private fun pending() = store.reminders(
-            Graph.settings.bool("money.upcomingReminder"), Graph.settings.bool("money.travelReminders"), Graph.settings.int("money.reminderTime"),
-        )
+        /** None while the history is still being read: the text that says a bill is paid may not be in yet. */
+        private fun pending(): List<Reminder> {
+            val state = Graph.db.state()
+            if (state.value(Importer.DONE) != 1L) return emptyList()
+            return store.reminders(
+                Graph.settings.bool("money.upcomingReminder"), Graph.settings.bool("money.travelReminders"), Graph.settings.int("money.reminderTime"),
+                state.value(Importer.READ_AT) ?: 0,
+            )
+        }
 
         override suspend fun next() = withContext(Dispatchers.IO) { pending().minOfOrNull { it.atMs }?.let { Moment(it) } }
 

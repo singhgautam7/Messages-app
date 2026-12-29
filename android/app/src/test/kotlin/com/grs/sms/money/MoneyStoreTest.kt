@@ -192,6 +192,27 @@ class MoneyStoreTest {
     }
 
     @Test
+    fun settingUpDoesNotRemindOfWhatTheHistoryAlreadyHeld() {
+        fun bill(name: String, day: Int, sent: Long, amount: String = "1,240") =
+            add("$name bill of Rs.$amount is due on $day-Jan-27. Pay now.", sent, "VM-CTYPWR-S", Category.OTHERS)
+        bill("City Power", 14, at(1, 8))
+        bill("City Water", 20, at(1, 8))
+        add("PNR 4512345678, Train 12952 NDLS-BCT, DOJ 14-01-27, dep 16:25. Ticket confirmed.", at(1, 8), "VM-IRCTCI-S", Category.OTHERS)
+        // Set up at 7 PM the day before: both moments, 10 AM and 6 PM, have passed.
+        val setUp = at(1, 13, 19)
+        clock = setUp
+        fun due() = store.reminders(bills = true, travel = true, dueMinute = 600, readAt = setUp).filter { it.atMs <= clock }
+        assertTrue(due().isEmpty())
+        // A bill that comes after setting up still reminds at once, and one from before it on its day.
+        clock = at(1, 13, 20)
+        bill("City Gas", 14, clock, "615")
+        assertEquals(1, due().size)
+        store.reminded(due().single().key)
+        clock = at(1, 19, 10)
+        assertTrue(due().single().text, "20 Jan" in due().single().text)
+    }
+
+    @Test
     fun aTripIsRemindedTheEveningBefore() {
         add("PNR 4512345678, Train 12952 NDLS-BCT, DOJ 15-01-27, dep 16:25. Ticket confirmed.", at(1, 8), "VM-IRCTCI-S", Category.OTHERS)
         val one = store.reminders(bills = true, travel = true, dueMinute = 600).single()

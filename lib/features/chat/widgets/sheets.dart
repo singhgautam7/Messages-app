@@ -193,7 +193,9 @@ class _SimNumberSheetState extends State<SimNumberSheet> {
   String? get _number {
     final text = _field.text.trim();
     if (text.isEmpty && widget.number.isNotEmpty) return text;
-    return _allowed.hasMatch(text) && _digit.allMatches(text).length >= 5 ? text : null;
+    final digits = _digit.allMatches(text).length;
+    // 15 is the longest a phone number gets.
+    return _allowed.hasMatch(text) && digits >= 5 && digits <= 15 ? text : null;
   }
 
   void _save() {

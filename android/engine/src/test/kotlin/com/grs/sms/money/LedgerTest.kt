@@ -157,6 +157,17 @@ class LedgerTest {
         assertTrue(Ledger.upcoming(rows(refunded("15,410.75")), day("2026-12-29")).isEmpty())
     }
 
+    @Test fun `a statement paid in full stays paid, whatever is outstanding after it`() {
+        val whole = payment("21,660.75", "2026-12-20T09:00:00", " Total outstanding Rs 500.00")
+        assertEquals(DueState.PAID, cardDue(statement(), whole).state)
+        val nothing = icici("Statement for ICICI Bank Credit Card XX4321: total due Rs 0.00, minimum due Rs 0.00, pay by 05-01-27", "2026-12-18T09:00:00")
+        assertTrue(Ledger.upcoming(rows(nothing), day("2026-12-29")).all { it.paid == 0L })
+        val spend = icici("Rs 900.00 spent on ICICI Bank Credit Card XX4321 at CORNER STORE. Total outstanding Rs 22,560.75", "2026-12-19T09:00:00")
+        // New spending is for the next statement.
+        assertEquals(2166075L, cardDue(statement(), spend).amount)
+        assertEquals(DueState.PAID, cardDue(statement(), spend, payment("21,660.75", "2026-12-20T09:00:00")).state)
+    }
+
     @Test fun `a row with no ending is not folded into a card`() {
         val accounts = Ledger.banks(
             rows(

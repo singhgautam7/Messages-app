@@ -57,6 +57,14 @@ void main() {
   TextField field(WidgetTester t) => t.widget<TextField>(find.byType(TextField));
   List<bool?> ticks(WidgetTester t) => [for (final b in t.widgetList<Checkbox>(find.byType(Checkbox))) b.value];
 
+  testWidgets('a contact saved without a name is its number once', (t) async {
+    const number = '+919000000999';
+    await open(t, ComposeContact(uri: 'content://contact/8', name: number, numbers: [ComposeNumber(number: number, label: 'Mobile')]));
+    await t.tap(find.text('Add as text'));
+    await t.pumpAndSettle();
+    expect(field(t).controller!.text, 'Here it is\n$number');
+  });
+
   testWidgets('two numbers are ticked, one is unticked, the rest goes into the field', (t) async {
     final e = await open(t, contact(2));
     expect(ticks(t), [true, true]);

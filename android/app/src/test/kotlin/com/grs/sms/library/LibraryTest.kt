@@ -230,6 +230,27 @@ class LibraryTest {
         assertNotNull(message(other))
     }
 
+    @Test fun undoAfterADeleteThatNeverReachedTheStoreMakesNoSecondCopy() = runBlocking {
+        val (a) = add("+919800000001" to "Reached, call you")
+        val print = message(a)!!.fingerprint
+        fx.fake.db.execSQL("CREATE TABLE still AS SELECT * FROM sms")
+        val stopped = library.deleteMessages(listOf(a))
+        // The app was ended after the copy went into the bin: the message is still in the store.
+        fx.fake.db.execSQL("INSERT INTO sms SELECT * FROM still")
+
+        assertTrue(library.undoDelete(stopped.id!!).ok)
+
+        assertEquals(1, inStore())
+        assertEquals(0L, library.binPage(null, 10).total)
+
+        // Another message under the same id is not the one deleted.
+        val done = library.deleteMessages(listOf(fx.db.messages().byPrints(listOf(print)).single().id))
+        fx.fake.db.execSQL("INSERT INTO sms SELECT * FROM still")
+        fx.fake.db.execSQL("UPDATE sms SET body = 'Bring curd'")
+        library.undoDelete(done.id!!)
+        assertEquals(2, inStore())
+    }
+
     @Test fun aRefusedDeleteKeepsTheMessageAndLeavesNoCopy() = runBlocking {
         val (a) = add("+919800000001" to "Keep me")
         failDelete = true
@@ -505,6 +526,28 @@ class LibraryTest {
         assertEquals(listOf(Chip.PROMOTIONAL), second.chips.map { it.chip })
 
         assertNull(numbers(previousFrom = at(1, 1, 0)).previous)
+    }
+
+    @Test fun analyticsLeavesBlockedChatsOut() = runBlocking {
+        add("+919800000001" to "long ago", date = at(1, 20, 9))
+        add("+919800000001" to "kept", date = at(3, 1, 10))
+        val (gone) = add("VM-SHOPZY-P" to "blocked", date = at(3, 1, 11))
+        add("VM-SHOPZY-P" to "blocked before", date = at(2, 3, 11))
+        fx.db.openHelper.writableDatabase.execSQL("UPDATE chat SET place = ${com.grs.sms.data.Place.BLOCKED} WHERE id = ${chatOf(gone)}")
+        val all = numbers()
+        assertEquals(listOf(1L, 1L, 1L), listOf(all.received, all.hours.sum(), all.chips.sumOf { it.count }))
+        assertEquals(listOf(1L, 1L), listOf(all.days.sumOf { it.count }, all.top.size.toLong()))
+        assertEquals(0L, all.previous)
+    }
+
+    @Test fun aWeekOverNewYearIsOneBar() = runBlocking {
+        // 28 December 2026 is a Monday, 4 January 2027 the next one.
+        val monday = at(1, 4, 9) - 7 * 24 * 60 * 60 * 1000L
+        add("+919800000001" to "monday", date = monday)
+        add("+919800000001" to "friday", date = at(1, 1, 9))
+        add("+919800000001" to "next monday", date = at(1, 4, 0))
+        val weeks = library.analytics(monday - 1, "week", 0, 0, null, null).days
+        assertEquals(listOf(monday to 2L, at(1, 4, 0) to 1L), weeks.map { it.startMs to it.count })
     }
 
     @Test fun analyticsAnswersInTimeOnTwentyThousandMessages() = runBlocking {

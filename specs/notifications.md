@@ -35,6 +35,8 @@ Android fixes a channel's sound once it is made, so changing a rule's sound make
 | Promotional | `promo` | One grouped line with counts |
 | Reminders, failures | `due:<id>`, `fail:<messageId>` | |
 
+Setting up is quiet: no reminder is posted while the history is being read, nor after it for a bill or trip whose moment had already passed. A bill from before still reminds on its day, and one that arrives later reminds at once if it is due tomorrow.
+
 Reading a message anywhere, also in another chip, removes it from its notification. Deleting does the same.
 
 ## Layouts
@@ -58,7 +60,7 @@ One order for every kind, set in Settings under "Notification buttons" (`notify.
 | Block | Messages that look like a scam |
 
 - A button can be switched off. At least one stays on.
-- Delete moves the message to the recycle bin. Undo takes its place in the notification for 10 s. With the bin off the message is held 60 s for Undo, then it is gone.
+- Delete moves the message to the recycle bin. Undo takes its place in the notification for 10 s. With the bin off the message is held 60 s for Undo, then it is gone. A new message in the same chat takes the place, and "Message deleted" goes beside it for another 10 s.
 - Delete asks for an unlock only with the app lock on or the bin off. Android closes the shade for a button that asks, and Undo would go unseen.
 - The Copy, Mark as delivered, Details and Block buttons ask for an unlock on a locked phone (`setAuthenticationRequired` from Android 12, an activity that asks before that).
 - A collapsed OTP notification has a copy icon beside the digits (D72). It copies without an unlock.

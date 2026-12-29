@@ -19,7 +19,7 @@ class BinStore(private val context: Context) {
     /** Null when there is no such row. Throws when it, or one of its files, can't be read: then nothing is deleted. */
     fun read(kind: Int, id: Long, files: File): JSONObject? {
         val row = rows(uri(kind, id), if (kind == Kind.MMS) MMS else SMS).firstOrNull() ?: return null
-        val out = JSONObject().put("row", row)
+        val out = JSONObject().put("id", id).put("row", row)
         if (kind != Kind.MMS) return out
         out.put("addr", JSONArray(rows(Uri.parse("content://mms/$id/addr"), ADDR)))
         val parts = JSONArray()
@@ -44,6 +44,7 @@ class BinStore(private val context: Context) {
 
     /** The id of the new row. Throws when it can't be written whole, leaving nothing behind. */
     fun write(kind: Int, saved: JSONObject, files: File): Long {
+        kept(kind, saved)?.let { return it }
         val row = saved.getJSONObject("row").toValues()
         val box = if (kind == Kind.MMS) "msg_box" else "type"
         // Nothing that comes back may be sent by itself: what was waiting is now failed.
@@ -69,6 +70,14 @@ class BinStore(private val context: Context) {
             throw e
         }
         return id
+    }
+
+    /** The row it was copied from, when that is still there: the app was stopped between the copy and the delete. */
+    private fun kept(kind: Int, saved: JSONObject): Long? {
+        val id = saved.optLong("id").takeIf { it > 0 } ?: return null
+        val old = saved.getJSONObject("row")
+        val row = rows(uri(kind, id), if (kind == Kind.MMS) MMS else SMS).firstOrNull() ?: return null
+        return id.takeIf { SAME.all { old.opt(it) == row.opt(it) } }
     }
 
     /** A SIM that is gone is refused by some phones, so it is tried once without. */
@@ -113,6 +122,9 @@ class BinStore(private val context: Context) {
     private companion object {
         const val FILE = "_file"
         val PARTS: Uri = Uri.parse("content://mms/part")
+
+        /** What tells one message from another that got its id. */
+        val SAME = listOf("date", "address", "body", "m_id", "tr_id")
 
         /** Outbox and queued. */
         val WAITING = listOf(4, 6)

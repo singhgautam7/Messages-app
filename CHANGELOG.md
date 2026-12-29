@@ -29,6 +29,11 @@
 ## Bug fixes
 
 - A refund that also states the total due shows the refunded amount, and the upcoming bill takes the new total
+- A card bill paid in full stays paid when the bank also states what is outstanding
+- After a reply from a notification, the notification goes away
+- Names of contacts go once you turn off Contacts in Android's settings
+- Analytics leaves out blocked senders
+- Setting up the app no longer reminds you of bills and trips from older messages whose reminder time has passed
 
 # 1.0.0
 

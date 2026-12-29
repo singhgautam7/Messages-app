@@ -54,7 +54,7 @@ class AttachSheet extends StatelessWidget {
                   decoration: BoxDecoration(color: off ? cs.surfaceContainerHigh : cs.primaryContainer, borderRadius: MsgShape.largeR),
                   child: Icon(icon, color: off ? cs.onSurfaceVariant : cs.onPrimaryContainer),
                 ),
-                Text(label, textAlign: TextAlign.center, style: theme.textTheme.bodyMedium),
+                FittedBox(fit: BoxFit.scaleDown, child: Text(label, style: theme.textTheme.bodyMedium)),
               ],
             ),
           ),

@@ -54,7 +54,7 @@ class Importer(
             .take(batch)
         val total = value(TOTAL)?.toInt() ?: 0
         if (rows.isEmpty()) {
-            index.add(emptyList(), checkpoint = mapOf(DONE to 1L))
+            index.add(emptyList(), checkpoint = mapOf(DONE to 1L, READ_AT to now()))
             report(total, total)
             return Step.DONE
         }
@@ -103,6 +103,9 @@ class Importer(
     companion object {
         const val DONE = "import.done"
         const val FIRST = "import.first"
+
+        /** When [DONE] was reached, in ms. Missing where that was before 1.1.0. */
+        const val READ_AT = "import.readAt"
         private const val TOTAL = "import.total"
         private const val COUNT = "import.count"
         private val KINDS = listOf(Kind.SMS, Kind.MMS)
