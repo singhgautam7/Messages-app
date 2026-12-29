@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart' hide Chip;
 
 import '../../../core/channel/api.g.dart';
+import '../../../core/errors/error_table.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/msg_bottom_sheet.dart';
@@ -9,12 +10,13 @@ import '../../../shared/widgets/sheet_button_section.dart';
 
 enum Attach { photos, camera, video, file, contact, schedule }
 
-/// Board AttachSheet. Schedule is for text only: it is off with something attached.
+/// Board AttachSheet. Schedule is for text only: it is off with something attached. A contact can go as text, so it
+/// stays on where the network takes no MMS.
 class AttachSheet extends StatelessWidget {
   const AttachSheet({required this.maxWords, required this.hasFiles, super.key});
 
-  /// "300 KB".
-  final String maxWords;
+  /// "300 KB". Null where the network takes no MMS.
+  final String? maxWords;
   final bool hasFiles;
 
   @override
@@ -26,12 +28,16 @@ class AttachSheet extends StatelessWidget {
       (Attach.camera, Icons.photo_camera_outlined, 'Camera'),
       (Attach.video, Icons.videocam_outlined, 'Video'),
       (Attach.file, Icons.description_outlined, 'File'),
-      (Attach.contact, Icons.contacts_outlined, 'Contact card'),
+      (Attach.contact, Icons.contacts_outlined, 'Contact'),
       (Attach.schedule, Icons.schedule_rounded, 'Schedule'),
     ];
     Widget tile((Attach, IconData, String) item) {
       final (value, icon, label) = item;
-      final off = value == Attach.schedule && hasFiles;
+      final off = switch (value) {
+        Attach.schedule => hasFiles,
+        Attach.contact => false,
+        _ => maxWords == null,
+      };
       return Expanded(
         child: Semantics(
           button: true,
@@ -73,7 +79,11 @@ class AttachSheet extends StatelessWidget {
               Icon(Icons.info_outline_rounded, size: 20, color: cs.onSurfaceVariant),
               Expanded(
                 child: Text(
-                  hasFiles ? 'Only text can be scheduled.' : 'Your network allows up to $maxWords. Pictures are made smaller to fit.',
+                  hasFiles
+                      ? 'Only text can be scheduled.'
+                      : maxWords == null
+                      ? errorFor('E-40').message
+                      : 'Your network allows up to $maxWords. Pictures are made smaller to fit.',
                   style: muted,
                 ),
               ),

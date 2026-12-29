@@ -273,9 +273,27 @@ class ChipTotal {
   int count;
 }
 
+/// The numbers of one period, for one category and SIM or for all.
 class Analytics {
-  Analytics({required this.days, required this.chips, required this.codes, required this.parcels, required this.late, required this.top});
+  Analytics({
+    required this.days,
+    required this.chips,
+    required this.codes,
+    required this.parcels,
+    required this.late,
+    required this.top,
+    required this.received,
+    this.previous,
+    required this.sent,
+    required this.unread,
+    required this.scams,
+    required this.media,
+    required this.hours,
+    required this.weekdays,
+  });
   List<DayCount> days;
+
+  /// Never narrowed by the category filter, so that another one can be picked from it.
   List<ChipTotal> chips;
   int codes;
 
@@ -285,6 +303,24 @@ class Analytics {
   /// Parcels that arrived after their expected date, or are still on the way past it.
   int late;
   List<SenderEntry> top;
+  int received;
+
+  /// Received in the period before. Null when the messages don't go back that far.
+  int? previous;
+  int sent;
+
+  /// Received in the period and still unread.
+  int unread;
+  int scams;
+
+  /// Picture messages received.
+  int media;
+
+  /// Received in each hour of the day, 24 numbers from midnight.
+  List<int> hours;
+
+  /// Received on each day of the week, 7 numbers from Monday.
+  List<int> weekdays;
 }
 
 @HostApi()
@@ -384,9 +420,10 @@ abstract class ChatsApi {
   @async
   List<ChatRow> drafts();
 
-  /// `bucket` is `day`, `week` or `month`.
+  /// `bucket` is `day`, `week` or `month`. The period before is [previousFromMs] to [previousToMs]. A null [chip] or
+  /// [simSlot] is all of them.
   @async
-  Analytics analytics(int fromMs, String bucket);
+  Analytics analytics(int fromMs, String bucket, int previousFromMs, int previousToMs, Chip? chip, int? simSlot);
 
   /// Senders whose name or address holds [query].
   @async
@@ -599,11 +636,14 @@ abstract class ThreadApi {
 // ── Sending ──────────────────────────────────────────────────────────────
 
 class Sim {
-  Sim({required this.subId, required this.slot, required this.label, this.number});
+  Sim({required this.subId, required this.slot, required this.label, this.number, this.typed});
   int subId;
   int slot;
   String label;
   String? number;
+
+  /// True when the user typed [number], so they can change it.
+  bool? typed;
 }
 
 /// Which SIM a chat sends from, and why.
@@ -647,6 +687,10 @@ abstract class SendApi {
 
   @async
   List<Sim> sims();
+
+  /// The number of a SIM that does not know its own, typed by the user. Empty takes it back.
+  @async
+  void setSimNumber(int subId, String number);
 
   /// The chat whose page is open, 0 for none. A failed send there posts no notification.
   void onScreen(int chatId);
@@ -734,6 +778,10 @@ abstract class SystemApi {
   /// Shows Android's dialog, or opens the app's page when Android no longer asks.
   @async
   bool requestPermission(Permission permission);
+
+  /// The user went on without allowing it. It then counts as not allowed, also when the SMS role grants it, until
+  /// [requestPermission] is called for it.
+  void declinePermission(Permission permission);
 
   void openPage(SystemPage page, String? channel);
 

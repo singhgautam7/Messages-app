@@ -127,7 +127,7 @@ class _Index extends StatelessWidget {
                 label: name,
                 line: info.line,
                 trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: () => context.push(Routes.settingsPage(name)),
+                onTap: () => context.push(info.route ?? Routes.settingsPage(name)),
               ),
           ],
         ),
@@ -147,9 +147,10 @@ class _SearchHits extends ConsumerWidget {
       for (final d in ref.watch(catalogProvider).search(query))
         if (!hidden.contains(d.key)) d,
     ];
+    final pages = pagesFor(query);
     // As the words are typed, one list of rows turns into the next.
     return MsgReveal(
-      child: hits.isEmpty
+      child: hits.isEmpty && pages.isEmpty
           ? const MsgEmptyState(
               key: ValueKey('none'),
               icon: Icons.search_off_rounded,
@@ -157,8 +158,17 @@ class _SearchHits extends ConsumerWidget {
               description: 'Try another word, like sound, SIM or backup.',
             )
           : MsgGroup(
-              key: ValueKey([for (final d in hits) d.key].join()),
+              key: ValueKey([for (final p in pages) p.key, for (final d in hits) d.key].join()),
               children: [
+                for (final MapEntry(key: name, value: info) in pages)
+                  RowShell(
+                    key: ValueKey(name),
+                    icon: info.icon,
+                    label: name,
+                    line: info.line,
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => context.push(info.route!),
+                  ),
                 for (final d in hits)
                   RowShell(
                     key: ValueKey(d.key),
@@ -235,86 +245,157 @@ class ChipsPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final def = ref.watch(catalogProvider)['home.chips'];
-    final chips = (ref.watch(settingProvider(def.key)) as List).cast<String>();
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
-    final shown = chips.where((c) => !c.startsWith('-')).length;
-
-    void save(List<String> next) => writeSetting(context, ref, def.key, next);
 
     return SettingsFrame(
       title: def.label,
       highlight: highlight,
       children: [
-        Text('Drag to reorder. At least one stays on.', style: tt.bodyMedium!.copyWith(color: cs.onSurfaceVariant)),
+        Text('Drag to reorder. At least one category stays on.', style: tt.bodyMedium!.copyWith(color: cs.onSurfaceVariant)),
         const SizedBox(height: MsgSpace.lg),
-        Material(
-          color: cs.surfaceContainer,
-          clipBehavior: Clip.antiAlias,
-          shape: RoundedRectangleBorder(
-            borderRadius: MsgShape.cardR,
-            side: BorderSide(color: cs.outlineVariant),
-          ),
-          child: ReorderableListView.builder(
-            shrinkWrap: true,
-            primary: false,
-            padding: EdgeInsets.zero,
-            physics: const NeverScrollableScrollPhysics(),
-            buildDefaultDragHandles: false,
-            itemCount: chips.length,
-            onReorderItem: (from, to) {
-              MsgHaptics.tick();
-              final next = [...chips];
-              next.insert(to, next.removeAt(from));
-              save(next);
-            },
-            itemBuilder: (context, i) {
-              final on = !chips[i].startsWith('-');
-              final id = on ? chips[i] : chips[i].substring(1);
-              final label = def.options.firstWhere((o) => o.value == id).label;
-              return DecoratedBox(
-                key: ValueKey(id),
-                decoration: BoxDecoration(
-                  border: i == 0 ? null : Border(top: BorderSide(color: cs.outlineVariant)),
-                ),
-                child: Row(
-                  children: [
-                    ReorderableDragStartListener(
-                      index: i,
-                      child: Semantics(
-                        label: 'Move $label',
-                        child: const SizedBox.square(
-                          dimension: MsgSpace.tapTarget,
-                          child: Icon(Icons.drag_indicator_rounded),
-                        ),
-                      ),
-                    ),
-                    if (!wordsNeedRoom(context)) ...[Icon(chipIcons[id]), const SizedBox(width: MsgSpace.md)],
-                    Expanded(child: Text(label, style: tt.titleMedium)),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: MsgSpace.lg, vertical: MsgSpace.sm),
-                      child: Semantics(
-                        label: 'Show $label',
-                        child: Switch(
-                          value: on,
-                          onChanged: on && shown == 1
-                              ? null
-                              : (v) {
-                                  MsgHaptics.tick();
-                                  save([...chips]..[i] = v ? id : '-$id');
-                                },
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
-        ),
+        _OrderCard(def, icons: chipIcons, free: folderChips),
         const SizedBox(height: MsgSpace.lg),
         const MsgInfoLine(text: 'Bills and Government stay hidden until their first message.'),
+        const SizedBox(height: MsgSpace.md),
+        const MsgInfoLine(
+          icon: Icons.swipe_outlined,
+          text: "Swipe actions don't work in Recycle bin, Archived, Drafts, Scheduled and Starred.",
+        ),
       ],
+    );
+  }
+}
+
+/// Which buttons a notification gets, and in what order.
+class ButtonsPage extends ConsumerWidget {
+  const ButtonsPage({super.key, this.highlight});
+  final String? highlight;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final def = ref.watch(catalogProvider)['notify.buttons'];
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+    return SettingsFrame(
+      title: def.label,
+      highlight: highlight,
+      children: [
+        Text('Drag to reorder. At least one button stays on.', style: tt.bodyMedium!.copyWith(color: cs.onSurfaceVariant)),
+        const SizedBox(height: MsgSpace.lg),
+        _OrderCard(def, icons: buttonIcons),
+        const SizedBox(height: MsgSpace.lg),
+        const MsgInfoLine(text: 'Android shows up to 3 buttons. A notification gets the first ones here that fit the message.'),
+        const SizedBox(height: MsgSpace.md),
+        const MsgInfoLine(
+          icon: Icons.delete_outlined,
+          text: 'Delete can be undone from the notification for 10 seconds, also when the recycle bin is off.',
+        ),
+      ],
+    );
+  }
+}
+
+/// A card of the options of an `order` setting: drag to reorder, switch to hide, one always stays.
+class _OrderCard extends ConsumerWidget {
+  const _OrderCard(this.def, {required this.icons, this.free = const {}});
+  final SettingDef def;
+  final Map<String, IconData> icons;
+
+  /// Ids that don't count towards the one that must stay on.
+  final Set<String> free;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final values = (ref.watch(settingProvider(def.key)) as List).cast<String>();
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+    final shown = values.where((c) => !c.startsWith('-') && !free.contains(c)).length;
+
+    void save(List<String> next) => writeSetting(context, ref, def.key, next);
+
+    return Material(
+      color: cs.surfaceContainer,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: MsgShape.cardR,
+        side: BorderSide(color: cs.outlineVariant),
+      ),
+      child: ReorderableListView.builder(
+        shrinkWrap: true,
+        primary: false,
+        padding: EdgeInsets.zero,
+        physics: const NeverScrollableScrollPhysics(),
+        buildDefaultDragHandles: false,
+        itemCount: values.length,
+        onReorderItem: (from, to) {
+          MsgHaptics.tick();
+          final next = [...values];
+          next.insert(to, next.removeAt(from));
+          save(next);
+        },
+        itemBuilder: (context, i) {
+          final on = !values[i].startsWith('-');
+          final id = on ? values[i] : values[i].substring(1);
+          final option = def.options.firstWhere((o) => o.value == id);
+          final label = option.label;
+          return DecoratedBox(
+            key: ValueKey(id),
+            decoration: BoxDecoration(
+              border: i == 0 ? null : Border(top: BorderSide(color: cs.outlineVariant)),
+            ),
+            child: Row(
+              children: [
+                ReorderableDragStartListener(
+                  index: i,
+                  child: Semantics(
+                    label: 'Move $label',
+                    child: const SizedBox.square(
+                      dimension: MsgSpace.tapTarget,
+                      child: Icon(Icons.drag_indicator_rounded),
+                    ),
+                  ),
+                ),
+                if (!wordsNeedRoom(context)) ...[Icon(icons[id]), const SizedBox(width: MsgSpace.md)],
+                Expanded(
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(vertical: option.sub == null ? 0 : MsgSpace.sm),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(label, style: tt.titleMedium),
+                        if (option.sub case final sub?) Text(
+                            sub,
+                            style: tt.bodyMedium!.copyWith(
+                              color: option.all ? cs.primary : cs.onSurfaceVariant,
+                              fontWeight: option.all ? FontWeight.w500 : null,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: MsgSpace.lg, vertical: MsgSpace.sm),
+                  child: Semantics(
+                    label: 'Show $label',
+                    child: Switch(
+                      value: on,
+                      onChanged: on && shown == 1 && !free.contains(id)
+                          ? null
+                          : (v) {
+                              MsgHaptics.tick();
+                              save([...values]..[i] = v ? id : '-$id');
+                            },
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 }
@@ -385,6 +466,11 @@ class SwipePage extends ConsumerWidget {
         card(cat['home.swipeRight']),
         card(cat['home.swipeLeft']),
         const MsgInfoLine(text: 'Every swipe can be undone.'),
+        const SizedBox(height: MsgSpace.md),
+        const MsgInfoLine(
+          icon: Icons.delete_outlined,
+          text: 'In Recycle bin, Archived, Drafts, Scheduled and Starred, swiping does nothing.',
+        ),
       ],
     );
   }

@@ -14,6 +14,9 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.ContactsContract
+import android.provider.ContactsContract.CommonDataKinds.Phone
+import com.grs.sms.channel.compose.ComposeContact
+import com.grs.sms.channel.compose.ComposeNumber
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
@@ -274,11 +277,31 @@ class Media(private val context: Context, private val db: Db, private val store:
         .putExtra(ContactsContract.Intents.Insert.PHONE, number)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
-    /** The system's picker for [source] (`photos`, `video`, `file` or `contact`). */
+    fun contactPicker(): Intent = Intent(Intent.ACTION_PICK, ContactsContract.Contacts.CONTENT_URI)
+
+    /** Name and numbers of a picked contact, the default number first. The same number in two forms (by [keyOf]) is one. */
+    fun contact(uri: Uri, keyOf: (String) -> String): ComposeContact? = runCatching {
+        val (id, name) = resolver.query(uri, arrayOf(ContactsContract.Contacts._ID, ContactsContract.Contacts.DISPLAY_NAME), null, null, null)
+            ?.use { if (it.moveToFirst()) it.getString(0) to it.getString(1).orEmpty() else null } ?: return null
+        val numbers = resolver.query(
+            Phone.CONTENT_URI, arrayOf(Phone.NUMBER, Phone.TYPE, Phone.LABEL), "${Phone.CONTACT_ID}=?", arrayOf(id),
+            "${Phone.IS_SUPER_PRIMARY} DESC",
+        )?.use { c ->
+            buildList {
+                while (c.moveToNext()) {
+                    val number = c.getString(0)?.trim()
+                    if (number.isNullOrEmpty()) continue
+                    add(ComposeNumber(number, Phone.getTypeLabel(context.resources, c.getInt(1), c.getString(2)).toString()))
+                }
+            }
+        }.orEmpty()
+        ComposeContact(uri.toString(), name, numbers.distinctBy { keyOf(it.number) })
+    }.getOrNull()
+
+    /** The system's picker for [source] (`photos`, `video` or `file`). */
     fun picker(source: String): Intent {
         val type = when (source) { "photos" -> "image/*"; "video" -> "video/*"; else -> "*/*" }
         return when {
-            source == "contact" -> Intent(Intent.ACTION_PICK, ContactsContract.Contacts.CONTENT_URI)
             source != "file" && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ->
                 Intent(MediaStore.ACTION_PICK_IMAGES).setType(type).putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, 10)
             else -> Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(type)

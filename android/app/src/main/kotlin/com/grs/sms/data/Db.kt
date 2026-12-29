@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [
@@ -15,7 +17,7 @@ import androidx.room.RoomDatabase
         com.grs.sms.parcels.ParcelEntity::class, com.grs.sms.parcels.ParcelTextEntity::class, com.grs.sms.parcels.ParcelOverrideEntity::class,
         com.grs.sms.money.MoneyTxnEntity::class, com.grs.sms.money.MoneyTripEntity::class, com.grs.sms.money.MoneyEditEntity::class, com.grs.sms.money.MoneySetEntity::class,
     ],
-    version = 3,
+    version = 4,
 )
 abstract class Db : RoomDatabase() {
     abstract fun messages(): MessageDao
@@ -32,10 +34,16 @@ abstract class Db : RoomDatabase() {
     companion object {
         const val NAME = "messages.db"
 
+        /** `money_txn.totalDue`. From here on a bump keeps the data: the user's stars, pins and rules live here. */
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) = db.execSQL("ALTER TABLE `money_txn` ADD COLUMN `totalDue` INTEGER")
+        }
+
         fun open(context: Context): Db = Room.databaseBuilder(context, Db::class.java, NAME)
             .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING)
-            // ponytail: no migrations until the first release, the index is rebuilt instead. Real ones from version 1.0 on.
-            .fallbackToDestructiveMigration(true)
+            .addMigrations(MIGRATION_3_4)
+            // Versions before the first release are rebuilt. A later one with no migration must fail in a test, not wipe.
+            .fallbackToDestructiveMigrationFrom(true, 1, 2)
             .build()
     }
 }

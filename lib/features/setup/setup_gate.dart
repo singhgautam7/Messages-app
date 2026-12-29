@@ -22,7 +22,7 @@ import 'welcome_tour.dart';
 /// [child] (Home) unless Messages is not the SMS app, a first run is still going, or the phone is full.
 /// Home is shown while the status is still being read, so start-up never waits for it.
 ///
-/// First run: Welcome, Before you switch, Make default, permissions, terms. The step is kept, so a process
+/// First run: Welcome, Before you switch, permissions, Make default, terms. The step is kept, so a process
 /// that dies in the middle goes on from there. Whoever already had the role goes straight to Home.
 class SetupGate extends ConsumerStatefulWidget {
   const SetupGate({super.key, required this.child});
@@ -34,6 +34,9 @@ class SetupGate extends ConsumerStatefulWidget {
 
 /// The first run's step in SharedPreferences. Absent: never started.
 const setupStepKey = 'setup.step';
+
+/// Android's notification dialog has been asked for once, so Continue doesn't ask again.
+const _askedNotificationsKey = 'setup.askedNotifications';
 
 abstract final class SetupStep {
   static const welcome = 0;
@@ -59,6 +62,26 @@ class _SetupGateState extends ConsumerState<SetupGate> {
       _refused = false;
     });
     ref.read(prefsProvider).setInt(setupStepKey, step);
+  }
+
+  Future<void> _allow(Permission p) async {
+    if (p == Permission.notifications) await ref.read(prefsProvider).setBool(_askedNotificationsKey, true);
+    await ref.read(systemApiProvider).requestPermission(p);
+    if (mounted) await ref.read(statusProvider.notifier).refresh();
+  }
+
+  /// Going on without allowing is a no for contacts and phone. Notifications get Android's own question once.
+  Future<void> _afterPermissions(Status status) async {
+    final api = ref.read(systemApiProvider);
+    if (!status.contacts) await api.declinePermission(Permission.contacts);
+    if (!status.phone) await api.declinePermission(Permission.phone);
+    // Never asked here, but the SMS role grants it too. The first recording or dictation is the yes.
+    if (!status.microphone) await api.declinePermission(Permission.microphone);
+    if (!mounted) return;
+    if (!status.notifications && !(ref.read(prefsProvider).getBool(_askedNotificationsKey) ?? false)) {
+      await _allow(Permission.notifications);
+    }
+    if (mounted) _go(SetupStep.makeDefault);
   }
 
   Future<void> _ask() async {
@@ -103,19 +126,24 @@ class _SetupGateState extends ConsumerState<SetupGate> {
         case SetupStep.beforeSwitch:
           return _beforeSwitch(
             onBack: () => _go(SetupStep.welcome),
-            onContinue: () => _go(SetupStep.makeDefault),
+            onContinue: () => _go(SetupStep.permissions),
+          );
+        case SetupStep.permissions:
+          return _permissions(
+            status,
+            onBack: () => _go(SetupStep.beforeSwitch),
+            onAllow: _allow,
+            onContinue: () => _afterPermissions(status),
           );
         default:
           return _refused
               ? _refusedPage(onAsk: _ask, onLater: () => setState(() => _refused = false))
-              : _makeDefault(onAsk: _ask, onBack: () => _go(SetupStep.beforeSwitch));
+              : _makeDefault(onAsk: _ask, onBack: () => _go(SetupStep.permissions));
       }
     }
-    // The role was just given, during a first run that is still going.
+    // The role is ours during a first run that is still going, however it was given: only the terms are left.
     if (step != null && step < SetupStep.done) {
-      if (step != SetupStep.terms) return _permissions(status, onContinue: () => _go(SetupStep.terms));
       return _termsPage(
-        onBack: () => _go(SetupStep.permissions),
         ticked: _terms,
         onTick: (i, v) => setState(() => v ? _terms.add(i) : _terms.remove(i)),
         onAgree: () => _go(SetupStep.done),
@@ -476,13 +504,19 @@ class _Document extends StatelessWidget {
   }
 }
 
-/// Board `SetupPermissions`. The SMS role grants most of them.
-_Page _permissions(Status status, {required VoidCallback onContinue}) => _Page(
-  order: 3,
+/// Board `SetupPermissions`. Asked before the SMS role, which would grant them unasked.
+_Page _permissions(
+  Status status, {
+  required VoidCallback onBack,
+  required ValueChanged<Permission> onAllow,
+  required VoidCallback onContinue,
+}) => _Page(
+  order: 2,
   label: 'Continue',
   onMain: onContinue,
-  body: Consumer(
-    builder: (context, ref, _) {
+  onBack: onBack,
+  body: Builder(
+    builder: (context) {
       Widget row(IconData icon, String title, String sub, bool on, Permission p) => _Row(
         leading: Icon(icon),
         title: title,
@@ -495,16 +529,13 @@ _Page _permissions(Status status, {required VoidCallback onContinue}) => _Page(
               : AppButton(
                   label: 'Allow',
                   height: 40,
-                  onPressed: () async {
-                    await ref.read(systemApiProvider).requestPermission(p);
-                    await ref.read(statusProvider.notifier).refresh();
-                  },
+                  onPressed: () => onAllow(p),
                 ),
         ),
       );
       return _Step(
         title: 'Three permissions',
-        line: 'Contacts and Phone are optional.',
+        line: 'Contacts and Phone are optional. You can allow them later in Settings, Permissions.',
         children: [
           MsgGroup(
             children: [
@@ -527,10 +558,9 @@ const _termsLines = [
 ];
 
 /// Board `Terms`.
-_Page _termsPage({required VoidCallback onBack, required Set<int> ticked, required void Function(int, bool) onTick, required VoidCallback onAgree}) => _Page(
+_Page _termsPage({required Set<int> ticked, required void Function(int, bool) onTick, required VoidCallback onAgree}) => _Page(
   order: 4,
   label: 'Agree and continue',
-  onBack: onBack,
   onMain: ticked.length == _termsLines.length ? onAgree : null,
   body: Builder(
     builder: (context) => _Step(
@@ -578,7 +608,7 @@ _Page _storageFull({required VoidCallback onOpen, required VoidCallback onRead})
 );
 
 _Page _makeDefault({required VoidCallback onAsk, required VoidCallback onBack}) => _Page(
-  order: 2,
+  order: 3,
   label: 'Set as default',
   onMain: onAsk,
   onBack: onBack,
@@ -672,7 +702,7 @@ class _MakeDefault extends StatelessWidget {
 
 /// E-01.
 _Page _refusedPage({required VoidCallback onAsk, required VoidCallback onLater}) => _Page(
-  order: 2.5,
+  order: 3.5,
   label: 'Set as default',
   onMain: onAsk,
   secondary: ('Not now', onLater),

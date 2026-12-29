@@ -20,7 +20,7 @@ class MoneySide extends StatelessWidget {
     final theme = Theme.of(context);
     final color = incoming ? context.msg.moneyIn : context.msg.moneyOut;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: incoming ? CrossAxisAlignment.end : CrossAxisAlignment.start,
       spacing: 2,
       children: [
         Row(
@@ -44,7 +44,7 @@ class MoneySide extends StatelessWidget {
   }
 }
 
-/// Out and In, one pair per currency. Currencies are never added up.
+/// Out at the left edge and In at the right, one pair per currency. Currencies are never added up.
 class MoneyTotalsBlock extends StatelessWidget {
   const MoneyTotalsBlock(this.totals, {super.key, this.soFar = false});
   final List<MoneyTotals> totals;
@@ -52,11 +52,12 @@ class MoneyTotalsBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: MsgSpace.sm,
     children: [
       for (final t in totals.isEmpty ? [MoneyTotals(currency: 'INR', out: 0, inn: 0)] : totals)
         Wrap(
+          alignment: WrapAlignment.spaceBetween,
           spacing: MsgSpace.xl,
           runSpacing: MsgSpace.sm,
           children: [

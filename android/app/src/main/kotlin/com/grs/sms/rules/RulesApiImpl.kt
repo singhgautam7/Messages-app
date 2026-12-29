@@ -1,5 +1,6 @@
 package com.grs.sms.rules
 
+import android.Manifest
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
@@ -20,6 +21,7 @@ import com.grs.sms.channel.rules.RulesSound
 import com.grs.sms.channel.rules.RulesStyle
 import com.grs.sms.notify.Notifier
 import com.grs.sms.sorting.Senders
+import com.grs.sms.system.Consent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -123,7 +125,7 @@ class RulesApiImpl(private val context: Context) : RulesApi {
         val kinds = Category.entries.map { Notifier.channel(it) }
         Graph.notifier.channels()
         RulesCheck(
-            manager.areNotificationsEnabled(),
+            manager.areNotificationsEnabled() && !Consent.declined(context, Manifest.permission.POST_NOTIFICATIONS),
             Graph.role.held(),
             kinds.filterNot { Graph.settings.bool("notify.$it") },
             kinds.filter { manager.getNotificationChannel(it)?.importance == NotificationManager.IMPORTANCE_NONE },

@@ -80,7 +80,7 @@ object Graph {
     val threadApi: ThreadApi by lazy {
         ThreadApiImpl(app, db, index, store, contacts, { sender.simChoice(it) }, { downloader.download(it) }, ::slots)
     }
-    val sendApi: SendApi by lazy { SendApiImpl(sender) }
+    val sendApi: SendApi by lazy { SendApiImpl(sender, sims) }
 
     val features: List<Feature> = listOf(
         com.grs.sms.money.MoneyFeature, com.grs.sms.parcels.ParcelsFeature, com.grs.sms.rules.RulesFeature,

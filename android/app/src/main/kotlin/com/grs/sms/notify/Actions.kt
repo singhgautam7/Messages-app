@@ -16,13 +16,19 @@ import com.grs.sms.Category
 import com.grs.sms.Graph
 import com.grs.sms.MainActivity
 import com.grs.sms.R
+import com.grs.sms.channel.Result
 import com.grs.sms.compose.ComposeFeature
 import com.grs.sms.data.Db
 import com.grs.sms.data.Index
+import com.grs.sms.library.Library
+import com.grs.sms.rules.RulesFeature
 import com.grs.sms.store.SmsStore
 import com.grs.sms.system.LaunchParser
+import com.grs.sms.system.Settings
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** What the buttons of a notification do. None of them needs Flutter. */
@@ -32,6 +38,9 @@ class Actions(
     private val db: Db,
     private val index: Index,
     private val notifier: Notifier,
+    private val bin: suspend (ids: List<Long>, batch: Long) -> Result = binMessages,
+    private val unbin: suspend (batch: Long) -> List<Long>? = unbinMessages,
+    private val enrich: suspend (ref: Long) -> Unit = RulesFeature::enrich,
     private val send: suspend (chatId: Long, text: String) -> Boolean,
 ) {
     suspend fun markRead(tag: String) {
@@ -42,13 +51,37 @@ class Actions(
         notifier.withdrawRead(tag, refs)
     }
 
-    /** To the recycle bin, so it can be undone in the app. */
-    suspend fun delete(tag: String) {
-        val bin = binMessages ?: return
-        val ids = notifier.refs(tag).mapNotNull { db.messages().byProvider((it and 1).toInt(), it shr 1)?.id }
-        if (ids.isEmpty()) return
-        bin(ids)
-        notifier.withdraw(tag)
+    /** To the recycle bin. The notification says so at once, with Undo. */
+    suspend fun delete(tag: String) = deleting.withLock {
+        val found = notifier.refs(tag).mapNotNull { ref -> db.messages().byProvider((ref and 1).toInt(), ref shr 1)?.let { ref to it.id } }
+        if (found.isEmpty()) return@withLock
+        val ids = found.map { it.second }
+        val batch = System.currentTimeMillis()
+        val kept = Settings(context).int(Library.BIN_DAYS) != 0
+        val under = notifier.deleted(tag, found.map { it.first }, batch, kept)
+        val deleted = try {
+            bin(ids, batch).ok
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            false
+        }
+        // What is still there is announced again, and nothing says it was deleted.
+        if (!deleted) putBack(ids, under, batch)
+    }
+
+    suspend fun undo(tag: String, batch: Long) = deleting.withLock {
+        // Null: "Message deleted" stays up, so it can be tried again.
+        val ids = unbin(batch) ?: return@withLock
+        putBack(ids, tag, batch)
+    }
+
+    private suspend fun putBack(ids: List<Long>, tag: String, batch: Long) {
+        val posts = ids.mapNotNull { postOf(context, db, it) }
+        notifier.again(posts)
+        notifier.undone(tag, batch)
+        // A parcel gets its own notification back.
+        posts.filter { it.category == Category.DELIVERY }.forEach { runCatching { enrich(it.ref) } }
     }
 
     private suspend fun read(refs: List<Long>) {
@@ -93,6 +126,9 @@ class Actions(
     }
 }
 
+/** [Actions] is made per broadcast, so deleting and undoing take turns through this. */
+private val deleting = Mutex()
+
 fun copyCode(context: Context, code: String) {
     val clip = ClipData.newPlainText("", code)
     // ClipDescription.EXTRA_IS_SENSITIVE, which older versions ignore.
@@ -130,6 +166,7 @@ class ActionReceiver : BroadcastReceiver() {
                 RemoteInput.getResultsFromIntent(intent)?.getCharSequence(TEXT)?.toString().orEmpty(),
             )
             DELETE -> actions.delete(tag)
+            UNDO -> intent.getStringExtra(BATCH)?.toLongOrNull()?.let { actions.undo(tag, it) }
             BLOCK -> intent.getStringExtra(ADDRESS)?.let { blockSender?.invoke(it) }.also { notifier.withdraw(tag) }
             DELIVERED -> parcel?.let { markDelivered(it) }.also { notifier.withdraw(tag) }
             NOT_YET -> parcel?.let { notArrivedYet(it) }.also { notifier.withdraw(tag) }
@@ -147,6 +184,7 @@ class ActionReceiver : BroadcastReceiver() {
         const val REPLY = "com.grs.sms.REPLY"
         const val COPY = "com.grs.sms.COPY"
         const val DELETE = "com.grs.sms.DELETE"
+        const val UNDO = "com.grs.sms.UNDO"
         const val BLOCK = "com.grs.sms.BLOCK"
         const val DELIVERED = "com.grs.sms.DELIVERED"
         const val NOT_YET = "com.grs.sms.NOT_YET"
@@ -165,6 +203,7 @@ class ActionReceiver : BroadcastReceiver() {
         const val PARCEL = "parcel"
         const val MESSAGE = "message"
         const val ADDRESS = "address"
+        const val BATCH = "batch"
     }
 }
 

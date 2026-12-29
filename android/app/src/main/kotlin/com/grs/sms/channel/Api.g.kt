@@ -1379,16 +1379,34 @@ data class ChipTotal (
   }
 }
 
-/** Generated class from Pigeon that represents data sent in messages. */
+/**
+ * The numbers of one period, for one category and SIM or for all.
+ *
+ * Generated class from Pigeon that represents data sent in messages.
+ */
 data class Analytics (
   val days: List<DayCount>,
+  /** Never narrowed by the category filter, so that another one can be picked from it. */
   val chips: List<ChipTotal>,
   val codes: Long,
   /** Parcels received in the period. */
   val parcels: Long,
   /** Parcels that arrived after their expected date, or are still on the way past it. */
   val late: Long,
-  val top: List<SenderEntry>
+  val top: List<SenderEntry>,
+  val received: Long,
+  /** Received in the period before. Null when the messages don't go back that far. */
+  val previous: Long? = null,
+  val sent: Long,
+  /** Received in the period and still unread. */
+  val unread: Long,
+  val scams: Long,
+  /** Picture messages received. */
+  val media: Long,
+  /** Received in each hour of the day, 24 numbers from midnight. */
+  val hours: List<Long>,
+  /** Received on each day of the week, 7 numbers from Monday. */
+  val weekdays: List<Long>
 )
  {
   override fun toString() = "Analytics"
@@ -1400,7 +1418,15 @@ data class Analytics (
       val parcels = pigeonVar_list[3] as Long
       val late = pigeonVar_list[4] as Long
       val top = pigeonVar_list[5] as List<SenderEntry>
-      return Analytics(days, chips, codes, parcels, late, top)
+      val received = pigeonVar_list[6] as Long
+      val previous = pigeonVar_list[7] as Long?
+      val sent = pigeonVar_list[8] as Long
+      val unread = pigeonVar_list[9] as Long
+      val scams = pigeonVar_list[10] as Long
+      val media = pigeonVar_list[11] as Long
+      val hours = pigeonVar_list[12] as List<Long>
+      val weekdays = pigeonVar_list[13] as List<Long>
+      return Analytics(days, chips, codes, parcels, late, top, received, previous, sent, unread, scams, media, hours, weekdays)
     }
   }
   fun toList(): List<Any?> {
@@ -1411,6 +1437,14 @@ data class Analytics (
       parcels,
       late,
       top,
+      received,
+      previous,
+      sent,
+      unread,
+      scams,
+      media,
+      hours,
+      weekdays,
     )
   }
   override fun equals(other: Any?): Boolean {
@@ -1421,7 +1455,7 @@ data class Analytics (
       return true
     }
     val other = other as Analytics
-    return ApiPigeonUtils.deepEquals(this.days, other.days) && ApiPigeonUtils.deepEquals(this.chips, other.chips) && ApiPigeonUtils.deepEquals(this.codes, other.codes) && ApiPigeonUtils.deepEquals(this.parcels, other.parcels) && ApiPigeonUtils.deepEquals(this.late, other.late) && ApiPigeonUtils.deepEquals(this.top, other.top)
+    return ApiPigeonUtils.deepEquals(this.days, other.days) && ApiPigeonUtils.deepEquals(this.chips, other.chips) && ApiPigeonUtils.deepEquals(this.codes, other.codes) && ApiPigeonUtils.deepEquals(this.parcels, other.parcels) && ApiPigeonUtils.deepEquals(this.late, other.late) && ApiPigeonUtils.deepEquals(this.top, other.top) && ApiPigeonUtils.deepEquals(this.received, other.received) && ApiPigeonUtils.deepEquals(this.previous, other.previous) && ApiPigeonUtils.deepEquals(this.sent, other.sent) && ApiPigeonUtils.deepEquals(this.unread, other.unread) && ApiPigeonUtils.deepEquals(this.scams, other.scams) && ApiPigeonUtils.deepEquals(this.media, other.media) && ApiPigeonUtils.deepEquals(this.hours, other.hours) && ApiPigeonUtils.deepEquals(this.weekdays, other.weekdays)
   }
 
   override fun hashCode(): Int {
@@ -1432,6 +1466,14 @@ data class Analytics (
     result = 31 * result + ApiPigeonUtils.deepHash(this.parcels)
     result = 31 * result + ApiPigeonUtils.deepHash(this.late)
     result = 31 * result + ApiPigeonUtils.deepHash(this.top)
+    result = 31 * result + ApiPigeonUtils.deepHash(this.received)
+    result = 31 * result + ApiPigeonUtils.deepHash(this.previous)
+    result = 31 * result + ApiPigeonUtils.deepHash(this.sent)
+    result = 31 * result + ApiPigeonUtils.deepHash(this.unread)
+    result = 31 * result + ApiPigeonUtils.deepHash(this.scams)
+    result = 31 * result + ApiPigeonUtils.deepHash(this.media)
+    result = 31 * result + ApiPigeonUtils.deepHash(this.hours)
+    result = 31 * result + ApiPigeonUtils.deepHash(this.weekdays)
     return result
   }
 }
@@ -1757,7 +1799,9 @@ data class Sim (
   val subId: Long,
   val slot: Long,
   val label: String,
-  val number: String? = null
+  val number: String? = null,
+  /** True when the user typed [number], so they can change it. */
+  val typed: Boolean? = null
 )
  {
   override fun toString() = "Sim"
@@ -1767,7 +1811,8 @@ data class Sim (
       val slot = pigeonVar_list[1] as Long
       val label = pigeonVar_list[2] as String
       val number = pigeonVar_list[3] as String?
-      return Sim(subId, slot, label, number)
+      val typed = pigeonVar_list[4] as Boolean?
+      return Sim(subId, slot, label, number, typed)
     }
   }
   fun toList(): List<Any?> {
@@ -1776,6 +1821,7 @@ data class Sim (
       slot,
       label,
       number,
+      typed,
     )
   }
   override fun equals(other: Any?): Boolean {
@@ -1786,7 +1832,7 @@ data class Sim (
       return true
     }
     val other = other as Sim
-    return ApiPigeonUtils.deepEquals(this.subId, other.subId) && ApiPigeonUtils.deepEquals(this.slot, other.slot) && ApiPigeonUtils.deepEquals(this.label, other.label) && ApiPigeonUtils.deepEquals(this.number, other.number)
+    return ApiPigeonUtils.deepEquals(this.subId, other.subId) && ApiPigeonUtils.deepEquals(this.slot, other.slot) && ApiPigeonUtils.deepEquals(this.label, other.label) && ApiPigeonUtils.deepEquals(this.number, other.number) && ApiPigeonUtils.deepEquals(this.typed, other.typed)
   }
 
   override fun hashCode(): Int {
@@ -1795,6 +1841,7 @@ data class Sim (
     result = 31 * result + ApiPigeonUtils.deepHash(this.slot)
     result = 31 * result + ApiPigeonUtils.deepHash(this.label)
     result = 31 * result + ApiPigeonUtils.deepHash(this.number)
+    result = 31 * result + ApiPigeonUtils.deepHash(this.typed)
     return result
   }
 }
@@ -2720,8 +2767,11 @@ interface ChatsApi {
   suspend fun libraryCounts(): LibraryCounts
   /** Chats with a draft, the newest draft first. `messageId` is 0 when the chat has no message yet. */
   suspend fun drafts(): List<ChatRow>
-  /** `bucket` is `day`, `week` or `month`. */
-  suspend fun analytics(fromMs: Long, bucket: String): Analytics
+  /**
+   * `bucket` is `day`, `week` or `month`. The period before is [previousFromMs] to [previousToMs]. A null [chip] or
+   * [simSlot] is all of them.
+   */
+  suspend fun analytics(fromMs: Long, bucket: String, previousFromMs: Long, previousToMs: Long, chip: Chip?, simSlot: Long?): Analytics
   /** Senders whose name or address holds [query]. */
   suspend fun senders(query: String): List<SenderEntry>
   suspend fun searchHistory(): List<String>
@@ -3278,9 +3328,13 @@ interface ChatsApi {
             val args = message as List<Any?>
             val fromMsArg = args[0] as Long
             val bucketArg = args[1] as String
+            val previousFromMsArg = args[2] as Long
+            val previousToMsArg = args[3] as Long
+            val chipArg = args[4] as Chip?
+            val simSlotArg = args[5] as Long?
             CoroutineScope(Dispatchers.Main).launch {
               val wrapped: List<Any?> = try {
-                listOf(api.analytics(fromMsArg, bucketArg))
+                listOf(api.analytics(fromMsArg, bucketArg, previousFromMsArg, previousToMsArg, chipArg, simSlotArg))
               } catch (exception: Throwable) {
                 ApiPigeonUtils.wrapError(exception)
               }
@@ -3796,6 +3850,8 @@ interface SendApi {
   suspend fun retry(messageId: Long, subId: Long): Result
   suspend fun deleteUnsent(messageId: Long): Result
   suspend fun sims(): List<Sim>
+  /** The number of a SIM that does not know its own, typed by the user. Empty takes it back. */
+  suspend fun setSimNumber(subId: Long, number: String)
   /** The chat whose page is open, 0 for none. A failed send there posts no notification. */
   fun onScreen(chatId: Long)
   /** Null unlocks. */
@@ -3909,6 +3965,27 @@ interface SendApi {
         }
       }
       run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.messages.SendApi.setSimNumber$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val subIdArg = args[0] as Long
+            val numberArg = args[1] as String
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                api.setSimNumber(subIdArg, numberArg)
+                listOf(null)
+              } catch (exception: Throwable) {
+                ApiPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
         val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.messages.SendApi.onScreen$separatedMessageChannelSuffix", codec)
         if (api != null) {
           channel.setMessageHandler { message, reply ->
@@ -3975,6 +4052,11 @@ interface SystemApi {
   suspend fun requestRole(): Boolean
   /** Shows Android's dialog, or opens the app's page when Android no longer asks. */
   suspend fun requestPermission(permission: Permission): Boolean
+  /**
+   * The user went on without allowing it. It then counts as not allowed, also when the SMS role grants it, until
+   * [requestPermission] is called for it.
+   */
+  fun declinePermission(permission: Permission)
   fun openPage(page: SystemPage, channel: String?)
   /** Marked sensitive, so Android hides it from the clipboard preview. */
   fun copy(text: String, sensitive: Boolean)
@@ -4044,6 +4126,24 @@ interface SystemApi {
               }
               reply.reply(wrapped)
             }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.messages.SystemApi.declinePermission$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val permissionArg = args[0] as Permission
+            val wrapped: List<Any?> = try {
+              api.declinePermission(permissionArg)
+              listOf(null)
+            } catch (exception: Throwable) {
+              ApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
           }
         } else {
           channel.setMessageHandler(null)

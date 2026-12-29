@@ -1,5 +1,6 @@
 package com.grs.sms.system
 
+import android.database.ContentObserver
 import com.grs.sms.Graph
 import com.grs.sms.channel.ImportEvent
 import java.util.concurrent.atomic.AtomicBoolean
@@ -51,7 +52,26 @@ class Engine {
     private fun watch() {
         Graph.scope.launch { Graph.changes.events.filterIsInstance<ImportEvent>().collect { importProgress = it.done to it.total } }
         Graph.sync.watch(Graph.app.contentResolver, Graph.scope)
-        Graph.contacts.watch { Graph.scope.launch { Graph.index.refreshContacts() } }
+        watchContacts()
+    }
+
+    /** Null without Android's permission, and tried again by [allowed]. */
+    private var contactsWatch: ContentObserver? = null
+
+    @Synchronized
+    private fun watchContacts() {
+        if (contactsWatch == null) contactsWatch = Graph.contacts.watch { Graph.scope.launch { Graph.index.refreshContacts() } }
+    }
+
+    /** Contacts or phone became allowed: names, photos and SIMs show without a restart. */
+    fun allowed() {
+        if (!watching.get()) return // Nothing is read yet. The first run of [wake] reads with it.
+        watchContacts()
+        Graph.scope.launch {
+            Graph.index.refreshContacts()
+            // Also for the SIMs, which the list reads as it loads.
+            Graph.changes.chats(emptyList(), emptyList())
+        }
     }
 
     private companion object {

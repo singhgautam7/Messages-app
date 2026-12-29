@@ -11,6 +11,7 @@ import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/msg_app_bar.dart';
 import '../../shared/widgets/msg_empty_state.dart';
 import '../../shared/widgets/msg_list.dart';
+import '../home/home_motion.dart';
 
 /// The frame of every page of this feature: the shared header over lazy slivers, buttons pinned at the bottom
 /// (the main one last), and the banner while Messages is not the SMS app.
@@ -153,6 +154,17 @@ class PagedBuilder<T> extends ConsumerStatefulWidget {
 class _PagedBuilderState<T> extends ConsumerState<PagedBuilder<T>> {
   late final _list = Paged<T>((c, l) => widget.fetch(ref, c, l), ref.read(engineEventsProvider));
 
+  bool _covered = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Back from a chat or the full page: not every change there sends an event.
+    final here = ModalRoute.isCurrentOf(context) ?? true;
+    if (here && _covered) _list.reload();
+    _covered = !here;
+  }
+
   @override
   void dispose() {
     _list.dispose();
@@ -187,10 +199,11 @@ Widget pagedSliver<T>(
   if (!list.loaded) return const SliverToBoxAdapter(child: SizedBox.shrink());
   Widget paged(T r, int i, int count) {
     if (i >= count - 10) Future.microtask(list.more);
-    return StaggeredEntrance(index: i, animate: list.fresh, child: row(r, i, count));
+    // Slides in with the rest of Home's tab; elsewhere this is just the row.
+    return SlideIn(child: StaggeredEntrance(index: i, animate: list.fresh, child: row(r, i, count)));
   }
 
-  final none = SliverFillRemaining(hasScrollBody: false, child: empty);
+  final none = SliverFillRemaining(hasScrollBody: false, child: SlideIn(child: empty));
   if (id != null) return MsgAnimatedRows<T>(rows: list.rows, id: id, row: paged, empty: none, animateAppends: false);
   if (list.rows.isEmpty) return none;
   return SliverList.builder(

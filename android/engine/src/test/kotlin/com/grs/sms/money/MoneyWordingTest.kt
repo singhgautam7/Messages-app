@@ -35,6 +35,28 @@ class MoneyWordingTest {
 
     private fun due(day: String) = LocalDate.parse(day).toEpochDay()
 
+    @Test fun `money that moved keeps its own amount beside the stated dues`() {
+        val card = "ICICI Bank Credit Card XX4321"
+        val refund = read(
+            "NIMBUS GAMES refund of Rs 1,250.00 credited to $card on 28-DEC-26. Revised total due Rs 20,410.75, minimum due Rs 4,120.00",
+            sender = "VM-ICICIT-S",
+        )!!
+        assertEquals(listOf(Status.REFUND, Direction.IN, Instrument.CREDIT_CARD), listOf(refund.status, refund.direction, refund.instrument))
+        assertEquals(listOf(125000L, 2041075L, 412000L), listOf(refund.amount, refund.totalDue, refund.minDue))
+        assertEquals("NIMBUS GAMES" to "4321", refund.merchant to refund.ending)
+        val paid = read("Payment of Rs 5,000 received on your $card. Revised total due Rs 15,410.75, minimum due Rs 3,100", sender = "VM-ICICIT-S")!!
+        assertEquals(listOf(Status.CARD_BILL_RECEIVED, 500000L, 1541075L), listOf(paid.status, paid.amount, paid.totalDue))
+        for (body in listOf(
+            "Rs 750.00 spent on $card at CORNER STORE on 07-12-26. Total due Rs 21,160.75",
+            "Rs 750.00 spent on $card at CORNER STORE, total due now Rs 21,160.75",
+        )) assertEquals(body, listOf(Status.POSTED, 75000L, 2116075L), read(body)!!.let { listOf(it.status, it.amount, it.totalDue) })
+        for (body in listOf(
+            "Statement for $card: total due Rs 20,410.75, minimum due Rs 4,120.00, pay by 05-01-27",
+            "Total due Rs 20,410.75, minimum due Rs 4,120.00 on $card, pay by 05-01-27. Payment of Rs 3,000 received on 02-12-26.",
+            "Your $card statement: Rs 500 cashback credited. Total due Rs 20,410.75, minimum due Rs 4,120.00, pay by 05-01-27",
+        )) assertEquals(body, listOf(Status.STATEMENT, 2041075L, 2041075L), read(body)!!.let { listOf(it.status, it.amount, it.totalDue) })
+    }
+
     @Test fun `the event is read from who did what, and when`() {
         val cases = mapOf(
             "You transferred Rs 7,000 from a/c X6614 to your savings a/c X9902 on 08-12-26." to Status.OWN_TRANSFER,

@@ -36,6 +36,7 @@ data class MoneyTxnEntity(
     val balance: Long?,
     val cardLimit: Long?,
     val minDue: Long?,
+    val totalDue: Long?,
     val saysFailed: Boolean,
     val print: Int,
     val shape: Int,
@@ -44,7 +45,7 @@ data class MoneyTxnEntity(
         get() = MoneyFacts(
             amount, currency, direction?.let { d -> Direction.entries.first { it.id == d } }, Status.entries.first { it.id == status },
             Instrument.entries.first { it.id == instrument }, ending, if (mentions.isEmpty()) emptyList() else mentions.split(','), bank,
-            bankHint, merchant, day, dueDay, reference, balance, cardLimit, minDue, saysFailed, print, shape,
+            bankHint, merchant, day, dueDay, reference, balance, cardLimit, minDue, totalDue, saysFailed, print, shape,
         )
 
     override fun toString() = "MoneyTxnEntity"

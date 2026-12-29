@@ -10,7 +10,7 @@ import org.json.JSONObject
 
 /**
  * The `"store": "engine"` rows of assets/settings.json. Usable from a cold receiver: nothing is read
- * until the first call. Values are Boolean, Int or String.
+ * until the first call. Values are Boolean, Int, String or, for an order, a List of String.
  */
 class Settings(private val context: Context) {
     private class Row(
@@ -30,8 +30,23 @@ class Settings(private val context: Context) {
                 "toggle" -> v as? Boolean
                 "choice" -> v?.takeIf { it in options }
                 "text" -> (v as? String)?.takeIf { it.length <= maxLength }
+                "order" -> order(v)
                 // A time is minutes after midnight.
                 else -> (v as? Int)?.takeIf { it in min..max && (it - min) % step == 0 }
+            }
+        }
+
+        /** Every option once, in any order, hidden ones written "-name", at least one shown. */
+        private fun order(v: Any?): List<String>? {
+            val list = when (v) {
+                is List<*> -> v
+                is JSONArray -> List(v.length()) { v.opt(it) }
+                else -> return null
+            }
+            val names = list.filterIsInstance<String>()
+            return names.takeIf {
+                it.size == list.size && it.size == options.size && it.map { n -> n.removePrefix("-") }.toSet<Any>() == options.toSet() &&
+                    it.any { n -> !n.startsWith("-") }
             }
         }
     }
@@ -53,7 +68,7 @@ class Settings(private val context: Context) {
         val time = type == "time"
         return Row(
             type = type,
-            default = o.get("default"),
+            default = if (type == "order") o.getJSONArray("default").let { a -> List(a.length()) { a.getString(it) } } else o.get("default"),
             options = List(options?.length() ?: 0) { options!!.getJSONObject(it).get("v") },
             min = o.optInt("min", if (time) 0 else Int.MIN_VALUE),
             max = o.optInt("max", if (time) 24 * 60 - 1 else Int.MAX_VALUE),
@@ -73,6 +88,9 @@ class Settings(private val context: Context) {
     fun int(key: String): Int = get(key) ?: 0
     fun string(key: String): String = get(key) ?: ""
 
+    /** The shown options of an order, in order. */
+    fun order(key: String): List<String> = get<List<String>>(key).orEmpty().filterNot { it.startsWith("-") }
+
     private inline fun <reified T : Any> get(key: String): T? {
         val row = rows[key]
         val value = row?.let { value(key, it) as? T }
@@ -80,7 +98,11 @@ class Settings(private val context: Context) {
         return value
     }
 
-    private fun value(key: String, row: Row): Any = row.accept(prefs.all[key]) ?: row.default
+    private fun value(key: String, row: Row): Any {
+        val saved = prefs.all[key]
+        // An order is kept as one string.
+        return row.accept(if (row.type == "order") (saved as? String)?.split(",") else saved) ?: row.default
+    }
 
     fun getAll(): Map<String, Any> = rows.mapValues { (key, row) -> value(key, row) }
 
@@ -92,6 +114,7 @@ class Settings(private val context: Context) {
             is Boolean -> edit.putBoolean(key, v)
             is Int -> edit.putInt(key, v)
             is String -> edit.putString(key, v)
+            is List<*> -> edit.putString(key, v.joinToString(","))
             else -> return false
         }
         if (!edit.commit()) return false

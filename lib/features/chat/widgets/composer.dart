@@ -121,6 +121,7 @@ class Composer extends StatelessWidget {
   const Composer({
     required this.controller,
     required this.fieldKey,
+    this.focusNode,
     required this.enterSends,
     required this.canSend,
     required this.onSend,
@@ -142,6 +143,7 @@ class Composer extends StatelessWidget {
 
   final TextEditingController controller;
   final Key fieldKey;
+  final FocusNode? focusNode;
   final bool enterSends;
 
   /// False without a SIM or the role. The text stays and can be edited.
@@ -247,6 +249,7 @@ class Composer extends StatelessWidget {
                                         : TextField(
                                             key: const ValueKey('field'),
                                             controller: controller,
+                                            focusNode: focusNode,
                                             minLines: 1,
                                             maxLines: ChatSize.composerLines,
                                             style: text,

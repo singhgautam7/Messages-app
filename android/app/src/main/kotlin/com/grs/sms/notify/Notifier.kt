@@ -1,5 +1,6 @@
 package com.grs.sms.notify
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
@@ -18,6 +19,7 @@ import com.grs.sms.Category
 import com.grs.sms.Graph
 import com.grs.sms.MainActivity
 import com.grs.sms.R
+import com.grs.sms.library.Library
 import com.grs.sms.rules.Outcome
 import com.grs.sms.rules.Style
 import com.grs.sms.safety.SafetyFeature
@@ -28,6 +30,7 @@ import com.grs.sms.sim.pickSim
 import com.grs.sms.sorting.Otp
 import com.grs.sms.sorting.Senders
 import com.grs.sms.store.IncomingSms
+import com.grs.sms.system.Consent
 import com.grs.sms.system.LaunchParser
 import com.grs.sms.system.Settings
 import com.grs.sms.system.ShareTargets
@@ -88,6 +91,9 @@ class Notifier(
     /** Android shows a posted notification a little later, so the next one can't read it back yet. */
     private val recent = ConcurrentHashMap<String, Recent>()
 
+    /** Tags showing "Message deleted", with its batch. Android shows that late too. */
+    private val undos = ConcurrentHashMap<String, Long>()
+
     // ── posting ──
 
     /**
@@ -114,12 +120,19 @@ class Notifier(
      */
     fun post(p: Post, plain: () -> String? = { null }, silent: Boolean = false) {
         channels()
-        when {
-            p.category == Category.PERSONAL && p.chatId > 0 -> chat(p, plain, silent)
-            // A promotion a rule wants heard stands on its own.
-            p.category == Category.PROMOTIONAL && !loud(p) -> promo(p, plain, silent)
-            else -> single(p, plain, silent)
+        when (sharedTag(p)) {
+            null -> single(p, plain, silent)
+            PROMO -> promo(p, plain, silent)
+            else -> chat(p, plain, silent)
         }
+    }
+
+    /** The notification several messages go into, or null when this one stands on its own. */
+    private fun sharedTag(p: Post): String? = when {
+        p.category == Category.PERSONAL && p.chatId > 0 -> "chat:${p.chatId}"
+        // A promotion a rule wants heard stands on its own.
+        p.category == Category.PROMOTIONAL && !loud(p) -> PROMO
+        else -> null
     }
 
     private fun loud(p: Post) = p.rule?.style == Style.LOUD || p.rule?.style == Style.FULL_SCREEN
@@ -152,7 +165,7 @@ class Notifier(
             val note = p.rule?.note
             when {
                 warn -> layouts.scam(p.title, p.body, note)
-                code != null && code.length <= MAX_CELLS -> layouts.otp(code, line, p.title, p.body, p.timeMs, note)
+                code != null && code.length <= MAX_CELLS -> layouts.otp(code, line, p.title, p.body, p.timeMs, note, copyIcon(p, code))
                 moneyCard -> layouts.money(line!!, p.body, note)
                 note != null -> layouts.noted(p.title, p.body, note)
                 else -> null
@@ -164,23 +177,18 @@ class Notifier(
         val tag = old ?: "msg:${if (p.ref != 0L) p.ref else -unique.incrementAndGet()}"
         if (old != null && p.rule?.style != Style.FULL_SCREEN) builder.setOnlyAlertOnce(true)
         if (silent) builder.setSilent(true)
-        val read = if (p.ref != 0L) read(tag, R.string.notify_mark_read) else null
-        val delete = if (p.ref != 0L && binMessages != null) guarded(R.string.notify_delete, tag, ActionReceiver.DELETE) else null
-        when {
-            warn -> {
-                (delete ?: read)?.let { builder.addAction(it) }
-                if (blockSender != null) builder.addAction(guarded(R.string.notify_block, tag, ActionReceiver.BLOCK, ActionReceiver.ADDRESS to p.address))
-            }
-            code != null -> {
-                builder.addAction(copy(tag, code))
-                (delete ?: read)?.let { builder.addAction(it) }
-            }
-            moneyCard -> {
-                if (p.chatId > 0) builder.addAction(details(tag, p.chatId))
-                read?.let { builder.addAction(it) }
-            }
-            else -> read?.let { builder.addAction(it) }
-        }
+        buttons(
+            builder,
+            buildMap {
+                if (code != null) put("copy") { copy(tag, code) }
+                if (moneyCard && p.chatId > 0) put("details") { details(tag, p.chatId) }
+                if (p.ref != 0L) {
+                    put("read") { read(tag, R.string.notify_mark_read) }
+                    put("delete") { delete(tag, R.string.notify_delete) }
+                }
+                if (warn && blockSender != null) put("block") { guarded(R.string.notify_block, tag, ActionReceiver.BLOCK, ActionReceiver.ADDRESS to p.address) }
+            },
+        )
         alert(p, tag, builder, silent)
         put(tag, builder, p, listOf(Line(p.ref, p.title, p.body, p.timeMs)))
         if (p.chatId > 0) runCatching { summary(p) }
@@ -213,7 +221,7 @@ class Notifier(
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(locked(p, channel(p.category)))
             .setContentIntent(open(p.chatId))
-        manager.notify(GROUP + group, ID, builder.build())
+        show(GROUP + group, builder.build())
     }
 
     /** A rule set to full screen. Never over a call. Without the permission Android shows a pop-up instead. */
@@ -283,9 +291,18 @@ class Notifier(
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             // The chat's sharing shortcut, when [ShareTargets] has published one.
             .setShortcutId(ShareTargets.id(p.chatId))
-        if (answerable(p)) builder.addAction(reply(tag, p.chatId, replyHint))
-        lines.lastOrNull { it.who != null && it.ref != 0L }?.let { builder.addAction(read(tag, R.string.notify_mark_read)) }
-        if (p.isOtp) Otp.code(p.body)?.let { builder.addAction(copy(tag, it)) }
+        val code = if (p.isOtp) Otp.code(p.body) else null
+        buttons(
+            builder,
+            buildMap {
+                if (answerable(p)) put("reply") { reply(tag, p.chatId, replyHint) }
+                if (code != null) put("copy") { copy(tag, code) }
+                if (lines.any { it.who != null && it.ref != 0L }) {
+                    put("read") { read(tag, R.string.notify_mark_read) }
+                    put("delete") { delete(tag, R.string.notify_delete) }
+                }
+            },
+        )
         return builder
     }
 
@@ -302,7 +319,15 @@ class Notifier(
         counts.forEach { style.addLine(context.getString(R.string.notify_promo_count, it.key, it.value)) }
         // One line, no heading over it (board NotifQuiet).
         val builder = base(p, channelFor(p), "", text).setContentTitle(null).setStyle(style)
-        builder.addAction(read(PROMO, R.string.notify_mark_all_read))
+        buttons(
+            builder,
+            buildMap {
+                put("read") { read(PROMO, R.string.notify_mark_all_read) }
+                if (lines.any { it.ref != 0L }) {
+                    put("delete") { delete(PROMO, if (lines.size > 1) R.string.notify_delete_all else R.string.notify_delete) }
+                }
+            },
+        )
         moved(PROMO, builder, p, lines, plain, silent)
     }
 
@@ -338,6 +363,8 @@ class Notifier(
     }
 
     private fun put(tag: String, builder: NotificationCompat.Builder, p: Post, lines: List<Line>) {
+        // Android may keep the timer of the "Message deleted" this replaces, which would take the message down.
+        if (undos.remove(tag) != null || extras(tag)?.containsKey(BATCH) == true) builder.setTimeoutAfter(NO_TIMEOUT_MS)
         builder.addExtras(
             Bundle().apply {
                 putLongArray(REFS, LongArray(lines.size) { lines[it].ref })
@@ -354,7 +381,13 @@ class Notifier(
         )
         recent.values.removeAll { !fresh(it) }
         recent[tag] = Recent(p, lines, SystemClock.elapsedRealtime())
-        manager.notify(tag, ID, builder.build())
+        show(tag, builder.build())
+    }
+
+    /** The one place a notification goes up. None after "Don't allow": the message is stored and shown all the same. */
+    private fun show(tag: String, notification: Notification) {
+        if (Consent.declined(context, Manifest.permission.POST_NOTIFICATIONS)) return
+        manager.notify(tag, ID, notification)
     }
 
     // ── lock screen ──
@@ -376,19 +409,79 @@ class Notifier(
     fun withdraw(tag: String) {
         val group = active().firstOrNull { it.tag == tag }?.notification?.group ?: recent[tag]?.post?.chatId?.takeIf { it > 0 }?.let { "chat:$it" }
         recent.remove(tag)
+        undos.remove(tag)
         manager.cancel(tag, ID)
-        // A summary left alone goes too. Cancelled with children under it, it would take them along.
-        if (group != null && !tag.startsWith(GROUP)) {
-            val others = active().any { it.tag != tag && it.notification.group == group && !it.tag.startsWith(GROUP) } ||
-                recent.any { fresh(it.value) && "chat:${it.value.post.chatId}" == group && it.key.startsWith("msg:") }
-            if (!others) manager.cancel(GROUP + group, ID)
+        dropSummary(tag, group)
+    }
+
+    /** A summary left alone goes too. Cancelled with children under it, it would take them along. */
+    private fun dropSummary(tag: String, group: String?) {
+        if (group == null || tag.startsWith(GROUP)) return
+        val others = active().any { it.tag != tag && it.notification.group == group && !it.tag.startsWith(GROUP) } ||
+            recent.any { it.key != tag && fresh(it.value) && "chat:${it.value.post.chatId}" == group && it.key.startsWith("msg:") }
+        if (!others) manager.cancel(GROUP + group, ID)
+    }
+
+    // ── delete and undo ──
+
+    /**
+     * Puts "Message deleted" with Undo where the notification under [tag] is, or beside it when that one also
+     * announces a message that isn't in [refs]. Returns the tag it is under. Nothing of the message is in it.
+     */
+    @Synchronized
+    fun deleted(tag: String, refs: List<Long>, batch: Long, kept: Boolean): String {
+        channels()
+        val under = if (current(tag).any { it.who != null && it.ref !in refs }) "undo:$batch" else tag
+        val up = active().firstOrNull { it.tag == under }?.notification
+        val last = recent[under]?.takeIf(::fresh)?.post
+        val channel = up?.channelId ?: last?.let(::channelFor)
+        val group = up?.group ?: last?.chatId?.takeIf { it > 0 }?.let { "chat:$it" }
+        val builder = NotificationCompat.Builder(context, channel ?: PERSONAL)
+            .setSmallIcon(R.drawable.ic_stat_messages)
+            .setContentTitle(context.resources.getQuantityString(R.plurals.notify_deleted, refs.size, refs.size))
+            .setContentText(string(if (kept) R.string.notify_deleted_kept else R.string.notify_deleted_gone))
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .addAction(button(R.string.notify_undo, under, ActionReceiver.UNDO, ActionReceiver.BATCH to "$batch"))
+            .setTimeoutAfter(UNDO_SHOWN_MS)
+            .setAutoCancel(false)
+            .addExtras(Bundle().apply { putLong(BATCH, batch) })
+        if (channel != null) builder.setOnlyAlertOnce(true) else builder.setSilent(true)
+        recent.remove(under)
+        undos[under] = batch
+        show(under, builder.build())
+        dropSummary(under, group)
+        return under
+    }
+
+    /** Takes that "Message deleted" down, unless something else has gone up under [tag]. */
+    @Synchronized
+    fun undone(tag: String, batch: Long) {
+        if (recent[tag] != null) return
+        if (undos[tag] == batch || extras(tag)?.getLong(BATCH) == batch) withdraw(tag)
+    }
+
+    /**
+     * Puts restored messages back, without a sound. Android drops fast updates of one notification, so those that
+     * share one go up together.
+     */
+    @Synchronized
+    fun again(posts: List<Post>) {
+        channels()
+        for ((tag, list) in posts.groupBy(::sharedTag)) {
+            if (tag == null) {
+                list.forEach { post(it, silent = true) }
+                continue
+            }
+            val lines = list.fold(current(tag)) { all, p -> add(all, Line(p.ref, p.title.takeUnless { p.mine }, p.body, p.timeMs)) }
+            val last = list.maxBy { it.timeMs }
+            if (tag == PROMO) grouped(last, lines, { null }, silent = true) else conversation(last, lines, { null }, silent = true)
         }
     }
 
     /** Takes [tag] down unless a message arrived in it after [read] was taken. The lock is the one that posts under. */
     @Synchronized
     fun withdrawRead(tag: String, read: List<Long>) {
-        if (refs(tag).all { it in read }) withdraw(tag)
+        if (!undos.containsKey(tag) && refs(tag).all { it in read }) withdraw(tag)
     }
 
     private fun active() = runCatching { manager.activeNotifications.filter { it.id == ID && it.tag != null } }.getOrDefault(emptyList())
@@ -444,6 +537,7 @@ class Notifier(
         runCatching { manager.activeNotifications.firstOrNull { it.id == ID && it.tag == tag }?.notification?.extras }.getOrNull()
 
     private fun current(tag: String): List<Line> {
+        if (undos.containsKey(tag)) return emptyList()
         val cached = recent[tag]
         if (cached != null && fresh(cached)) return cached.lines
         val e = extras(tag) ?: return emptyList()
@@ -466,6 +560,24 @@ class Notifier(
     }
 
     // ── buttons ──
+
+    /** The user's order without what is hidden. Null when it can't be read. */
+    private fun shown(): List<String>? = runCatching { settings.order("notify.buttons") }.getOrNull()
+
+    /** The first three of the user's order that fit this message: Android draws three. */
+    private fun buttons(builder: NotificationCompat.Builder, fits: Map<String, () -> NotificationCompat.Action>) {
+        // A notification never fails over this setting.
+        (shown() ?: fits.keys).mapNotNull { fits[it] }.take(3).forEach { builder.addAction(it()) }
+    }
+
+    /**
+     * Android closes the shade for a button that needs an unlock, also on an unlocked phone, and Undo would go unseen.
+     * So Delete asks for one only with the app lock on, or with the bin off, when it is for good.
+     */
+    private fun delete(tag: String, label: Int): NotificationCompat.Action {
+        val open = runCatching { !settings.bool("privacy.appLock") && settings.int(Library.BIN_DAYS) != 0 }.getOrDefault(false)
+        return if (open) button(label, tag, ActionReceiver.DELETE) else guarded(label, tag, ActionReceiver.DELETE)
+    }
 
     private fun open(chatId: Long): PendingIntent {
         val intent = Intent(context, MainActivity::class.java)
@@ -501,6 +613,15 @@ class Notifier(
             // With the app lock on, a reply needs an unlocked phone. Otherwise Android's own setting decides.
             .setAuthenticationRequired(runCatching { settings.bool("privacy.appLock") }.getOrDefault(true))
             .build()
+    }
+
+    /**
+     * Copy on the collapsed notification, unless the user hid Copy. It asks for no unlock: whoever can tap it sees the
+     * code already, and an activity that asked would close the shade.
+     */
+    private fun copyIcon(p: Post, code: String): PendingIntent? {
+        if (shown()?.contains("copy") == false) return null
+        return broadcast(action("copy:${p.ref}:${p.timeMs}", ActionReceiver.COPY).putExtra(ActionReceiver.CODE, code))
     }
 
     private fun copy(tag: String, code: String, label: Int = R.string.notify_copy_code) =
@@ -563,8 +684,17 @@ class Notifier(
         if (note != null) builder.setSubText(note)
         runCatching { Layouts(context).parcel(line, note) }.getOrNull()?.let { custom(builder, p, it) }
         if (quiet) builder.setSilent(true)
-        line.tracking?.let { builder.addAction(copy(tag, it, R.string.notify_copy_tracking)) }
-        builder.addAction(guarded(R.string.notify_delivered, tag, ActionReceiver.DELIVERED, ActionReceiver.PARCEL to "$parcelId"))
+        buttons(
+            builder,
+            buildMap {
+                line.tracking?.let { put("copy") { copy(tag, it, R.string.notify_copy_tracking) } }
+                put("delivered") { guarded(R.string.notify_delivered, tag, ActionReceiver.DELIVERED, ActionReceiver.PARCEL to "$parcelId") }
+                if (line.ref != 0L) {
+                    put("read") { read(tag, R.string.notify_mark_read) }
+                    put("delete") { delete(tag, R.string.notify_delete) }
+                }
+            },
+        )
         put(tag, builder, p, listOf(Line(line.ref, line.address, line.body, line.timeMs)))
         before.filter { it.tag != tag }.forEach { withdraw(it.tag) }
     }
@@ -578,7 +708,7 @@ class Notifier(
             .addAction(guarded(R.string.notify_arrived_yes, tag, ActionReceiver.DELIVERED, id))
             .addAction(button(R.string.notify_arrived_not_yet, tag, ActionReceiver.NOT_YET, id))
             .addAction(button(R.string.notify_close, tag, ActionReceiver.CLOSE, id))
-        manager.notify(tag, ID, builder.build())
+        show(tag, builder.build())
     }
 
     /** A bill or travel reminder (N9). */
@@ -587,7 +717,7 @@ class Notifier(
         val builder = simple(REMINDERS, title, text, chatId ?: 0)
             .addAction(opens(R.string.notify_view, chatId ?: 0))
             .addAction(button(R.string.notify_dismiss, tag, ActionReceiver.DISMISS))
-        manager.notify(tag, ID, builder.build())
+        show(tag, builder.build())
     }
 
     /** [reason] is a whole sentence from the error catalogue: "Not sent. No signal." */
@@ -600,7 +730,7 @@ class Notifier(
             .addAction(opens(R.string.notify_open, chatId))
         // So it goes when the message is deleted.
         builder.addExtras(Bundle().apply { putLong(FAIL_REF, ref) })
-        manager.notify(tag, ID, builder.build())
+        show(tag, builder.build())
     }
 
     /** A scheduled message that missed its time, or was refused when it came: [reason] then says why. */
@@ -610,7 +740,7 @@ class Notifier(
         val builder = simple(SENDING, reason, context.getString(R.string.notify_to_line, to, body), chatId)
             .addAction(button(R.string.notify_send_now, tag, ActionReceiver.SEND_NOW, ActionReceiver.MESSAGE to "$scheduledId"))
             .addAction(opens(R.string.notify_reschedule, chatId))
-        manager.notify(tag, ID, builder.build())
+        show(tag, builder.build())
     }
 
     /** The rule editor's test: an invented bank message in the rule's style, marked as a test. */
@@ -628,7 +758,7 @@ class Notifier(
         runCatching { Layouts(context).money(line, body, rule.note) }.getOrNull()?.let { custom(builder, p, it) }
         builder.setSubText(string(R.string.notify_test))
         alert(p, TEST, builder, false)
-        manager.notify(TEST, ID, builder.build())
+        show(TEST, builder.build())
     }
 
     /** Not a message: nothing of it shows on a locked phone. */
@@ -697,6 +827,9 @@ class Notifier(
         private const val CHAT = "msg.chat"
         private const val SUB = "msg.sub"
         private const val CATEGORY = "msg.category"
+        private const val BATCH = "msg.batch"
+        private const val UNDO_SHOWN_MS = 10_000L
+        private const val NO_TIMEOUT_MS = 365 * 24 * 60 * 60 * 1000L
         private val unique = AtomicLong()
 
         private val WITH_DIGITS = Regex("[\\p{L}\\p{M}₹$£€]*\\p{N}[\\p{L}\\p{M}\\p{N}.,/:-]*")

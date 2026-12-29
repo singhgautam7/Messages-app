@@ -59,18 +59,116 @@ class NotifierTest {
         assertFalse("482913" in words(h.only.publicVersion))
     }
 
+    @Test fun silentOnlyAfterDontAllow() {
+        val name = android.Manifest.permission.POST_NOTIFICATIONS
+        com.grs.sms.system.Consent.set(h.context, name, declined = true)
+        h.notifier.plain(h.sms("VM-HDFCBK", body), Category.OTP)
+        h.notifier.post(Post(Category.PERSONAL, "Asha", "+919800000001", "hi", 1, ref = 4, chatId = 3))
+        assertEquals(0, h.shown.size)
+        com.grs.sms.system.Consent.set(h.context, name, declined = false)
+        h.notifier.plain(h.sms("VM-HDFCBK", body), Category.OTP)
+        assertEquals(1, h.shown.size)
+    }
+
     @Test fun buttonsAndChannels() {
         h.notifier.post(Post(Category.OTP, "VM-HDFCBK", "VM-HDFCBK", body, 1, ref = 2, chatId = 3, isOtp = true))
-        assertEquals(listOf("Copy code", "Delete"), h.only.actions.map { it.title.toString() })
+        assertEquals(listOf("Copy code", "Mark as read", "Delete"), titles())
         assertTrue(h.only.actions[0].isAuthenticationRequired)
         h.notifier.withdraw(h.shown.single().tag)
         h.notifier.post(Post(Category.PERSONAL, "Asha", "+919800000001", "hi", 1, ref = 4, chatId = 3))
-        assertEquals(listOf("Reply", "Mark as read"), h.only.actions.map { it.title.toString() })
+        assertEquals(listOf("Reply", "Mark as read", "Delete"), titles())
         h.notifier.withdraw(h.shown.single().tag)
         h.notifier.post(Post(Category.PROMOTIONAL, "VM-SHOPPY", "VM-SHOPPY", "sale", 1, ref = 6, chatId = 4))
         h.notifier.post(Post(Category.PROMOTIONAL, "VM-SHOPPY", "VM-SHOPPY", "more", 2, ref = 8, chatId = 4))
         assertEquals("promotional", h.only.channelId)
         assertEquals("2 offers from VM-SHOPPY", h.text(h.only))
+    }
+
+    private fun titles() = h.only.actions.map { it.title.toString() }
+
+    @Test fun buttonsFollowTheUsersOrderAndNeverMoreThanThree() {
+        fun posted(p: Post): List<String> {
+            h.notifier.post(p)
+            return titles().also { h.notifier.withdraw(h.shown.single().tag) }
+        }
+        val otp = Post(Category.PERSONAL, "Asha", "+919800000001", "your OTP is 482913", 1, ref = 4, chatId = 3, isOtp = true)
+        assertEquals(listOf("Copy code", "Reply", "Mark as read"), posted(otp))
+        val scam = Post(Category.OTHERS, "+919800000009", "+919800000009", "Pay at http://x.example", 1, ref = 2, scam = true)
+        assertEquals(listOf("Mark as read", "Delete", "Block"), posted(scam))
+        assertTrue(h.settings.set("notify.buttons", listOf("block", "delete", "-read", "reply", "copy", "details", "delivered")))
+        assertEquals(listOf("Delete", "Reply", "Copy code"), posted(otp))
+        assertEquals(listOf("Block", "Delete"), posted(scam))
+    }
+
+    private fun bin() = com.grs.sms.library.Library(
+        h.context, h.f.db, h.f.index, h.f.store, h.f.contacts, setting = { 30 }, flag = { false }, now = { h.f.clock },
+    )
+
+    private fun deleter(refuse: Boolean = false): Actions {
+        val library = bin()
+        return Actions(
+            h.context, h.f.store, h.f.db, h.f.index, h.notifier,
+            bin = { ids, batch -> if (refuse) com.grs.sms.channel.Result(false) else library.deleteForUndo(ids, batch) },
+            unbin = library::undoForNotification, enrich = {},
+        ) { _, _ -> true }
+    }
+
+    private fun twoMessages() {
+        h.f.clock = 1_700_000_000_000
+        with(h) { receiver().receive(sms("+919800000001", "one")) }
+        h.f.clock += 1000
+        with(h) { receiver().receive(sms("+919800000001", "two")) }
+        // Past what the notifier remembers, and Android's limit on fast updates.
+        Thread.sleep(2100)
+    }
+
+    private fun batch() = h.only.extras.getLong("msg.batch")
+
+    @Test fun deleteThenUndoInTheSamePlace() = runBlocking {
+        twoMessages()
+        val tag = h.shown.single().tag
+        val before = h.notifier.refs(tag)
+        // So that the restored ones can't get the same ids again.
+        h.f.fake.sms("VM-OTHER", "x", h.f.clock)
+        val actions = deleter()
+        actions.delete(tag)
+        assertEquals("2 messages deleted", h.title(h.only))
+        assertEquals(listOf("Undo"), titles())
+        assertEquals(tag, h.shown.single().tag)
+        assertEquals(1, h.stored())
+        val shown = words(h.only) + h.only.extras.keySet().joinToString { "${h.only.extras.get(it)}" }
+        for (secret in listOf("+919800000001", "one", "two")) assertFalse(secret, Regex("\\b${Regex.escape(secret)}(?!\\w)").containsMatchIn(shown))
+
+        actions.undo(tag, batch())
+        assertEquals(listOf("one", "two"), h.lines)
+        assertEquals(3, h.stored())
+        assertTrue(h.f.db.messages().lights(Kind.SMS).none { it.read })
+        val after = h.notifier.refs(h.shown.single().tag)
+        assertTrue(after.size == 2 && after.none { it in before })
+        actions.markRead(h.shown.single().tag)
+        assertTrue(h.f.db.messages().lights(Kind.SMS).all { it.read })
+        assertEquals(0, h.shown.size)
+    }
+
+    @Test fun aNewMessageWhileUndoIsUpStays() = runBlocking {
+        twoMessages()
+        val tag = h.shown.single().tag
+        val actions = deleter()
+        actions.delete(tag)
+        val batch = batch()
+        h.f.clock += 1000
+        with(h) { receiver().receive(sms("+919800000001", "three")) }
+        assertEquals(listOf("three"), h.lines)
+        h.notifier.undone(tag, batch)
+        assertEquals(listOf("three"), h.lines)
+    }
+
+    @Test fun aRefusedDeletePutsTheNotificationBack() = runBlocking {
+        twoMessages()
+        deleter(refuse = true).delete(h.shown.single().tag)
+        assertEquals(listOf("one", "two"), h.lines)
+        assertTrue(titles().none { it == "Undo" })
+        assertEquals(2, h.stored())
     }
 
     @Test fun readingWorksAfterTheProcessDied() {
@@ -155,6 +253,29 @@ class NotifierTest {
         assertEquals(30f, size("large"), 0.1f)
         assertEquals(24f, size("normal"), 0.1f)
         assertEquals(36f, size("xlarge"), 0.1f)
+    }
+
+    @Test fun deleteAsksForAnUnlockOnlyWhenItIsForGoodOrTheAppIsLocked() {
+        fun asks() = posted(plain = false).actions.single { it.title == "Delete" }.isAuthenticationRequired
+        assertFalse(asks())
+        h.settings.set("cleanup.binDays", 0)
+        assertTrue(asks())
+        h.settings.set("cleanup.binDays", 30)
+        h.settings.set("privacy.appLock", true)
+        assertTrue(asks())
+    }
+
+    @Test fun aCollapsedCodeCanBeCopied() {
+        fun icon(): android.view.View = posted(plain = false).contentView.apply(h.context, FrameLayout(h.context)).findViewById(R.id.copy)
+        val clipboard = h.context.getSystemService(ClipboardManager::class.java)
+        clipboard.clearPrimaryClip()
+        val icon = icon()
+        assertEquals(android.view.View.VISIBLE, icon.visibility)
+        icon.performClick()
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        assertEquals("482913", clipboard.primaryClip!!.getItemAt(0).text.toString())
+        h.settings.set("notify.buttons", listOf("-copy", "reply", "details", "delivered", "read", "delete", "block"))
+        assertEquals(android.view.View.GONE, icon().visibility)
     }
 
     @Test fun scamWarningsOffTakesTheWordingOut() {

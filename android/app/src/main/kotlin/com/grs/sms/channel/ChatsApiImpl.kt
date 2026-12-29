@@ -167,7 +167,8 @@ class ChatsApiImpl(
 
     override suspend fun libraryCounts() = withContext(io) { library().counts() }
 
-    override suspend fun analytics(fromMs: Long, bucket: String) = withContext(io) { library().analytics(fromMs, bucket) }
+    override suspend fun analytics(fromMs: Long, bucket: String, previousFromMs: Long, previousToMs: Long, chip: Chip?, simSlot: Long?) =
+        withContext(io) { library().analytics(fromMs, bucket, previousFromMs, previousToMs, chip, simSlot?.toInt()) }
 
     override suspend fun senders(query: String) = withContext(io) { library().senders(query) }
 

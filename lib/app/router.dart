@@ -43,6 +43,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         return switch (name) {
           themePage => ThemePage(highlight: key),
           chipsPage => ChipsPage(highlight: key),
+          buttonsPage => ButtonsPage(highlight: key),
           swipePage => SwipePage(highlight: key),
           exportPage => ExportPage(highlight: key),
           tourPage => const WelcomeTour.replay(),

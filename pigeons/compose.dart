@@ -9,7 +9,7 @@ import 'package:pigeon/pigeon.dart';
     kotlinOptions: KotlinOptions(package: 'com.grs.sms.channel.compose', errorClassName: 'ComposeError'),
   ),
 )
-enum ComposeSource { photos, camera, video, file, contact }
+enum ComposeSource { photos, camera, video, file }
 
 enum ComposeDictation { onDevice, system, none }
 
@@ -28,6 +28,23 @@ class ComposePick {
   List<ComposeFile> files;
   String? errorId;
   List<String>? args;
+}
+
+class ComposeNumber {
+  ComposeNumber({required this.number, required this.label});
+  String number;
+
+  /// "Mobile", "Work" or the user's own word for it.
+  String label;
+}
+
+/// A contact picked to be shared. [errorId] set: no contact, and why.
+class ComposeContact {
+  ComposeContact({required this.uri, required this.name, required this.numbers, this.errorId});
+  String uri;
+  String name;
+  List<ComposeNumber> numbers;
+  String? errorId;
 }
 
 class ComposeResult {
@@ -92,6 +109,14 @@ abstract class ComposeApi {
   /// Android's picker or camera. Empty when the user backed out.
   @async
   ComposePick pick(ComposeSource source, int subId);
+
+  /// Android's contact picker. Null when the user backed out.
+  @async
+  ComposeContact? pickContact();
+
+  /// The card of a picked contact, to send as a picture message.
+  @async
+  ComposePick contactCard(String uri, int subId);
 
   /// Files another app shared, once.
   @async

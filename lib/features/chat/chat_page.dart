@@ -38,6 +38,7 @@ import 'widgets/message_bubble.dart';
 import 'widgets/message_list.dart';
 import 'widgets/problem_card.dart';
 import 'widgets/select_text_page.dart';
+import 'widgets/share_contact_sheet.dart';
 import 'widgets/sheets.dart';
 import 'widgets/thread_controller.dart';
 
@@ -91,6 +92,7 @@ class _ChatPageState extends ConsumerState<ChatPage> with WidgetsBindingObserver
   final _field = TextEditingController();
   final _scroll = ScrollController();
   final _fieldKey = GlobalKey();
+  final _fieldFocus = FocusNode();
   final _random = Random.secure();
   StreamSubscription<EngineEvent>? _events;
   Timer? _draft, _count;
@@ -170,6 +172,7 @@ class _ChatPageState extends ConsumerState<ChatPage> with WidgetsBindingObserver
     _compose.dispose();
     _search?.dispose();
     _field.dispose();
+    _fieldFocus.dispose();
     _scroll.dispose();
     _list.dispose();
     super.dispose();
@@ -356,6 +359,11 @@ class _ChatPageState extends ConsumerState<ChatPage> with WidgetsBindingObserver
       builder: (_) => SimSheet(
         sims: _sims,
         selected: _subId,
+        onSetNumber: (id, number) async {
+          await _send.setSimNumber(id, number);
+          await _loadSims();
+          return _sims;
+        },
         lastReceivedSlot: choice.lastReceivedSlot,
         locked: locked,
         onLock: (id) async {
@@ -945,15 +953,31 @@ class _ChatPageState extends ConsumerState<ChatPage> with WidgetsBindingObserver
   Future<void> _attach() async {
     final limits = await _media.limits(_subId ?? -1);
     if (!mounted) return;
-    if (!limits.allowed) return showMsgSnackBar(context, errorFor('E-40').message, isError: true);
     FocusScope.of(context).unfocus();
     final pick = await showMsgSheet<Attach>(
       context,
-      builder: (_) => AttachSheet(maxWords: formatBytes(limits.maxBytes), hasFiles: _compose.files.isNotEmpty),
+      builder: (_) => AttachSheet(maxWords: limits.allowed ? formatBytes(limits.maxBytes) : null, hasFiles: _compose.files.isNotEmpty),
     );
     if (pick == null || !mounted) return;
     if (pick == Attach.schedule) return _schedule();
+    if (pick == Attach.contact) return _shareContact(card: limits.allowed);
     await _compose.take(() => _media.pick(ComposeSource.values.byName(pick.name), _subId ?? -1));
+  }
+
+  /// Without [card] the network takes no MMS, and only text is offered.
+  Future<void> _shareContact({required bool card}) async {
+    final contact = await _media.pickContact();
+    if (contact == null || !mounted) return;
+    if (contact.errorId != null) return _compose.take(() async => ComposePick(files: [], errorId: contact.errorId));
+    final choice = await showMsgSheet<ShareContact>(context, builder: (_) => ShareContactSheet(contact: contact, card: card));
+    if (choice == null || !mounted) return;
+    final text = choice.text;
+    if (text == null) return _compose.take(() => _media.contactCard(contact.uri, _subId ?? -1));
+    _field.value = insertLines(_field.value, text);
+    // After the frame: the closing sheet gives the focus back to where it was, which is nowhere.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _fieldFocus.requestFocus();
+    });
   }
 
   Future<void> _dictate() async {
@@ -1293,6 +1317,7 @@ class _ChatPageState extends ConsumerState<ChatPage> with WidgetsBindingObserver
     return Composer(
       controller: _field,
       fieldKey: _fieldKey,
+      focusNode: _fieldFocus,
       enterSends: ref.watch(settingProvider('send.enterSends')) == true,
       canSend: _canSend,
       onSend: _sendText,

@@ -9,7 +9,6 @@ import android.os.Build
 import android.telephony.SmsManager
 import android.telephony.TelephonyManager
 import androidx.core.content.FileProvider
-import com.grs.sms.Category
 import com.grs.sms.Graph
 import com.grs.sms.R
 import com.grs.sms.channel.Result
@@ -24,7 +23,7 @@ import com.grs.sms.mms.pdu.NotifyRespInd
 import com.grs.sms.mms.pdu.PduComposer
 import com.grs.sms.mms.pdu.PduHeaders
 import com.grs.sms.notify.Notifier
-import com.grs.sms.notify.Post
+import com.grs.sms.notify.postOf
 import com.grs.sms.receive.Receiver
 import com.grs.sms.store.IncomingSms
 import com.grs.sms.store.MmsNotice
@@ -178,8 +177,7 @@ class Downloader(
     private suspend fun start(message: MessageEntity, notice: MmsNotice, auto: Boolean, attempt: Int): Int {
         val id = message.providerId
         if (expired(notice)) return fail(message, E_EXPIRED)
-        val present = sims.active()
-        if (message.subId >= 0 && present.isNotEmpty() && present.none { it.subId == message.subId }) return fail(message, E_SIM)
+        if (message.subId >= 0 && sims.missing(message.subId)) return fail(message, E_SIM)
         synchronized(LOCK) {
             val since = flights.getLong("$id", 0)
             if (attempt == 0 && since > 0 && now() - since in 0 until IN_FLIGHT_MS) return 0
@@ -261,17 +259,7 @@ class Downloader(
 
     /** Changes the notification of this message, if it is still up. */
     private fun announce(messageId: Long, text: String) {
-        val message = db.messages().byId(messageId) ?: return
-        val chat = db.chats().byId(message.chatId) ?: return
-        val title = chat.contactName ?: chat.address.ifBlank { words(R.string.notify_unknown_sender) }
-        val author = message.author
-        notifier.update(
-            Post(
-                Category.of(message.category), title, chat.address,
-                if (author == null) text else "$author: $text", message.dateMs,
-                Notifier.ref(Kind.MMS, message.providerId), chat.id, message.isOtp, message.scam,
-            ),
-        )
+        notifier.update(postOf(context, db, messageId, text) ?: return)
     }
 
     // ── telling the carrier ──

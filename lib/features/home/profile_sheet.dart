@@ -16,8 +16,10 @@ import '../../shared/widgets/app_button.dart';
 import '../../shared/widgets/app_icon_button.dart';
 import '../../shared/widgets/msg_bottom_sheet.dart';
 import '../../shared/widgets/msg_ink_well.dart';
+import '../../shared/widgets/msg_list.dart';
 import '../library/actions.dart';
 import '../safety/rate_sheet.dart';
+import '../settings/setting_rows.dart' show RowShell;
 import 'chip_bar.dart' show chipLabels;
 import 'home_providers.dart';
 
@@ -132,18 +134,9 @@ Future<void> showProfileSheet(BuildContext context, WidgetRef ref) async {
   // Read before the sheet opens, so that it doesn't change under the finger.
   final counts = await ref.read(chatsApiProvider).libraryCounts().then<LibraryCounts?>((c) => c, onError: (_) => null);
   if (!context.mounted) return;
+  // Everything else opens over the sheet, so that Back returns to it.
   final picked = await showMsgSheet<String>(context, bare: true, builder: (_) => _ProfileSheet(counts));
-  if (picked == null || !context.mounted) return;
-  switch (picked) {
-    case 'read':
-      await _markAll(context, ref);
-    case 'icon':
-      await showMsgSheet<void>(context, builder: (_) => const ProfileIconSheet());
-    case 'rate':
-      await showRateSheet(context);
-    default:
-      await context.push<void>(picked);
-  }
+  if (picked == 'read' && context.mounted) await _markAll(context, ref);
 }
 
 /// Boards MarkRead and MarkedRead: at once under All, else asked which.
@@ -209,6 +202,10 @@ class _ProfileSheetState extends ConsumerState<_ProfileSheet> with SingleTickerP
   double _top = 0;
   var _closing = false;
 
+  /// What opened over the sheet is still there.
+  var _opening = false;
+  late LibraryCounts? _counts = widget.counts;
+
   bool get _off => MsgMotion.levelOf(context) == MotionLevel.off;
   double get _part => _off ? _full : (_full - _top) * _partly;
   double get _h => _height.value.clamp(0, _full);
@@ -253,7 +250,31 @@ class _ProfileSheetState extends ConsumerState<_ProfileSheet> with SingleTickerP
     Navigator.of(context).pop();
   }
 
-  void _pick(String value) => Navigator.of(context).pop(value);
+  Future<void> _pick(String value) async {
+    if (value == 'read') return Navigator.of(context).pop(value);
+    // A second tap before the first is on screen.
+    if (_opening) return;
+    _opening = true;
+    try {
+      switch (value) {
+        case 'icon':
+          await showMsgSheet<void>(context, builder: (_) => const ProfileIconSheet());
+        case 'rate':
+          await showRateSheet(context);
+        default:
+          await context.push<void>(value);
+      }
+    } finally {
+      _opening = false;
+    }
+    if (!mounted) return;
+    try {
+      final counts = await ref.read(chatsApiProvider).libraryCounts();
+      if (mounted) setState(() => _counts = counts);
+    } catch (_) {
+      // The old counts stay.
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -335,16 +356,7 @@ class _ProfileSheetState extends ConsumerState<_ProfileSheet> with SingleTickerP
         ProfileAvatar(icon: ref.watch(profileIconProvider), size: 48),
         const SizedBox(width: MsgSpace.md),
         Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Messages', style: theme.textTheme.titleMedium!.copyWith(fontSize: 18, fontWeight: FontWeight.w600)),
-              Text(
-                'No account. Everything stays on this phone',
-                style: theme.textTheme.bodySmall!.copyWith(color: cs.onSurfaceVariant),
-              ),
-            ],
-          ),
+          child: Text('Messages', style: theme.textTheme.titleMedium!.copyWith(fontSize: 18, fontWeight: FontWeight.w600)),
         ),
         const SizedBox(width: MsgSpace.md),
         AppIconButton(icon: Icons.edit_outlined, semanticLabel: 'Change icon', size: 36, onPressed: () => _pick('icon')),
@@ -393,38 +405,36 @@ class _ProfileSheetState extends ConsumerState<_ProfileSheet> with SingleTickerP
   Widget _list(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final c = widget.counts;
-    final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(MsgShape.largeIncreased),
-      side: BorderSide(color: cs.outlineVariant),
-    );
+    final c = _counts;
 
-    Widget card(List<(IconData, String, String, int?)> rows) => Material(
-      color: cs.surfaceContainer,
-      shape: shape,
-      clipBehavior: Clip.antiAlias,
+    // The groups and rows of the Settings page. A row that opens a page has its chevron.
+    Widget block(String? title, List<(IconData, String, String, int?)> rows, {bool last = false}) => Padding(
+      padding: EdgeInsets.only(bottom: last ? 0 : MsgSpace.screenMargin),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final (icon, label, value, count) in rows)
-            MsgInkWell(
-              material: true,
-              onTap: () => _pick(value),
-              child: Container(
-                constraints: const BoxConstraints(minHeight: MsgSpace.tapTarget),
-                padding: const EdgeInsets.symmetric(horizontal: MsgSpace.lg),
-                child: Row(
-                  children: [
-                    Icon(icon, size: 20, color: cs.onSurface),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Text(label, style: theme.textTheme.bodyLarge!.copyWith(fontWeight: FontWeight.w500)),
-                    ),
-                    if (count != null && count > 0)
-                      Text('$count', style: theme.textTheme.bodyMedium!.copyWith(color: cs.onSurfaceVariant)),
-                  ],
+          if (title != null) MsgSectionHeader(title: title),
+          MsgGroup(
+            children: [
+              for (final (icon, label, value, count) in rows)
+                RowShell(
+                  icon: icon,
+                  label: label,
+                  onTap: () => _pick(value),
+                  trailing: value == 'read' || value == 'rate'
+                      ? null
+                      : Row(
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: MsgSpace.sm,
+                          children: [
+                            if (count != null && count > 0)
+                              Text('$count', style: theme.textTheme.bodyMedium!.copyWith(color: cs.onSurfaceVariant)),
+                            const Icon(Icons.chevron_right_rounded),
+                          ],
+                        ),
                 ),
-              ),
-            ),
+            ],
+          ),
         ],
       ),
     );
@@ -438,81 +448,83 @@ class _ProfileSheetState extends ConsumerState<_ProfileSheet> with SingleTickerP
         label: count == null ? label : '$label, $count',
         excludeSemantics: true,
         onTap: () => _pick(route),
-        child: Material(
-          color: cs.surfaceContainer,
-          shape: shape,
-          clipBehavior: Clip.antiAlias,
-          child: MsgInkWell(
-            material: true,
-            onTap: () => _pick(route),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: MsgSpace.md),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 10,
-                children: [
-                  Row(
-                    spacing: MsgSpace.xs,
-                    children: [
-                      Icon(icon, size: 24, color: cs.primary),
-                      Expanded(
-                        child: Align(
-                          alignment: AlignmentDirectional.centerEnd,
-                          child: fit(
-                            Text(
-                              '${count ?? ''}',
-                              style: theme.textTheme.titleMedium!.copyWith(fontSize: 18, fontWeight: FontWeight.w700),
+        child: MsgGroup(
+          children: [
+            MsgInkWell.row(
+              onTap: () => _pick(route),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: MsgSpace.md),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 10,
+                  children: [
+                    Row(
+                      spacing: MsgSpace.xs,
+                      children: [
+                        MsgIconTile(icon: icon, tone: MsgTone.primary),
+                        Expanded(
+                          child: Align(
+                            alignment: AlignmentDirectional.centerEnd,
+                            child: fit(
+                              Text(
+                                '${count ?? ''}',
+                                style: theme.textTheme.titleMedium!.copyWith(fontSize: 18, fontWeight: FontWeight.w700),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                  fit(Text(label, style: theme.textTheme.labelLarge!.copyWith(fontSize: 14, fontWeight: FontWeight.w600))),
-                ],
+                      ],
+                    ),
+                    fit(Text(label, style: theme.textTheme.labelLarge!.copyWith(fontSize: 14, fontWeight: FontWeight.w600))),
+                  ],
+                ),
               ),
             ),
-          ),
+          ],
         ),
       ),
     );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 10,
       children: [
-        card(const [(Icons.done_all_rounded, 'Mark all as read', 'read', null)]),
-        // One height for all three, also when the largest text shrinks one label.
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: MsgSpace.sm,
-            children: [
-              tile(Icons.edit_note_rounded, 'Drafts', Routes.drafts, c?.drafts),
-              tile(Icons.schedule_rounded, 'Scheduled', Routes.scheduled, c?.scheduled),
-              tile(Icons.star_border_rounded, 'Starred', Routes.starred, c?.starred),
-            ],
+        block('Actions', const [(Icons.done_all_rounded, 'Mark all as read', 'read', null)]),
+        // The three tiles and the list under them are one group.
+        const MsgSectionHeader(title: 'Folders'),
+        Padding(
+          padding: const EdgeInsets.only(bottom: MsgSpace.sm),
+          // One height for all three, also when the largest text shrinks one label.
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: MsgSpace.sm,
+              children: [
+                tile(Icons.edit_note_rounded, 'Drafts', Routes.drafts, c?.drafts),
+                tile(Icons.schedule_rounded, 'Scheduled', Routes.scheduled, c?.scheduled),
+                tile(Icons.star_border_rounded, 'Starred', Routes.starred, c?.starred),
+              ],
+            ),
           ),
         ),
-        card([
+        block(null, [
           (Icons.archive_outlined, 'Archived', Routes.archived, c?.archived),
           (Icons.report_gmailerrorred_rounded, 'Spam', Routes.spam, c?.spam),
           (Icons.block_rounded, 'Blocked contacts', Routes.blocked, c?.blocked),
           (Icons.delete_outlined, 'Recycle bin', Routes.bin, c?.bin),
         ]),
-        card([
+        block('App', [
           (Icons.settings_outlined, 'Settings', Routes.settings, null),
           (Icons.verified_user_outlined, 'Permissions', Routes.permissions, null),
           (Icons.bar_chart_rounded, 'Analytics', Routes.analytics, null),
           (Icons.save_outlined, 'Backup', Routes.settingsPage('Backup'), null),
         ]),
-        card([
+        block('Help', [
           (Icons.star_border_rounded, 'Rate the app', 'rate', null),
           (Icons.feedback_outlined, 'Feedback', Routes.feedback, null),
           (Icons.slideshow_outlined, 'Welcome tour', Routes.settingsPage('Welcome tour'), null),
           (Icons.help_outline_rounded, 'FAQ', Routes.faq, null),
           (Icons.info_outline_rounded, 'About', Routes.about, null),
-        ]),
+        ], last: true),
       ],
     );
   }

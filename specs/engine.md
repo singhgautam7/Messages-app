@@ -37,7 +37,7 @@ WAP push → parse the PDU → keep a notification row in Android's store → no
 ## Role
 `Role.held()` is checked before every read, write, send and download, and in `onResume`. Lost: stop, cancel the alarm, keep drafts and scheduled rows, send `StatusEvent`. Back: full sync.
 
-The role itself grants every runtime permission we declare: SMS, contacts, phone, microphone and, on Android 13 and later, notifications. Seen on Android 10, 11 and 16. So the setup page shows what Android allowed and why, and asks only for what is missing.
+The role itself grants every runtime permission we declare: SMS, contacts, phone, microphone and, on Android 13 and later, notifications. Seen on Android 10, 11 and 16. So setup asks before the role, and `system/Consent.kt` keeps every no (D62): code asks `Consent.allowed`, never `checkSelfPermission` alone. The microphone counts as allowed at the first recording or dictation. Without the phone permission `Sims.active()` gives only the SIM Android sends from.
 
 ## Import and sync
 As `08` §5 and §6.

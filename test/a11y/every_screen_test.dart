@@ -160,7 +160,7 @@ final screens = <Screen>[
   Screen('welcome tour again', route: Routes.settingsPage('Welcome tour')),
   Screen('before switch', world: _noRole, open: taps(['Skip'])),
   Screen('make default', world: _noRole, open: taps(['Skip', 'Done, continue'])),
-  Screen('setup permissions', prefs: {'setup.step': 3}),
+  Screen('setup permissions', prefs: {'setup.step': 3}, world: _noRole),
   Screen('terms', prefs: {'setup.step': 4}),
   Screen('role lost', world: (w) => _noRole(w, was: true)),
   Screen('storage full', world: (w) => w.engine.status.storageFull = true),
@@ -168,7 +168,7 @@ final screens = <Screen>[
 
   // Settings
   const Screen('settings', route: Routes.settings),
-  for (final page in ['Appearance', themePage, 'Home and chats', chipsPage, swipePage, 'Notifications', 'Sorting', 'OTP', 'Delivery', 'Transactions', 'Sending and SIM', 'Pictures, audio and groups', 'Privacy and security', 'Blocked and clean-up', 'Backup'])
+  for (final page in ['Appearance', themePage, 'Home and chats', chipsPage, swipePage, 'Notifications', buttonsPage, 'Sorting', 'OTP', 'Delivery', 'Transactions', 'Sending and SIM', 'Pictures, audio and groups', 'Privacy and security', 'Blocked and clean-up', 'Backup'])
     Screen('settings $page', route: Routes.settingsPage(page)),
   Screen('header sheet', route: Routes.settingsPage('Appearance'), open: taps(['Header'])),
   Screen('motion sheet', route: Routes.settingsPage('Appearance'), open: taps(['Motion'])),

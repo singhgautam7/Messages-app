@@ -2,6 +2,7 @@ import 'package:flutter/material.dart' hide Chip;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:messages/core/channel/api.g.dart';
+import 'package:messages/core/channel/compose.g.dart';
 import 'package:messages/core/channel/money.g.dart';
 import 'package:messages/core/channel/parcels.g.dart';
 import 'package:messages/features/money/money_data.dart';
@@ -182,6 +183,37 @@ void main() {
       await t.tap(find.text('SIM 2'));
       await t.pumpAndSettle();
       await _golden(t, 'sim_sheet.${b.name}');
+    });
+
+    testWidgets('sim_sheet_no_number ${b.name}', (t) async {
+      usePhone(t);
+      await pumpChat(
+        t,
+        engineWith(meeraChat(), info: chat(draft: 'Okay, eat well'), sims: [twoSims.first, Sim(subId: 2, slot: 2, label: 'SIM 2')]),
+        brightness: b,
+      );
+      await typeDraft(t);
+      await t.tap(find.text('SIM 2'));
+      await t.pumpAndSettle();
+      await _golden(t, 'sim_sheet_no_number.${b.name}');
+    });
+
+    testWidgets('share_contact ${b.name}', (t) async {
+      usePhone(t);
+      final e = engineWith(meeraChat(), info: chat(draft: 'Okay, eat well'));
+      when(() => e.compose.pickContact()).thenAnswer(
+        (_) async => ComposeContact(
+          uri: 'content://contact/7',
+          name: 'Ravi Kumar',
+          numbers: [ComposeNumber(number: '+91 90000 00131', label: 'Mobile'), ComposeNumber(number: '080 4000 0101', label: 'Work')],
+        ),
+      );
+      await pumpChat(t, e, brightness: b);
+      await t.tap(find.bySemanticsLabel('Attach'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Contact'));
+      await t.pumpAndSettle();
+      await _golden(t, 'share_contact.${b.name}');
     });
 
     for (final (name, label) in [('message_menu', null), ('message_info', 'Message info'), ('select_text', 'Copy a part')]) {

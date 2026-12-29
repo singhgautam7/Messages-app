@@ -71,7 +71,7 @@ final trek = row(5, 'Weekend trek', 'I will drive', at(13, 5),
     kind: SenderKind.group, color: 4, sims: [], draft: 'I can bring the tent');
 
 final otp = row(6, 'VM-BLUKRT-S', '482913, to pay Rs.1,299 at BlueKart', at(18, 38),
-    kind: SenderKind.letters, color: 4, unread: 1, sims: [], otp: '482913', chip: Chip.otp);
+    kind: SenderKind.letters, color: 4, unread: 1, otp: '482913', chip: Chip.otp);
 final shop = row(7, 'VM-SHOPZY-P', 'Weekend sale: flat 40% off on shoes', at(17, 45),
     kind: SenderKind.letters, color: 0, unread: 1, chip: Chip.promotional);
 final alert = row(8, 'VM-NDMAAL-G', 'Heavy rain likely in your district tonight', at(17, 10),
@@ -172,6 +172,14 @@ Future<void> pumpApp(
     ],
   ));
   if (settled) await settle(t);
+}
+
+/// Scrolls the category row, and only it, to [label] and taps it.
+Future<void> pickTab(WidgetTester t, String label) async {
+  final el = t.element(find.text(label));
+  await Scrollable.of(el).position.ensureVisible(el.renderObject!, alignment: .5);
+  await settle(t, 2);
+  await t.tap(find.text(label));
 }
 
 /// Lets a snackbar's timer run out before the test ends.

@@ -74,7 +74,7 @@ class MoneyStore(
                             m.id, m.fingerprint, row.senderKey, row.address, Senders.header(row.address, row.country).name, m.dateMs, m.subId,
                             MoneyLines.means(row.body), f.amount, f.currency, f.direction?.id, f.status.id, f.instrument.id, f.ending,
                             f.mentions.joinToString(","), f.bank, f.bankHint, f.merchant, f.day, f.dueDay, f.reference, f.balance, f.limit,
-                            f.minDue, f.saysFailed, f.print, f.shape,
+                            f.minDue, f.totalDue, f.saysFailed, f.print, f.shape,
                         ),
                     )
                     gone++
@@ -139,8 +139,9 @@ class MoneyStore(
         val today = today()
         val rows = Ledger.rows(stored, settings)
         val marked = of(Set_.DUE_STATE).mapNotNull { (k, v) -> idOfPrint[k.toLong()]?.let { id -> id to DueState.entries.first { it.id == v.toInt() } } }.toMap()
+        val fixed = dueEdits.keys.mapNotNull { idOfPrint[it.toLong()] }.toSet()
         return Snap(
-            rows, entities.associateBy { it.messageId }, settings, sets, edits, Ledger.upcoming(rows, today, marked),
+            rows, entities.associateBy { it.messageId }, settings, sets, edits, Ledger.upcoming(rows, today, marked, fixed),
             Ledger.gaps(rows).associateBy { it.toId }, stamp, today,
         )
     }

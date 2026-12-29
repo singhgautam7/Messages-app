@@ -2,7 +2,6 @@ package com.grs.sms.data
 
 import android.Manifest
 import android.content.Context
-import android.content.pm.PackageManager
 import android.database.ContentObserver
 import android.net.Uri
 import android.os.Handler
@@ -12,6 +11,7 @@ import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.telephony.PhoneNumberUtils
 import android.telephony.TelephonyManager
 import com.grs.sms.sorting.Senders
+import com.grs.sms.system.Consent
 
 class Contact(val name: String, val photoUri: String?) {
     override fun toString() = "Contact"
@@ -39,7 +39,7 @@ class Contacts(private val context: Context, val keyOf: (String) -> String = sen
     /** By sender key, for those of [addresses] that are saved. */
     @Synchronized
     fun find(addresses: Collection<String>): Map<String, Contact> {
-        if (context.checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+        if (!Consent.allowed(context, Manifest.permission.READ_CONTACTS)) {
             cache = null
             return emptyMap()
         }

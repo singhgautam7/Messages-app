@@ -18,7 +18,7 @@ import 'money_format.dart';
 import 'money_sheets.dart';
 import 'money_widgets.dart';
 
-/// "Group by bank", at the top of the Transactions chip.
+/// "Group by account", at the top of the Transactions chip.
 class MoneyGroupSwitch extends ConsumerWidget {
   const MoneyGroupSwitch({super.key});
 
@@ -32,7 +32,7 @@ class MoneyGroupSwitch extends ConsumerWidget {
       child: Semantics(
         container: true,
         toggled: on,
-        label: 'Group by bank. Shows banks and transactions instead of chats',
+        label: 'Group by account. Shows accounts, cards and transactions instead of chats',
         excludeSemantics: true,
         onTap: () => flip(!on),
         child: InkWell(
@@ -43,7 +43,7 @@ class MoneyGroupSwitch extends ConsumerWidget {
               spacing: MsgSpace.md,
               children: [
                 Icon(Icons.account_balance_outlined, color: theme.colorScheme.onSurfaceVariant),
-                Expanded(child: Text('Group by bank', style: theme.textTheme.titleMedium)),
+                Expanded(child: Text('Group by account', style: theme.textTheme.titleMedium)),
                 Switch(value: on, onChanged: flip),
               ],
             ),
@@ -109,7 +109,15 @@ class MoneyHomeSliver extends ConsumerWidget {
       children: [MsgSectionHeader(title: title, trailing: action, padding: action == null ? const EdgeInsets.only(bottom: MsgSpace.sectionHeaderGap) : EdgeInsets.zero), card],
     );
     Widget banksCard(List<MoneyBank> list) => MsgGroup(
-      children: [for (final b in list) _BankRow(b, key: ValueKey(b.name), soFar: soFar)],
+      // One row per account or card, a bank's own together. "Set bank" once per sender.
+      children: [
+        for (final b in list)
+          for (final (i, a) in b.accounts.indexed)
+            _AccountRow(b, a, key: ValueKey('${b.name}|${a.ending}'), soFar: soFar, setBank: i == 0 && b.header != null),
+        // A sender with no account to show still needs its "Set bank".
+        for (final b in list)
+          if (b.accounts.isEmpty) _AccountRow(b, null, key: ValueKey(b.name), soFar: soFar, setBank: b.header != null),
+      ],
     );
     // A part under the card, with the page's gap over it, so that it takes the gap along when it goes.
     Widget gapped(Widget child) => Padding(padding: const EdgeInsets.only(top: MsgSpace.screenMargin), child: child);
@@ -136,7 +144,7 @@ class MoneyHomeSliver extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // While the messages are read, the banks stand under the progress with no heading (board TxParsing).
-            if (banks.isNotEmpty) gapped(soFar ? banksCard(banks) : section('Banks', banksCard(banks))),
+            if (banks.isNotEmpty) gapped(soFar ? banksCard(banks) : section('Accounts and cards', banksCard(banks))),
             if (wallets.isNotEmpty) gapped(section('Wallets and payment senders', banksCard(wallets))),
             if (unknown.isNotEmpty) gapped(section('Unknown senders', banksCard(unknown))),
           ],
@@ -347,39 +355,56 @@ class _Reading extends StatelessWidget {
   }
 }
 
-class _BankRow extends StatelessWidget {
-  const _BankRow(this.bank, {super.key, required this.soFar});
+/// One account or card: its bank and last digits, what kind it is, and its own month.
+class _AccountRow extends StatelessWidget {
+  const _AccountRow(this.bank, this.account, {super.key, required this.soFar, required this.setBank});
   final MoneyBank bank;
-  final bool soFar;
+  final MoneyAccount? account;
+  final bool soFar, setBank;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final endings = [for (final a in bank.accounts) if (a.ending != null) 'XX${a.ending}'];
-    final sub = soFar
-        ? 'So far'
-        : endings.isEmpty
-        ? 'Account not stated'
-        : [...endings.take(3), if (endings.length > 3) '+${endings.length - 3}'].join(', ');
+    final a = account;
+    final ending = a?.ending;
+    final title = a?.name ?? (ending == null ? bank.name : '${bank.name} $ending');
+    final sub = soFar ? 'So far' : (ending == null ? 'Account not stated' : kindWord(a!.kind));
+    final totals = a?.totals ?? bank.totals;
+    // At large text the totals go under the name, so that neither squeezes the other.
+    final large = MediaQuery.textScalerOf(context).scale(14) >= 18;
     final small = theme.textTheme.bodySmall!.copyWith(color: cs.onSurfaceVariant);
     Widget line(String word, bool incoming) => Text.rich(
       TextSpan(
         children: [
           TextSpan(text: '$word ', style: small),
           TextSpan(
-            text: sideText(bank.totals, incoming),
+            text: sideText(totals, incoming),
             style: theme.textTheme.labelLarge!.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
           ),
         ],
       ),
-      textAlign: TextAlign.end,
+      textAlign: large ? TextAlign.start : TextAlign.end,
+    );
+    final figures = AnimatedSwitcher(
+      duration: MsgMotion.levelOf(context) == MotionLevel.off ? Duration.zero : MsgMotion.fast,
+      child: totals.isEmpty
+          ? Text('Nothing this month', style: small)
+          : Column(
+              key: ValueKey(outInText(totals)),
+              crossAxisAlignment: large ? CrossAxisAlignment.start : CrossAxisAlignment.end,
+              children: [line('Out', false), line('In', true)],
+            ),
     );
     return Material(
       type: MaterialType.transparency,
       child: MsgInkWell(
 press: PressKind.row,
-        onTap: () => context.push(Uri(path: '/money/bank', queryParameters: {'name': bank.name}).toString()),
+        onTap: () => context.push(
+          a == null
+              ? Uri(path: '/money/bank', queryParameters: {'name': bank.name}).toString()
+              : Uri(path: '/money/account', queryParameters: {'bank': bank.name, 'ending': ?ending}).toString(),
+        ),
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 72),
           child: Padding(
@@ -392,9 +417,10 @@ press: PressKind.row,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(bank.name, style: theme.textTheme.titleMedium),
+                      Text(title, style: theme.textTheme.titleMedium),
                       Text(sub, style: small),
-                      if (bank.header != null)
+                      if (large) figures,
+                      if (setBank)
                         TextButton(
                           style: TextButton.styleFrom(padding: EdgeInsets.zero, alignment: Alignment.centerLeft),
                           onPressed: () => showSetBank(context, bank),
@@ -403,16 +429,7 @@ press: PressKind.row,
                     ],
                   ),
                 ),
-                AnimatedSwitcher(
-                  duration: MsgMotion.levelOf(context) == MotionLevel.off ? Duration.zero : MsgMotion.fast,
-                  child: bank.totals.isEmpty
-                      ? Text('Nothing this month', style: small)
-                      : Column(
-                          key: ValueKey(outInText(bank.totals)),
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [line('Out', false), line('In', true)],
-                        ),
-                ),
+                if (!large) figures,
               ],
             ),
           ),

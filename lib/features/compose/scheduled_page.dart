@@ -23,21 +23,42 @@ import '../../shared/widgets/msg_bottom_sheet.dart';
 import '../../shared/widgets/msg_empty_state.dart';
 import '../../shared/widgets/person_avatar.dart';
 import '../../shared/widgets/timed_snackbar.dart';
+import '../home/home_motion.dart';
+import '../library/page.dart';
 import 'compose_api.dart';
 import 'schedule_sheet.dart';
 
 enum _Do { send, time, text, sim, copy, delete }
 
 /// Boards Scheduled, ScheduledEmpty and ScheduledMenu.
-class ScheduledPage extends ConsumerStatefulWidget {
+class ScheduledPage extends StatelessWidget {
   const ScheduledPage({this.now = DateTime.now, super.key});
   final DateTime Function() now;
 
   @override
-  ConsumerState<ScheduledPage> createState() => _ScheduledPageState();
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: Theme.of(context).colorScheme.surface,
+    body: MsgHeaderPage(
+      header: MsgAppBar(
+        showBack: true,
+        title: 'Scheduled',
+        actions: [AppIconButton(icon: Icons.add_rounded, semanticLabel: 'New message', onPressed: () => context.push(Routes.newMessage))],
+      ),
+      body: CustomScrollView(slivers: [MsgHeaderPage.sliverGap(), ScheduledSlivers(now: now)]),
+    ),
+  );
 }
 
-class _ScheduledPageState extends ConsumerState<ScheduledPage> {
+/// The waiting messages as one sliver: this page's list and Home's Scheduled.
+class ScheduledSlivers extends ConsumerStatefulWidget {
+  const ScheduledSlivers({required this.now, super.key});
+  final DateTime Function() now;
+
+  @override
+  ConsumerState<ScheduledSlivers> createState() => _ScheduledSliversState();
+}
+
+class _ScheduledSliversState extends ConsumerState<ScheduledSlivers> {
   late final ComposeApi _api = ref.read(composeApiProvider);
   StreamSubscription<Object>? _events;
   List<ComposeScheduled>? _rows;
@@ -157,111 +178,96 @@ class _ScheduledPageState extends ConsumerState<ScheduledPage> {
     ref.watch(settingProvider('ui.timeFormat'));
     final rows = _rows;
     final muted = theme.textTheme.bodyMedium!.copyWith(color: cs.onSurfaceVariant);
-    return Scaffold(
-      backgroundColor: cs.surface,
-      body: MsgHeaderPage(
-        header: MsgAppBar(
-          showBack: true,
-          title: 'Scheduled',
-          actions: [AppIconButton(icon: Icons.add_rounded, semanticLabel: 'New message', onPressed: () => context.push(Routes.newMessage))],
-        ),
-        body: CustomScrollView(
-          slivers: [
-            MsgHeaderPage.sliverGap(),
-            if (_failed)
-              SliverFillRemaining(
-                hasScrollBody: false,
-                child: MsgEmptyState(
-                  icon: Icons.error_outline_rounded,
-                  title: "Couldn't load",
-                  description: 'Scheduled messages are kept.',
-                  actionLabel: 'Try again',
-                  onAction: _load,
-                ),
-              )
-            else if (rows != null) ...[
-              SliverPadding(
-                padding: rows.isEmpty ? EdgeInsets.zero : const EdgeInsets.symmetric(horizontal: MsgSpace.screenMargin),
-                sliver: DecoratedSliver(
-                  decoration: rows.isEmpty
-                      ? const BoxDecoration()
-                      : BoxDecoration(color: cs.surfaceContainer, borderRadius: MsgShape.cardR, border: Border.all(color: cs.outlineVariant)),
-                  sliver: MsgAnimatedRows<ComposeScheduled>(
-                    rows: rows,
-                    id: (s) => s.id,
-                    empty: const SliverFillRemaining(
-                      hasScrollBody: false,
-                      child: MsgEmptyState(icon: Icons.schedule_rounded, title: 'Nothing scheduled', description: 'Hold Send in any chat to pick a time.'),
-                    ),
-                    row: (s, i, _) {
-                      final when = '${formatScheduled(s.atMs, h24: _h24)}${s.simSlot == null ? '' : ', SIM ${s.simSlot}'}';
-                      final problem = s.errorId != null
-                          ? errorFor(s.errorId).message
-                          : (s.missed ? errorFor('E-58').message : null);
-                      return StaggeredEntrance(
-                        index: i,
-                        animate: _fresh,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(border: i == 0 ? null : Border(top: BorderSide(color: cs.outlineVariant))),
-                          child: Material(
-                            type: MaterialType.transparency,
-                            child: Builder(
-                              builder: (row) => InkWell(
-                                onTap: () => context.push(Routes.chat(s.chatId)),
-                                onLongPress: () {
-                                  MsgHaptics.longPress();
-                                  _menu(s, row);
-                                },
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: MsgSpace.lg, vertical: 10),
-                                  child: Row(
-                                    spacing: MsgSpace.md,
-                                    children: [
-                                      PersonAvatar(senderKey: s.title, colorIndex: s.colorSeed, name: s.title, size: 40),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Text(s.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.titleMedium!.copyWith(fontWeight: FontWeight.w600)),
-                                            // Edited text, time, SIM or a problem cross-fades.
-                                            MsgReveal(
-                                              alignment: Alignment.topLeft,
-                                              child: Text(s.text, key: ValueKey(s.text), maxLines: 2, overflow: TextOverflow.ellipsis, style: muted),
-                                            ),
-                                            MsgReveal(
-                                              alignment: Alignment.topLeft,
-                                              child: Text(when, key: ValueKey(when), style: theme.textTheme.bodyMedium!.copyWith(color: cs.primary, fontWeight: FontWeight.w600)),
-                                            ),
-                                            MsgReveal(
-                                              alignment: Alignment.topLeft,
-                                              child: problem == null
-                                                  ? const SizedBox.shrink(key: ValueKey('fine'))
-                                                  : Text(problem, key: ValueKey(problem), style: theme.textTheme.bodySmall!.copyWith(color: cs.error, fontWeight: FontWeight.w600)),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ],
-                                  ),
+    return SliverMainAxisGroup(
+      slivers: [
+        if (_failed)
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: SlideIn(
+              child: MsgEmptyState(
+                icon: Icons.error_outline_rounded,
+                title: "Couldn't load",
+                description: 'Scheduled messages are kept.',
+                actionLabel: 'Try again',
+                onAction: _load,
+              ),
+            ),
+          )
+        else if (rows != null) ...[
+          MsgAnimatedRows<ComposeScheduled>(
+            rows: rows,
+            id: (s) => s.id,
+            empty: const SliverFillRemaining(
+              hasScrollBody: false,
+              child: SlideIn(
+                child: MsgEmptyState(icon: Icons.schedule_rounded, title: 'Nothing scheduled', description: 'Hold Send in any chat to pick a time.'),
+              ),
+            ),
+            row: (s, i, count) {
+              final when = '${formatScheduled(s.atMs, h24: _h24)}${s.simSlot == null ? '' : ', SIM ${s.simSlot}'}';
+              final problem = s.errorId != null
+                  ? errorFor(s.errorId).message
+                  : (s.missed ? errorFor('E-58').message : null);
+              return SlideIn(
+                child: StaggeredEntrance(
+                  index: i,
+                  animate: _fresh,
+                  child: CardSlice(
+                    first: i == 0,
+                    last: i == count - 1,
+                    child: Builder(
+                      builder: (row) => InkWell(
+                        onTap: () => context.push(Routes.chat(s.chatId)),
+                        onLongPress: () {
+                          MsgHaptics.longPress();
+                          _menu(s, row);
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: MsgSpace.lg, vertical: 10),
+                          child: Row(
+                            spacing: MsgSpace.md,
+                            children: [
+                              PersonAvatar(senderKey: s.title, colorIndex: s.colorSeed, name: s.title, size: 40),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(s.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.titleMedium!.copyWith(fontWeight: FontWeight.w600)),
+                                    // Edited text, time, SIM or a problem cross-fades.
+                                    MsgReveal(
+                                      alignment: Alignment.topLeft,
+                                      child: Text(s.text, key: ValueKey(s.text), maxLines: 2, overflow: TextOverflow.ellipsis, style: muted),
+                                    ),
+                                    MsgReveal(
+                                      alignment: Alignment.topLeft,
+                                      child: Text(when, key: ValueKey(when), style: theme.textTheme.bodyMedium!.copyWith(color: cs.primary, fontWeight: FontWeight.w600)),
+                                    ),
+                                    MsgReveal(
+                                      alignment: Alignment.topLeft,
+                                      child: problem == null
+                                          ? const SizedBox.shrink(key: ValueKey('fine'))
+                                          : Text(problem, key: ValueKey(problem), style: theme.textTheme.bodySmall!.copyWith(color: cs.error, fontWeight: FontWeight.w600)),
+                                    ),
+                                  ],
                                 ),
                               ),
-                            ),
+                            ],
                           ),
                         ),
-                      );
-                    },
+                      ),
+                    ),
                   ),
                 ),
-              ),
-              if (rows.isNotEmpty)
-                const SliverPadding(
-                  padding: EdgeInsets.all(MsgSpace.screenMargin),
-                  sliver: SliverToBoxAdapter(child: MsgInfoLine(text: 'The phone must be on and have signal at that time.')),
-                ),
-            ],
-          ],
-        ),
-      ),
+              );
+            },
+          ),
+          if (rows.isNotEmpty)
+            const SliverPadding(
+              padding: EdgeInsets.all(MsgSpace.screenMargin),
+              sliver: SliverToBoxAdapter(child: MsgInfoLine(text: 'The phone must be on and have signal at that time.')),
+            ),
+        ],
+      ],
     );
   }
 }

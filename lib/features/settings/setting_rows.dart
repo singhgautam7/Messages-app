@@ -148,7 +148,7 @@ class SettingRow extends ConsumerWidget {
         );
         if (t != null) write(t.hour * 60 + t.minute);
       case SettingType.order:
-        context.push(Routes.settingsPage(chipsPage));
+        context.push(Routes.settingsPage(builtScreens[def.key]!));
       case SettingType.screen || SettingType.action:
         final act = settingAction(def.key);
         if (act != null) return act(context, ref);

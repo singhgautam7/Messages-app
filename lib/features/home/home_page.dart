@@ -16,6 +16,7 @@ import '../../core/motion/motion.dart';
 import '../../core/settings/settings_store.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/msg_icons.dart';
+import '../../shared/widgets/app_button.dart';
 import '../../shared/widgets/app_icon_button.dart';
 import '../../shared/widgets/msg_app_bar.dart';
 import '../../shared/widgets/msg_extended_fab.dart';
@@ -25,9 +26,11 @@ import '../safety/about_page.dart' show AppIcon;
 import 'chat_tile.dart';
 import 'chip_bar.dart';
 import 'first_card.dart';
+import 'folders.dart';
 import 'home_motion.dart';
 import 'home_providers.dart';
 import 'home_states.dart';
+import 'home_tab.dart';
 import 'profile_sheet.dart';
 import 'selection.dart';
 import 'swipe_row.dart';
@@ -98,7 +101,7 @@ class _HomePageState extends ConsumerState<HomePage> with SingleTickerProviderSt
   Future<void> _launch() async {
     final launch = await ref.read(systemApiProvider).takeLaunch();
     if (launch == null || !mounted) return;
-    if (launch.chip != null) _home.select(launch.chip!, tap: false);
+    if (launch.chip != null) _home.select(HomeTab.of(launch.chip!), tap: false);
     if (launch.chatId != null) {
       context.push(Routes.chat(launch.chatId!, messageId: launch.messageId), extra: launch.text);
     } else if (launch.text != null) {
@@ -139,7 +142,7 @@ class _HomePageState extends ConsumerState<HomePage> with SingleTickerProviderSt
     if (await blockChats(context, ref, [for (final r in rows) r.chatId], who)) _home.clearSelection();
   }
 
-  void _slideFrom(Chip before, Chip after) {
+  void _slideFrom(HomeTab before, HomeTab after) {
     final level = MsgMotion.levelOf(context);
     if (level == MotionLevel.off) {
       _slide.value = 0;
@@ -155,15 +158,16 @@ class _HomePageState extends ConsumerState<HomePage> with SingleTickerProviderSt
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(homeProvider.select((s) => s.chip), (before, after) => _slideFrom(before!, after));
-    final chip = ref.watch(homeProvider.select((s) => s.chip));
+    ref.listen(homeProvider.select((s) => s.tab), (before, after) => _slideFrom(before!, after));
+    final tab = ref.watch(homeProvider.select((s) => s.tab));
+    final chip = tab.chip ?? Chip.all;
     final list = ref.watch(homeProvider.select((s) => s.list));
     final counts = ref.watch(homeProvider.select((s) => s.counts));
     final selected = ref.watch(homeProvider.select((s) => s.selected));
     final unreadOnly = ref.watch(homeProvider.select((s) => s.unreadOnly));
     final sorting = ref.watch(importProvider);
     final countLine = ref.watch(settingProvider('home.countLine')) == true;
-    final chips = visibleChips((ref.watch(settingProvider('home.chips')) as List).cast<String>(), counts, chip);
+    final chips = visibleChips((ref.watch(settingProvider('home.chips')) as List).cast<String>(), counts, tab);
     final badges = ref.watch(settingProvider('home.chipBadges')) == true;
     final tall = ref.watch(settingProvider('ui.header')) == 'tall';
     final firstCard = ref.watch(firstCardProvider);
@@ -173,12 +177,14 @@ class _HomePageState extends ConsumerState<HomePage> with SingleTickerProviderSt
       _ => MsgFabPosition.right,
     };
     final selecting = selected.isNotEmpty;
+    // Where Back leads before it leaves the app.
+    final home = chips.contains(HomeTab.all) ? HomeTab.all : chips.firstOrNull ?? tab;
 
     // A chip hidden in Settings gives way to the first one shown; so does the filter with its line.
-    if (!chips.contains(chip) || (unreadOnly && !countLine)) {
+    if (!chips.contains(tab) || (unreadOnly && !countLine)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        if (!chips.contains(chip)) _home.select(chips.first, tap: false);
+        if (!chips.contains(tab)) _home.select(chips.first, tap: false);
         if (!countLine) _home.setUnreadOnly(false);
       });
     }
@@ -198,7 +204,19 @@ class _HomePageState extends ConsumerState<HomePage> with SingleTickerProviderSt
     final count = counts[chip];
 
     Widget? line;
-    if (busy) {
+    if (tab.isFolder) {
+      final (words, page) = folderLine(tab, ref.watch(settingProvider('cleanup.binDays')));
+      line = CountLine(
+        text: words,
+        action: AppButton(
+          label: 'Manage',
+          type: AppButtonType.text,
+          height: 48,
+          horizontalPadding: MsgSpace.xs,
+          onPressed: () => context.push(page),
+        ),
+      );
+    } else if (busy) {
       line = CountLine(
         text: 'Sorting older messages, ${formatCount(sorting.$1)} of ${formatCount(sorting.$2)}',
         progress: sorting.$1 / sorting.$2,
@@ -262,14 +280,23 @@ class _HomePageState extends ConsumerState<HomePage> with SingleTickerProviderSt
     );
 
     // The card takes the count line's place until it is closed (board HomeFirstCard).
-    final head = !busy && !selecting && rows.isNotEmpty && firstCard ? const FirstCard() : line;
-    final extra = chipUi(chip);
-    final instead = extra?.instead?.call(context, ref);
+    final head = !tab.isFolder && !busy && !selecting && rows.isNotEmpty && firstCard ? const FirstCard() : line;
+    final extra = tab.isFolder ? null : chipUi(chip);
+    final instead = tab.isFolder
+        ? [folderSliver(tab, now: ref.read(clockProvider))]
+        : extra?.instead?.call(context, ref);
     final off = MsgMotion.levelOf(context) == MotionLevel.off;
     return PopScope(
-      canPop: !selecting,
+      canPop: !selecting && tab == home,
       onPopInvokedWithResult: (popped, _) {
-        if (!popped) _home.clearSelection();
+        if (popped) return;
+        if (selecting) {
+          _home.clearSelection();
+        } else {
+          _home.select(home, tap: false);
+          // Else the category row, out of sight, would be all that changed.
+          _toTop();
+        }
       },
       child: MsgFabScroll(
         child: Scaffold(
@@ -300,14 +327,14 @@ class _HomePageState extends ConsumerState<HomePage> with SingleTickerProviderSt
                 SliverToBoxAdapter(
                   child: ChipBar(
                     chips: chips,
-                    selected: chip,
+                    selected: tab,
                     counts: counts,
                     badges: badges,
                     onSelected: _home.select,
                   ),
                 ),
                 ...?extra?.above?.call(context, ref),
-                SliverToBoxAdapter(child: MsgReveal(child: head is CountLine && !busy && instead != null ? null : head)),
+                SliverToBoxAdapter(child: MsgReveal(child: head is CountLine && !busy && !tab.isFolder && instead != null ? null : head)),
                 ...instead ?? [content],
                 const SliverToBoxAdapter(child: SizedBox(height: MsgExtendedFab.clearance)),
                 MsgHeaderPage.sliverRoom(),

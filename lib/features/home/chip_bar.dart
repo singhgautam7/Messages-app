@@ -12,6 +12,7 @@ import '../../shared/widgets/msg_chips.dart';
 import '../../shared/widgets/msg_ink_well.dart';
 import '../settings/settings_model.dart' show chipsPage;
 import 'chat_tile.dart' show largeText;
+import 'home_tab.dart';
 
 /// In the order they are offered in; `Chip.values` is the order of the stored ids.
 const chipLabels = {
@@ -38,24 +39,13 @@ const chipIcons = {
   Chip.others: Icons.more_horiz_rounded,
 };
 
-const _chipAbout = {
-  Chip.all: 'Every message from every sender',
-  Chip.personal: 'People you talk to',
-  Chip.transactions: 'Bank and wallet alerts',
-  Chip.bills: 'Bills, recharges and plans',
-  Chip.otp: 'One-time codes',
-  Chip.delivery: 'Parcels and food orders',
-  Chip.promotional: 'Offers and sales',
-  Chip.government: 'Official notices',
-  Chip.others: 'Travel, bookings and the rest',
-};
-
-/// The chips in the setting's order, without the hidden ones. Bills and Government
+/// The tabs in the setting's order, without the hidden ones. Bills and Government
 /// wait for their first message ([counts] not yet read counts as none).
-List<Chip> visibleChips(List<String> order, Map<Chip, ChipCount> counts, Chip current) => [
+List<HomeTab> visibleChips(List<String> order, Map<Chip, ChipCount> counts, HomeTab current) => [
   for (final name in order)
-    if (Chip.values.asNameMap()[name] case final c?)
-      if ((c != Chip.bills && c != Chip.government) || (counts[c]?.totalChats ?? (current == c ? 1 : 0)) > 0) c,
+    if (HomeTab.values.asNameMap()[name] case final t?)
+      if ((t != HomeTab.bills && t != HomeTab.government) || (counts[t.chip]?.totalChats ?? (current == t ? 1 : 0)) > 0)
+        t,
 ];
 
 /// The right end of the row: the category button, and a short soft fade before its disc.
@@ -74,11 +64,11 @@ class ChipBar extends StatefulWidget {
     required this.onSelected,
   });
 
-  final List<Chip> chips;
-  final Chip selected;
+  final List<HomeTab> chips;
+  final HomeTab selected;
   final Map<Chip, ChipCount> counts;
   final bool badges;
-  final ValueChanged<Chip> onSelected;
+  final ValueChanged<HomeTab> onSelected;
 
   @override
   State<ChipBar> createState() => _ChipBarState();
@@ -87,7 +77,7 @@ class ChipBar extends StatefulWidget {
 class _ChipBarState extends State<ChipBar> {
   final _scroll = ScrollController();
   var _keys = _newKeys();
-  static Map<Chip, GlobalKey> _newKeys() => {for (final c in Chip.values) c: GlobalKey()};
+  static Map<HomeTab, GlobalKey> _newKeys() => {for (final c in HomeTab.values) c: GlobalKey()};
 
   @override
   void initState() {
@@ -114,7 +104,7 @@ class _ChipBarState extends State<ChipBar> {
   }
 
   /// Scrolls the row only, never the list under it. It glides, except to where the row starts out ([jump]).
-  void _show(Chip c, {required bool jump}) => WidgetsBinding.instance.addPostFrameCallback((_) {
+  void _show(HomeTab c, {required bool jump}) => WidgetsBinding.instance.addPostFrameCallback((_) {
     if (!mounted) return;
     final box = _keys[c]!.currentContext?.findRenderObject();
     if (box == null || !_scroll.hasClients) return;
@@ -133,7 +123,7 @@ class _ChipBarState extends State<ChipBar> {
   });
 
   Future<void> _sheet() async {
-    final picked = await showMsgSheet<Chip>(
+    final picked = await showMsgSheet<HomeTab>(
       context,
       builder: (_) => CategorySheet(chips: widget.chips, selected: widget.selected, counts: widget.counts),
     );
@@ -183,7 +173,7 @@ class _ChipBarState extends State<ChipBar> {
           child: Center(
             child: AppIconButton(
               icon: Icons.menu_rounded,
-              semanticLabel: 'All categories. ${chipLabels[widget.selected]} is selected',
+              semanticLabel: 'All categories. ${widget.selected.label} is selected',
               onPressed: _sheet,
             ),
           ),
@@ -192,19 +182,19 @@ class _ChipBarState extends State<ChipBar> {
     );
   }
 
-  Widget _chip(Chip c) {
-    final n = widget.counts[c]?.unreadChats ?? 0;
+  Widget _chip(HomeTab c) {
+    final n = widget.counts[c.chip]?.unreadChats ?? 0;
     final badge = widget.badges && n > 0;
     return MsgChip(
       key: _keys[c],
-      label: chipLabels[c]!,
+      label: c.label,
       badge: badge ? '$n' : null,
       plainBadge: true,
       compact: true,
       emphasis: true,
       showCheck: false,
       selected: c == widget.selected,
-      semanticLabel: badge ? '${chipLabels[c]}, $n unread chats' : chipLabels[c],
+      semanticLabel: badge ? '${c.label}, $n unread chats' : c.label,
       onTap: () => widget.onSelected(c),
     );
   }
@@ -213,8 +203,8 @@ class _ChipBarState extends State<ChipBar> {
 /// Every chip with its unread count, the current one marked (board ChipSheet).
 class CategorySheet extends StatelessWidget {
   const CategorySheet({super.key, required this.chips, required this.selected, required this.counts});
-  final List<Chip> chips;
-  final Chip selected;
+  final List<HomeTab> chips;
+  final HomeTab selected;
   final Map<Chip, ChipCount> counts;
 
   @override
@@ -254,12 +244,12 @@ class CategorySheet extends StatelessWidget {
     );
   }
 
-  Widget _row(BuildContext context, Chip c) {
+  Widget _row(BuildContext context, HomeTab c) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final on = c == selected;
     final fg = on ? cs.onPrimaryContainer : cs.onSurface;
-    final n = counts[c]?.unreadChats ?? 0;
+    final n = counts[c.chip]?.unreadChats ?? 0;
     return Semantics(
       button: true,
       selected: on,
@@ -273,14 +263,14 @@ class CategorySheet extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: MsgSpace.lg, vertical: 6),
             child: Row(
               children: [
-                Icon(chipIcons[c], size: 22, color: fg),
+                Icon(c.icon, size: 22, color: fg),
                 const SizedBox(width: MsgSpace.md),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        chipLabels[c]!,
+                        c.label,
                         style: theme.textTheme.titleMedium!.copyWith(
                           fontSize: 16,
                           height: 22 / 16,
@@ -289,7 +279,7 @@ class CategorySheet extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        _chipAbout[c]!,
+                        c.about,
                         style: theme.textTheme.bodySmall!.copyWith(fontSize: 12, color: on ? fg : cs.onSurfaceVariant),
                       ),
                     ],
@@ -309,9 +299,12 @@ class CategorySheet extends StatelessWidget {
 }
 
 /// "2 unread out of 5 total" (nothing when all are read) with Unread only; the sorting line while older messages
-/// are sorted.
+/// are sorted; what a folder holds, with its [action].
 class CountLine extends StatelessWidget {
-  const CountLine({super.key, this.text, this.unreadOnly, this.onUnreadOnly, this.progress});
+  const CountLine({super.key, this.text, this.unreadOnly, this.onUnreadOnly, this.progress, this.action});
+
+  /// At the far end, in place of the filter.
+  final Widget? action;
   /// Null when there is nothing to say: every chat is read.
   final String? text;
 
@@ -339,32 +332,34 @@ class CountLine extends StatelessWidget {
     );
     final filter = unreadOnly == null
         ? null
-        : MsgChip(
+        : _Quiet(child: MsgChip(
             label: 'Unread only',
             compact: true,
             showCheck: false,
             selected: unreadOnly!,
             semanticLabel: 'Show unread only',
             onTap: () => onUnreadOnly!(!unreadOnly!),
-          );
+          ));
+    final end = action ?? filter;
     final large = largeText(context);
     final row = ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 48),
       child: Padding(
-        padding: const EdgeInsets.only(left: MsgSpace.screenMargin, right: MsgSpace.sm),
+        // The end's own side padding makes up the screen margin.
+        padding: EdgeInsets.only(left: MsgSpace.screenMargin, right: action == null ? MsgSpace.sm : MsgSpace.lg),
         child: large
             ? Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: Wrap(
                   spacing: MsgSpace.sm,
                   crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [if (text != null) words, if (filter != null) _Quiet(child: filter)],
+                  children: [if (text != null) words, ?end],
                 ),
               )
             : Row(
                 children: [
                   Expanded(child: words),
-                  if (filter != null) _Quiet(child: filter),
+                  ?end,
                 ],
               ),
       ),

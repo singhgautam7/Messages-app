@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
 
-/// The small SIM mark beside a time: the slot number on that SIM's colour.
+/// The small SIM mark beside a time: "SIM 1" on that SIM's colour.
 class SimBadge extends StatelessWidget {
   const SimBadge(this.slot, {this.large = false, super.key});
   final int slot;
@@ -16,7 +16,8 @@ class SimBadge extends StatelessWidget {
       label: 'SIM $slot',
       excludeSemantics: true,
       child: Container(
-        constraints: BoxConstraints(minWidth: large ? 18 : 14, minHeight: large ? 20 : 16),
+        constraints: BoxConstraints(minHeight: large ? 20 : 16),
+        padding: const EdgeInsets.symmetric(horizontal: 5),
         decoration: BoxDecoration(
           color: bg,
           borderRadius: const BorderRadius.all(Radius.circular(3)).copyWith(topRight: const Radius.circular(5)),
@@ -25,7 +26,7 @@ class SimBadge extends StatelessWidget {
           widthFactor: 1,
           heightFactor: 1,
           child: Text(
-            '$slot',
+            'SIM $slot',
             style: Theme.of(context).textTheme.labelSmall!.copyWith(
               fontSize: 11,
               height: 14 / 11,

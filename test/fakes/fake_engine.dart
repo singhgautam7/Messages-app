@@ -76,8 +76,12 @@ class FakeEngine {
     when(() => chats.listed(any(), any(), any())).thenAnswer((_) async => ChatPage(rows: []));
     when(chats.libraryCounts)
         .thenAnswer((_) async => LibraryCounts(drafts: 0, scheduled: 0, starred: 0, archived: 0, spam: 0, blocked: 0, bin: 0));
-    when(() => chats.analytics(any(), any()))
-        .thenAnswer((_) async => Analytics(days: [], chips: [], codes: 0, parcels: 0, late: 0, top: []));
+    when(() => chats.analytics(any(), any(), any(), any(), any(), any())).thenAnswer(
+      (_) async => Analytics(
+        days: [], chips: [], codes: 0, parcels: 0, late: 0, top: [], //
+        received: 0, sent: 0, unread: 0, scams: 0, media: 0, hours: List.filled(24, 0), weekdays: List.filled(7, 0),
+      ),
+    );
     when(() => chats.senders(any())).thenAnswer((_) async => []);
     when(chats.searchHistory).thenAnswer((_) async => []);
     when(() => chats.addSearch(any())).thenAnswer((_) async {});

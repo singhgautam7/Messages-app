@@ -61,6 +61,23 @@ class SystemTest {
         assertEquals(8, s.int("delivery.hideFood"))
     }
 
+    @Test fun settingsKeepAnOrder() {
+        val s = Settings(app)
+        val all = listOf("copy", "reply", "details", "delivered", "read", "delete", "block")
+        assertEquals(all, s.order("notify.buttons"))
+        val mine = listOf("delete", "-reply", "copy", "details", "delivered", "read", "block")
+        for (bad in listOf(all - "copy", all + "copy", all - "copy" + "read", all - "copy" + "open", all.map { "-$it" }, "copy")) {
+            assertFalse("$bad", s.set("notify.buttons", bad))
+        }
+        assertTrue(s.set("notify.buttons", mine))
+        assertEquals(mine, Settings(app).getAll()["notify.buttons"])
+        assertEquals(mine - "-reply", Settings(app).order("notify.buttons"))
+        assertTrue(s.set("notify.buttons", org.json.JSONArray(all.reversed())))
+        assertEquals(all.reversed(), s.order("notify.buttons"))
+        prefs().edit().putString("notify.buttons", "copy,nonsense").commit()
+        assertEquals(all, s.order("notify.buttons"))
+    }
+
     @Test fun settingsSurviveDamageAndReset() = runBlocking {
         val s = Settings(app)
         prefs().edit().putString("money.reminderTime", "noon").putString("send.late", "never").commit()

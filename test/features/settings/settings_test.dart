@@ -1,3 +1,4 @@
+import 'package:messages/features/safety/about_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,6 +11,7 @@ import 'package:messages/core/settings/setting_def.dart';
 import 'package:messages/app/router.dart';
 import 'package:messages/app/routes.dart';
 import 'package:messages/core/channel/safety.g.dart';
+import 'package:messages/core/data/apis.dart';
 import 'package:messages/core/settings/settings_store.dart';
 import 'package:messages/features/settings/settings_model.dart';
 import 'package:messages/features/setup/welcome_tour.dart';
@@ -23,6 +25,17 @@ import 'support.dart';
 
 class _Rules extends Mock implements RulesApi {}
 
+/// Keeps what is written to the engine.
+class _Writes extends FakeSettingsApi {
+  final sets = <String, Object?>{};
+
+  @override
+  Future<bool> set(String key, Object? value) async {
+    sets[key] = value;
+    return true;
+  }
+}
+
 void main() {
   testWidgets('every shown row is on exactly one page and found by search', (t) async {
     final shown = <String>[];
@@ -35,7 +48,7 @@ void main() {
       expect(catalog.search(d.label), contains(d), reason: d.key);
     }
     // Every page is reachable from the index or a built screen.
-    final index = [for (final g in settingsIndex.values) ...g.keys];
+    final index = [for (final g in settingsIndex.values) for (final e in g.entries) if (e.value.route == null) e.key];
     expect(pages, unorderedEquals([...index, themePage, swipePage, exportPage]));
   });
 
@@ -52,7 +65,7 @@ void main() {
       ],
       swipePage: ['Swipe right', 'Swipe left'],
       'Notifications': [
-        'Personal', 'OTP', 'Transactions', 'Bills', 'Delivery', 'Government', 'Promotional', 'Others', 'Rules', //
+        'Personal', 'OTP', 'Transactions', 'Bills', 'Delivery', 'Government', 'Promotional', 'Others', 'Rules', 'Notification buttons', //
         'On the lock screen', 'Show code on lock screen', 'Sound and vibration', 'Check notifications',
       ],
       'Sorting': ['Sender rules', 'Moved messages', 'Scam warnings', 'Sort all messages again'],
@@ -120,6 +133,8 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.bySemanticsLabel(RegExp('profile', caseSensitive: false)));
     await t.pumpAndSettle();
+    await t.ensureVisible(find.text('Settings'));
+    await t.pumpAndSettle();
     await t.tap(find.text('Settings'));
     await t.pumpAndSettle();
     expect(find.text('What Messages sorts'.toUpperCase()), findsOneWidget);
@@ -131,7 +146,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.bySemanticsLabel(RegExp('profile', caseSensitive: false)));
     await t.pumpAndSettle();
-    await t.drag(find.text('Archived'), const Offset(0, -400));
+    await t.ensureVisible(find.text('Backup'));
     await t.pumpAndSettle();
     await t.tap(find.text('Backup'));
     await t.pumpAndSettle();
@@ -264,6 +279,38 @@ void main() {
     expect(find.text('Personal'), findsOneWidget); // the row's value, not a choice
   });
 
+  testWidgets('notification buttons: switching off and dragging are written to the engine', (t) async {
+    final api = _Writes();
+    await app(t, at: Routes.settingsPage('Notifications'), overrides: [settingsApiProvider.overrideWithValue(api)]);
+    await Scrollable.ensureVisible(t.element(find.text('Notification buttons')), alignment: 0.5);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Notification buttons'));
+    await t.pumpAndSettle();
+    expect(find.text('All messages'), findsNWidgets(2));
+
+    Finder inRow(String id, Finder f) => find.descendant(of: find.byKey(ValueKey(id)), matching: f);
+    Future<void> toggle(String id) async {
+      await Scrollable.ensureVisible(t.element(inRow(id, find.byType(Switch))), alignment: 0.5);
+      await t.pumpAndSettle();
+      await t.tap(inRow(id, find.byType(Switch)));
+      await t.pumpAndSettle();
+    }
+
+    await toggle('delete');
+    expect(api.sets['notify.buttons'], ['copy', 'reply', 'details', 'delivered', 'read', '-delete', 'block']);
+    await Scrollable.ensureVisible(t.element(find.byKey(const ValueKey('copy'))), alignment: 0.3);
+    await t.pumpAndSettle();
+    await t.timedDrag(inRow('copy', find.byIcon(Icons.drag_indicator_rounded)), const Offset(0, 90), const Duration(seconds: 1));
+    await t.pumpAndSettle();
+    expect(api.sets['notify.buttons'], ['reply', 'copy', 'details', 'delivered', 'read', '-delete', 'block']);
+
+    for (final id in ['reply', 'copy', 'details', 'delivered', 'read']) {
+      await toggle(id);
+    }
+    expect(t.widget<Switch>(inRow('block', find.byType(Switch))).onChanged, isNull);
+    expect(t.widget<Switch>(inRow('delete', find.byType(Switch))).onChanged, isNotNull);
+  });
+
   testWidgets('search finds restore by "import", the categories by "chips" and the tour by "tour"', (t) async {
     await app(t);
     await t.tap(find.bySemanticsLabel('Search settings'));
@@ -278,6 +325,39 @@ void main() {
       await t.pump(const Duration(milliseconds: 100));
     }
     expect(find.byType(WelcomeTour), findsOneWidget);
+  });
+
+  testWidgets('categories: folders can all be off, one category of messages stays', (t) async {
+    final c = await app(t, at: Routes.settingsPage(chipsPage), overrides: const []);
+    final off = [for (final v in c.read(settingProvider('home.chips')) as List) v == 'all' ? 'all' : '-${'$v'.replaceFirst('-', '')}'];
+    await c.read(settingsProvider.notifier).setSetting('home.chips', off..[off.length - 1] = 'bin');
+    await t.pumpAndSettle();
+    Switch of(String id) =>
+        t.widget<Switch>(find.descendant(of: find.byKey(ValueKey(id)), matching: find.byType(Switch), skipOffstage: false));
+    expect(of('all').onChanged, isNull);
+    expect(of('bin').onChanged, isNotNull);
+    expect(of('archived').onChanged, isNotNull);
+  });
+
+  testWidgets('About, Licences and the rest are found by search and open', (t) async {
+    for (final (query, name) in [
+      ('license', 'Licences'),
+      ('licence', 'Licences'),
+      ('privacy', 'Privacy policy'),
+      ('version', 'About'),
+      ('whats new', 'About'),
+      ('feedback', 'Feedback'),
+    ]) {
+      expect(pagesFor(query).map((e) => e.key), contains(name), reason: query);
+    }
+    await app(t, overrides: FakeSafety().overrides);
+    await t.tap(find.bySemanticsLabel('Search settings'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), 'license');
+    await t.pumpAndSettle();
+    await t.tap(find.text('Licences'));
+    await t.pumpAndSettle();
+    expect(find.byType(TextPage), findsOneWidget);
   });
 
   testWidgets('search finds an export switch and opens the export page with it marked', (t) async {

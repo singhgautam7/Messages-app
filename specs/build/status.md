@@ -1,9 +1,9 @@
 # Status
 
-Updated 24 Dec 2026. Pick the work up from here.
+Updated 29 Dec 2026. Pick the work up from here.
 
 ## State
-Every phase of the plan is built and on main. Tests: 952 Flutter, 226 app, 149 engine (2 of them skipped), none fail. Release APK 11.8 MB, permissions match `permissions-release.txt`, no INTERNET.
+Every phase of the plan is built and on main. 1.1.0 (the owner's list of 29 Dec 2026, D61 to D72) is built and on main, not yet on the phone. Tests: 1,013 Flutter, 245 app, 152 engine (2 of them skipped), none fail. Release APK 11.9 MB, permissions match `permissions-release.txt`, no INTERNET.
 Reviewed twice by somebody who wrote none of the code. All 15 findings are fixed.
 
 | Part | Result on texts nobody had seen | Target |
@@ -16,10 +16,26 @@ More tuning on examples has stopped helping either. The two misses are the owner
 
 ## Waiting for the owner
 1. Accept D40 and D41, or ask for another method. Confirm D37 (a shop's text that only names the courier asks "Same parcel?") and D42 (Android, not the app, decides whether a locked phone shows whole texts).
-2. Release key (D5): step 1 of `phone-test.md`, before the app is first installed on the phone. After it, build again.
+2. The release key exists. A phone that has a build signed with the debug key refuses the new one: back up in the app, uninstall, install.
 3. Speed gate and `phone-test.md` on the phone, 40 steps.
-4. Upload the video as Unlisted and paste its link: `play-console-steps.md`. If a screen in it changes after the phone test, run `tool/emulator/permission_video.sh` again.
+4. Record the permission video again, setup changed (`tool/emulator/permission_video.sh` is updated, not run). Upload it as Unlisted and paste its link: `play-console-steps.md`. If a screen in it changes after the phone test, run `tool/emulator/permission_video.sh` again.
 5. A tap on a scheduled text opens its chat, and a long press opens its menu. The study says a tap edits it. Keep or change.
+
+6. D68 (one Contact entry, then text or card) and D69 (no `READ_PHONE_NUMBERS`).
+
+## Seen on Android 16, 29 Dec 2026, release build, 23,000 invented texts
+- Updating 1.0.0 to 1.1.0: a pin is kept, a refund shows its own amount, the bill takes the new total, one row for each card.
+- A fresh install: nothing is allowed before the tap, a no to Contacts and Phone holds after the role, the microphone is not shown as allowed, and a text still goes out.
+- Home: Recycle bin last and without swipes, Back to All. The profile sheet and Back to it. Analytics and its filters. What's new.
+- A contact shared as text, on a network without MMS.
+- Notifications: Delete and Undo on every kind, also with the app killed, a new message while Undo shows, and the bin off (gone after a minute). A changed order and a hidden button. The copy icon on a collapsed code at 360 and 411 dp.
+- Not seen: two SIMs, a contact card sent as MMS, the first frames of the tour on a phone.
+
+## Limits of 1.1.0
+- A refund with a total due is read in English wording only.
+- A debit and a credit card of one bank with the same last digits share a row.
+- Without the Phone permission a phone with two SIMs sends from its default SIM only.
+- With the app lock on or the bin off, Delete on a notification closes the shade, so Undo is seen only after opening it again.
 
 ## Seen on emulators, 24 Dec 2026
 - Android 10, 11, 16: role, receiving with the app dead, code, bank, person and parcel notifications.

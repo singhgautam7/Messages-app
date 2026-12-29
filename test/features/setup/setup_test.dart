@@ -22,6 +22,8 @@ FakeEngine _noRole({bool was = false}) {
     ..isDefault = false
     ..wasDefault = was;
   when(e.system.requestRole).thenAnswer((_) async => false);
+  when(() => e.system.declinePermission(any())).thenAnswer((_) async {});
+  when(() => e.system.requestPermission(any())).thenAnswer((_) async => false);
   return e;
 }
 
@@ -46,6 +48,7 @@ void main() {
     testWidgets('first run $mode', (t) async {
       final e = _noRole();
       e.status
+        ..contacts = false
         ..phone = false
         ..notifications = false;
       await pumpApp(t, e, prefs: {'ui.theme': mode});
@@ -62,14 +65,14 @@ void main() {
       await _tap(t, 'Get started');
       await golden('before_switch');
       await _tap(t, 'Done, continue');
+      await golden('setup_permissions');
+      await _tap(t, 'Continue');
       await golden('make_default');
       await _tap(t, 'Set as default');
       await golden('default_refused');
       await _tap(t, 'Not now');
       _grant(e);
       await _tap(t, 'Set as default');
-      await golden('setup_permissions');
-      await _tap(t, 'Continue');
       await golden('terms');
       // Nothing until all three are ticked.
       await _tap(t, 'Agree and continue');
@@ -108,6 +111,66 @@ void main() {
     expect(find.text('One last thing'), findsOneWidget);
   });
 
+  testWidgets('permissions come before the role, and Back walks the same way', (t) async {
+    final e = _noRole();
+    await pumpApp(t, e, prefs: {'setup.step': 1});
+    await _tap(t, 'Done, continue');
+    expect(find.text('Three permissions'), findsOneWidget);
+    await _tap(t, 'Continue');
+    expect(find.text('Make Messages your SMS app'), findsOneWidget);
+    for (final title in ['Three permissions', 'Before you switch']) {
+      await t.binding.handlePopRoute();
+      await settle(t);
+      expect(find.text(title), findsOneWidget);
+    }
+  });
+
+  testWidgets('a restart at every step lands on a page that goes on', (t) async {
+    const pages = {
+      0: ('Every SMS, in its place', 'One last thing'),
+      1: ('Before you switch', 'One last thing'),
+      2: ('Make Messages your SMS app', 'One last thing'),
+      3: ('Three permissions', 'One last thing'),
+      4: ('Make Messages your SMS app', 'One last thing'),
+    };
+    for (final MapEntry(key: step, value: (without, with_)) in pages.entries) {
+      for (final role in [false, true]) {
+        await t.pumpWidget(const SizedBox());
+        await pumpApp(t, role ? sampleEngine() : _noRole(), prefs: {'setup.step': step});
+        expect(find.text(role ? with_ : without), findsOneWidget, reason: 'step $step, role $role');
+      }
+    }
+    // The role given some other way while the permissions page shows.
+    final e = _noRole();
+    await t.pumpWidget(const SizedBox());
+    await pumpApp(t, e, prefs: {'setup.step': 3});
+    e.status.isDefault = true;
+    e.emit(StatusEvent(reason: 'role'));
+    await settle(t);
+    expect(find.text('One last thing'), findsOneWidget);
+  });
+
+  testWidgets('Continue declines what was skipped and asks for notifications once', (t) async {
+    final e = _noRole();
+    e.status
+      ..contacts = false
+      ..phone = true
+      ..microphone = false
+      ..notifications = false;
+    await pumpApp(t, e, prefs: {'setup.step': 3});
+    await _tap(t, 'Continue');
+    verify(() => e.system.declinePermission(Permission.contacts)).called(1);
+    verify(() => e.system.declinePermission(Permission.microphone)).called(1);
+    verifyNever(() => e.system.declinePermission(Permission.phone));
+    verifyNever(() => e.system.declinePermission(Permission.notifications));
+    verify(() => e.system.requestPermission(Permission.notifications)).called(1);
+    expect(find.text('Make Messages your SMS app'), findsOneWidget);
+    await t.binding.handlePopRoute();
+    await settle(t);
+    await _tap(t, 'Continue');
+    verifyNever(() => e.system.requestPermission(any()));
+  });
+
   testWidgets('whoever already had the role sees Home', (t) async {
     await pumpApp(t, sampleEngine());
     expect(find.text('Meera'), findsOneWidget);
@@ -125,17 +188,23 @@ void main() {
       await welcome(t, 'expressive');
       await t.pump(const Duration(seconds: 1));
       Animation<double> of(int page) => t.widget<TourScene>(find.byWidgetPredicate((w) => w is TourScene && w.page == page)).t;
-      expect((of(0) as AnimationController).value, closeTo(1 / 8, .03));
+      expect((of(0) as AnimationController).value, closeTo(tourStart + 1 / 8, .03));
       expect(t.binding.hasScheduledFrame, isTrue);
 
-      // Half way through a swipe nothing plays, and the page coming in waits at its start.
+      // A swipe that has not reached the next page: nothing plays, and that page shows its first elements.
       final drag = await t.startGesture(t.getCenter(find.byType(PageView)));
       await drag.moveBy(const Offset(-40, 0));
-      await drag.moveBy(const Offset(-160, 0));
+      await drag.moveBy(const Offset(-60, 0));
       await t.pump();
       expect((of(0) as AnimationController).isAnimating, isFalse);
-      expect(of(1).value, 0);
-      await drag.moveBy(const Offset(-60, 0));
+      expect(of(1).value, tourStart);
+      final held = of(0).value;
+      // Past half way it is the current one and plays at once. The one left keeps its picture.
+      await drag.moveBy(const Offset(-160, 0));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 100));
+      expect((of(1) as AnimationController).isAnimating, isTrue);
+      expect(of(0).value, held);
       await drag.up();
       await settle(t, 30);
       expect((of(1) as AnimationController).isAnimating, isTrue);
@@ -234,6 +303,41 @@ void main() {
       expect(find.byType(WelcomeTour), findsNothing);
     });
   }
+
+  testWidgets('no page of the tour is ever empty for long', (t) async {
+    await pumpApp(t, _noRole(), prefs: {'ui.motion': 'expressive'}, settled: false);
+    await t.pump();
+    await t.pump();
+    for (var page = 0; page < tourPages.length; page++) {
+      final scene = find.byWidgetPredicate((w) => w is TourScene && w.page == page);
+      final loop = t.widget<TourScene>(scene).t as AnimationController;
+      // The elements themselves, not what fades inside them.
+      final fades = find.descendant(of: scene, matching: find.byType(FadeTransition)).evaluate().where((e) {
+        var inner = false;
+        e.visitAncestorElements((a) {
+          inner = a.widget is FadeTransition;
+          return !inner && a.widget is! TourScene;
+        });
+        return !inner;
+      }).map((e) => (e.widget as FadeTransition).opacity).toList();
+      var empty = 0;
+      // One round at 100 ms marks, and into the next.
+      final marks = [for (var v = tourStart; v < tourEnd; v += .1 / 8) v, tourEnd, tourStart];
+      for (final v in marks) {
+        loop.value = v;
+        empty = fades.any((o) => o.value >= .1) ? 0 : empty + 1;
+        expect(empty, lessThanOrEqualTo(2), reason: 'page $page at $v');
+      }
+      expect((loop..value = tourStart).isAnimating, isFalse);
+      expect(fades.any((o) => o.value > .5), isTrue, reason: 'page $page starts with something there');
+      if (page < tourPages.length - 1) {
+        await t.tap(find.text('Next'));
+        for (var f = 0; f < 12; f++) {
+          await t.pump(const Duration(milliseconds: 50));
+        }
+      }
+    }
+  });
 
   testWidgets('the loop half way: page 1 at 1.6 s, page 4 at 3 s', (t) async {
     await pumpApp(t, _noRole(), prefs: {'ui.motion': 'expressive'}, settled: false);

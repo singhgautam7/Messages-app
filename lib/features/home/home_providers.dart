@@ -8,6 +8,7 @@ import '../../core/data/apis.dart';
 import '../../core/data/events.dart';
 import '../../core/errors/error_table.dart';
 import '../../core/settings/settings_store.dart';
+import 'home_tab.dart';
 
 /// "Now" for row dates; tests pin it.
 final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
@@ -47,13 +48,16 @@ class ChatList {
 
 class HomeState {
   HomeState({
-    required this.chip,
+    required this.tab,
     this.unreadOnly = false,
     this.lists = const {},
     this.counts = const {},
     this.selected = const {},
   });
-  final Chip chip;
+  final HomeTab tab;
+
+  /// The category of [tab]; a folder counts as All.
+  Chip get chip => tab.chip ?? Chip.all;
   final bool unreadOnly;
   final Map<ListKey, ChatList> lists;
   final Map<Chip, ChipCount> counts;
@@ -63,13 +67,13 @@ class HomeState {
   ChatList get list => lists[key] ?? ChatList();
 
   HomeState copyWith({
-    Chip? chip,
+    HomeTab? tab,
     bool? unreadOnly,
     Map<ListKey, ChatList>? lists,
     Map<Chip, ChipCount>? counts,
     Set<int>? selected,
   }) => HomeState(
-    chip: chip ?? this.chip,
+    tab: tab ?? this.tab,
     unreadOnly: unreadOnly ?? this.unreadOnly,
     lists: lists ?? this.lists,
     counts: counts ?? this.counts,
@@ -121,14 +125,17 @@ class HomeController extends Notifier<HomeState> {
     final chip = Chip.values.asNameMap()[open] ?? Chip.all;
     // Asked before the first frame is on screen.
     Future.microtask(reload);
-    return HomeState(chip: chip);
+    return HomeState(tab: HomeTab.of(chip));
   }
 
   /// Reads the shown list and the counts again.
   void reload() {
     if (_disposed) return;
-    _refresh.add(state.key);
-    _pump(state.key);
+    // A folder reads its own list.
+    if (!state.tab.isFolder) {
+      _refresh.add(state.key);
+      _pump(state.key);
+    }
     _readCounts();
   }
 
@@ -197,12 +204,12 @@ class HomeController extends Notifier<HomeState> {
     }
   }
 
-  /// [tap] times the switch until [shown].
-  void select(Chip chip, {bool tap = true}) {
-    if (chip == state.chip) return;
-    if (tap) _tap = Stopwatch()..start();
-    state = state.copyWith(chip: chip, selected: const {});
-    ref.read(prefsProvider).setString(_lastChipKey, chip.name);
+  /// [tap] times the switch until [shown]. A folder is not remembered as the last one.
+  void select(HomeTab tab, {bool tap = true}) {
+    if (tab == state.tab) return;
+    _tap = tap && !tab.isFolder ? (Stopwatch()..start()) : null;
+    state = state.copyWith(tab: tab, selected: const {});
+    if (!tab.isFolder) ref.read(prefsProvider).setString(_lastChipKey, tab.name);
     reload();
   }
 

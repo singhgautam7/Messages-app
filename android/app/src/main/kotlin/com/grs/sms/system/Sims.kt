@@ -3,7 +3,6 @@ package com.grs.sms.system
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
-import android.content.pm.PackageManager
 import android.icu.util.TimeZone
 import android.os.Build
 import android.telephony.SmsManager
@@ -16,21 +15,44 @@ import java.util.Locale
 enum class SimState { READY, PIN, ABSENT, OTHER }
 
 class Sims(private val context: Context) {
-    /** By slot. Empty without the phone permission. */
-    fun active(): List<SimInfo> = infos().map {
+    private val allowed get() = Consent.allowed(context, Manifest.permission.READ_PHONE_STATE)
+
+    /** By slot. Without the phone permission only the one Android sends from, so that sending still works. */
+    fun active(): List<SimInfo> = if (!allowed) listOfNotNull(unnamed()) else infos().map {
         val slot = it.simSlotIndex + 1
-        @Suppress("DEPRECATION")
-        val number = it.number?.ifBlank { null }
-        SimInfo(it.subscriptionId, slot, it.displayName?.toString()?.ifBlank { null } ?: "SIM $slot", number)
+        SimInfo(it.subscriptionId, slot, it.displayName?.toString()?.ifBlank { null } ?: "SIM $slot", number(it))
     }.sortedBy { it.slot }
 
-    @SuppressLint("MissingPermission")
-    private fun infos(): List<SubscriptionInfo> {
-        if (context.checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) return emptyList()
-        return runCatching {
-            context.getSystemService(SubscriptionManager::class.java)?.activeSubscriptionInfoList
-        }.getOrNull().orEmpty()
+    /** What any app may know. With two SIMs and no default for texts, the phone's own default. */
+    private fun unnamed(): SimInfo? {
+        val subId = defaultSubId() ?: SubscriptionManager.getDefaultSubscriptionId()
+        val slot = SubscriptionManager.getSlotIndex(subId) + 1
+        return if (slot < 1 || state(slot) == SimState.ABSENT) null else SimInfo(subId, slot, "SIM $slot", typed.getString("$subId", null)?.ifBlank { null })
     }
+
+    /** Whether [subId] is known to be out of the phone. Without the phone permission nobody knows. */
+    fun missing(subId: Int) = allowed && active().let { all -> all.isNotEmpty() && all.none { it.subId == subId } }
+
+    /** Many carriers write no number on the SIM. Then what the network told the phone, then what the user typed. */
+    @Suppress("DEPRECATION")
+    @SuppressLint("MissingPermission", "HardwareIds")
+    private fun number(info: SubscriptionInfo): String? = sequenceOf(
+        { info.number },
+        // Allowed for the SMS app without the phone numbers permission.
+        { context.getSystemService(TelephonyManager::class.java).createForSubscriptionId(info.subscriptionId).line1Number },
+        { typed.getString(info.subscriptionId.toString(), null) },
+    ).firstNotNullOfOrNull { read -> runCatching(read).getOrNull()?.ifBlank { null } }
+
+    private val typed get() = context.getSharedPreferences("sim_numbers", Context.MODE_PRIVATE)
+
+    fun isTyped(subId: Int, number: String?) = !number.isNullOrBlank() && typed.getString(subId.toString(), null) == number
+
+    /** An empty [number] takes it back. */
+    fun setNumber(subId: Int, number: String) = typed.edit().putString(subId.toString(), number.trim()).apply()
+
+    @SuppressLint("MissingPermission")
+    private fun infos(): List<SubscriptionInfo> =
+        runCatching { context.getSystemService(SubscriptionManager::class.java)?.activeSubscriptionInfoList }.getOrNull().orEmpty()
 
     /** Null when the phone asks every time. */
     fun defaultSubId(): Int? = SubscriptionManager.getDefaultSmsSubscriptionId()

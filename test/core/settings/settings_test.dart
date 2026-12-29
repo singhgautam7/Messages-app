@@ -84,7 +84,8 @@ void main() {
       'home.chips': ['personal', 'all', '-otp', '-transactions', 'delivery', 'promotional', 'government', 'others'],
     });
     expect(c.read(settingsProvider)['home.chips'],
-        ['personal', 'all', '-otp', '-transactions', 'bills', 'delivery', 'promotional', 'government', 'others']);
+        ['personal', 'all', '-otp', '-transactions', 'bills', 'delivery', 'promotional', 'government', 'others',
+          '-archived', '-drafts', '-scheduled', '-starred', 'bin']);
   });
 
   test('no removed setting, no em dash', () {
@@ -120,6 +121,13 @@ void main() {
     expect(keys('widget'), isEmpty);
   });
 
+  test("an option's second line is read from \"s\"", () {
+    final options = catalog['notify.buttons'].options;
+    expect(options.firstWhere((o) => o.value == 'delete').sub, 'All messages');
+    expect([for (final o in options) if (o.all) o.value], ['read', 'delete']);
+    expect(catalog['home.chips'].options.first.sub, isNull);
+  });
+
   test('chip order validation', () {
     final d = catalog['home.chips'];
     final all = (d.defaultValue! as List).cast<String>();
@@ -128,6 +136,19 @@ void main() {
     expect(d.isValid([for (final c in all) '-$c']), isFalse);
     expect(d.isValid(all.skip(1).toList()), isFalse);
     expect(d.isValid([...all.skip(1), all.last]), isFalse);
+  });
+
+  test('an order saved before the folders gets them: four hidden, the bin shown and last', () {
+    final d = catalog['home.chips'];
+    final all = (d.defaultValue! as List).cast<String>();
+    final old = all.take(9).toList();
+    const added = ['-archived', '-drafts', '-scheduled', '-starred', 'bin'];
+    expect(d.upgraded(old), [...old, ...added]);
+    final moved = ['others', ...old.take(8)];
+    expect(d.upgraded(moved), [...moved, ...added]);
+    expect(d.isValid(d.upgraded(moved)), isTrue);
+    final saved = ['bin', 'starred', ...old, '-archived', 'drafts', '-scheduled'];
+    expect(d.upgraded(saved), saved);
   });
 
   test('first frame reads the theme and header keys from preferences', () async {
@@ -157,7 +178,7 @@ void main() {
     expect(await n.setSetting('cleanup.binDays', 90), isFalse);
     expect(c.read(settingProvider('cleanup.binDays')), 7);
     expect(await n.setSetting('home.chips', (catalog['home.chips'].defaultValue! as List).reversed.cast<String>().toList()), isTrue);
-    expect(c.read(prefsProvider).getStringList('home.chips')!.first, 'others');
+    expect(c.read(prefsProvider).getStringList('home.chips')!.first, 'bin');
     expect(await n.setSetting('ui.previewLines', 9), isFalse);
     expect(api.sets.keys, ['cleanup.binDays']);
   });

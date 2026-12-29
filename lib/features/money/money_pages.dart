@@ -369,6 +369,13 @@ class MoneyAccountPage extends ConsumerWidget {
       overflow: a == null || picked != null
           ? const []
           : [
+              // Home lists accounts, so the bank's page (all its rows together) is reached from here.
+              if (data!.accounts.length > 1)
+                MsgOverflowItem(
+                  icon: Icons.account_balance_outlined,
+                  label: 'All $bank accounts',
+                  onTap: () => context.push(Uri(path: '/money/bank', queryParameters: {'name': bank}).toString()),
+                ),
               MsgOverflowItem(
                 icon: Icons.edit_rounded,
                 label: 'Rename',

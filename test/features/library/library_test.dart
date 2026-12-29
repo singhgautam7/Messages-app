@@ -156,7 +156,8 @@ void main() {
       'Mark all as read', 'Drafts', 'Archived', 'Spam', 'Blocked contacts', 'Recycle bin', 'Settings', //
       'Permissions', 'Analytics', 'Backup', 'Rate the app', 'Feedback', 'Welcome tour', 'FAQ', 'About',
     ];
-    final ys = [for (final label in order) t.getTopLeft(find.text(label)).dy];
+    // Home's own Recycle bin category is behind the sheet.
+    final ys = [for (final label in order) t.getTopLeft(find.text(label).last).dy];
     expect(ys, [...ys]..sort());
     for (final tile in ['Drafts, 3', 'Scheduled, 1', 'Starred, 3']) {
       expect(find.bySemanticsLabel(tile), findsOneWidget);
@@ -164,15 +165,16 @@ void main() {
   });
 
   testWidgets('tiles and rows open their pages', (t) async {
-    await pumpApp(t, libraryEngine(), height: 891);
+    await pumpApp(t, libraryEngine(), height: 1400);
+    await tap(t, find.bySemanticsLabel('Profile and settings'));
     for (final (label, path) in [
       ('Drafts', Routes.drafts),
       ('Spam', Routes.spam),
       ('Blocked contacts', Routes.blocked),
       ('Welcome tour', Routes.settingsPage('Welcome tour')),
     ]) {
-      await tap(t, find.bySemanticsLabel('Profile and settings'));
-      await tap(t, find.text(label));
+      // Back leaves the sheet open for the next one.
+      await tap(t, find.text(label).last);
       final router = GoRouter.of(t.element(find.byType(Scaffold).last));
       expect(router.routerDelegate.currentConfiguration.last.matchedLocation, Uri.parse(path).toString(), reason: label);
       router.pop();
@@ -184,7 +186,7 @@ void main() {
     testWidgets('the profile sheet grows before it scrolls, folds back and closes ($motion)', (t) async {
       await pumpApp(t, libraryEngine(), prefs: {'ui.motion': motion});
       await tap(t, find.bySemanticsLabel('Profile and settings'));
-      final title = find.text('No account. Everything stays on this phone');
+      final title = find.byIcon(Icons.edit_outlined);
       final part = t.getTopLeft(title).dy;
       double markY() => t.getTopLeft(find.text('Mark all as read')).dy;
       final gap = markY() - part;

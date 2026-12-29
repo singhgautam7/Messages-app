@@ -1,5 +1,6 @@
 package com.grs.sms.notify
 
+import android.app.PendingIntent
 import android.content.Context
 import android.text.SpannableString
 import android.text.Spanned
@@ -25,7 +26,7 @@ internal class Layouts(private val context: Context, codeSize: String = "") {
 
     class Pair(val small: RemoteViews, val big: RemoteViews)
 
-    /** ponytail: a guess at what fits under Android's height limit, not a measurement: tiles go first. */
+    /** ponytail: a guess at what fits under Android's height limit, not a measurement: second lines go first. */
     private fun tight(body: String) = body.length > 160 || context.resources.configuration.fontScale > 1.15f
 
     private fun views(layout: Int) = RemoteViews(context.packageName, layout)
@@ -59,12 +60,20 @@ internal class Layouts(private val context: Context, codeSize: String = "") {
         else -> 20f
     }
 
-    fun otp(code: String, money: MoneyLine?, from: String, body: String, timeMs: Long, note: String?): Pair {
+    fun otp(code: String, money: MoneyLine?, from: String, body: String, timeMs: Long, note: String?, copy: PendingIntent? = null): Pair {
         val wide = code.length <= 6
         val small = views(R.layout.n_otp)
-        small.cells(code, if (wide) R.layout.n_cell else R.layout.n_cell_narrow)
+        // Slimmer beside the copy icon, so the amount and the shop keep their room.
+        small.cells(code, if (wide && copy == null) R.layout.n_cell else R.layout.n_cell_narrow)
         small.text(R.id.amount, money?.amount)
         small.text(R.id.party, money?.party?.let { context.getString(R.string.notify_at, it) } ?: from)
+        // Android shows no buttons on a collapsed notification, so this one is part of the picture.
+        if (copy != null) {
+            small.setViewVisibility(R.id.copy, View.VISIBLE)
+            small.setOnClickPendingIntent(R.id.copy, copy)
+            // A narrow phone has no room for them: the expanded view says them. Invisible, so the icon stays at the end.
+            if (context.resources.configuration.screenWidthDp < 390 || !wide) small.setViewVisibility(R.id.side, View.INVISIBLE)
+        }
         val big = views(R.layout.n_otp_big)
         big.note(note)
         big.cells(code, if (wide && !tight(body)) R.layout.n_cell_big else R.layout.n_cell_big_narrow)
@@ -94,7 +103,6 @@ internal class Layouts(private val context: Context, codeSize: String = "") {
         val big = views(R.layout.n_money_big)
         big.note(note)
         big.tile()
-        big.setViewVisibility(R.id.tile, if (tight(body)) View.GONE else View.VISIBLE)
         big.text(R.id.amount, amount)
         big.text(
             R.id.party,
@@ -124,7 +132,6 @@ internal class Layouts(private val context: Context, codeSize: String = "") {
         val big = views(R.layout.n_parcel_big)
         big.note(note)
         big.common()
-        big.setViewVisibility(R.id.tile, if (tight) View.GONE else View.VISIBLE)
         big.text(R.id.title, line.status)
         big.text(R.id.`when`, listOfNotNull(line.title, line.expected).joinToString(", "))
         big.setViewVisibility(R.id.extras, if (tight) View.GONE else View.VISIBLE)
@@ -152,7 +159,6 @@ internal class Layouts(private val context: Context, codeSize: String = "") {
         val big = views(R.layout.n_scam_big)
         big.note(note)
         big.head()
-        big.setViewVisibility(R.id.tile, if (tight(body)) View.GONE else View.VISIBLE)
         val grey = SpannableString(body)
         val colour = context.getColor(R.color.n_variant)
         LINK.findAll(body).forEach { grey.setSpan(ForegroundColorSpan(colour), it.range.first, it.range.last + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }

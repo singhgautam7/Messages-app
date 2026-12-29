@@ -2,6 +2,7 @@ package com.grs.sms.data
 
 import android.net.Uri
 import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -28,5 +29,14 @@ class ContactPhotoTest {
         assertArrayEquals("large".toByteArray(), f.contacts.photo("$base/7/photo", true))
         assertArrayEquals("small 8".toByteArray(), f.contacts.photo("$base/8/photo", true))
         assertNull(f.contacts.photo("content://sms/1", true))
+    }
+
+    @Test
+    fun noNamesAfterANo() {
+        f.people.people["+919000000012"] = "Asha"
+        com.grs.sms.system.Consent.set(f.context, android.Manifest.permission.READ_CONTACTS, declined = true)
+        assertEquals(emptyMap<String, Contact>(), f.contacts.find(listOf("+919000000012")))
+        com.grs.sms.system.Consent.set(f.context, android.Manifest.permission.READ_CONTACTS, declined = false)
+        assertEquals(1, f.contacts.find(listOf("+919000000012")).size)
     }
 }

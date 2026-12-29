@@ -200,8 +200,7 @@ enum class ComposeSource(val raw: Int) {
   PHOTOS(0),
   CAMERA(1),
   VIDEO(2),
-  FILE(3),
-  CONTACT(4);
+  FILE(3);
 
   companion object {
     private val pigeonValues = values()
@@ -320,6 +319,97 @@ data class ComposePick (
     result = 31 * result + ComposeChannelPigeonUtils.deepHash(this.files)
     result = 31 * result + ComposeChannelPigeonUtils.deepHash(this.errorId)
     result = 31 * result + ComposeChannelPigeonUtils.deepHash(this.args)
+    return result
+  }
+}
+
+/** Generated class from Pigeon that represents data sent in messages. */
+data class ComposeNumber (
+  val number: String,
+  /** "Mobile", "Work" or the user's own word for it. */
+  val label: String
+)
+ {
+  override fun toString() = "ComposeNumber"
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): ComposeNumber {
+      val number = pigeonVar_list[0] as String
+      val label = pigeonVar_list[1] as String
+      return ComposeNumber(number, label)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      number,
+      label,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as ComposeNumber
+    return ComposeChannelPigeonUtils.deepEquals(this.number, other.number) && ComposeChannelPigeonUtils.deepEquals(this.label, other.label)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + ComposeChannelPigeonUtils.deepHash(this.number)
+    result = 31 * result + ComposeChannelPigeonUtils.deepHash(this.label)
+    return result
+  }
+}
+
+/**
+ * A contact picked to be shared. [errorId] set: no contact, and why.
+ *
+ * Generated class from Pigeon that represents data sent in messages.
+ */
+data class ComposeContact (
+  val uri: String,
+  val name: String,
+  val numbers: List<ComposeNumber>,
+  val errorId: String? = null
+)
+ {
+  override fun toString() = "ComposeContact"
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): ComposeContact {
+      val uri = pigeonVar_list[0] as String
+      val name = pigeonVar_list[1] as String
+      val numbers = pigeonVar_list[2] as List<ComposeNumber>
+      val errorId = pigeonVar_list[3] as String?
+      return ComposeContact(uri, name, numbers, errorId)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      uri,
+      name,
+      numbers,
+      errorId,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as ComposeContact
+    return ComposeChannelPigeonUtils.deepEquals(this.uri, other.uri) && ComposeChannelPigeonUtils.deepEquals(this.name, other.name) && ComposeChannelPigeonUtils.deepEquals(this.numbers, other.numbers) && ComposeChannelPigeonUtils.deepEquals(this.errorId, other.errorId)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + ComposeChannelPigeonUtils.deepHash(this.uri)
+    result = 31 * result + ComposeChannelPigeonUtils.deepHash(this.name)
+    result = 31 * result + ComposeChannelPigeonUtils.deepHash(this.numbers)
+    result = 31 * result + ComposeChannelPigeonUtils.deepHash(this.errorId)
     return result
   }
 }
@@ -552,20 +642,30 @@ private open class ComposeChannelPigeonCodec : StandardMessageCodec() {
       }
       133.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          ComposeResult.fromList(it)
+          ComposeNumber.fromList(it)
         }
       }
       134.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          ComposeLimits.fromList(it)
+          ComposeContact.fromList(it)
         }
       }
       135.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          ComposeScheduled.fromList(it)
+          ComposeResult.fromList(it)
         }
       }
       136.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          ComposeLimits.fromList(it)
+        }
+      }
+      137.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          ComposeScheduled.fromList(it)
+        }
+      }
+      138.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
           ComposePlayer.fromList(it)
         }
@@ -591,20 +691,28 @@ private open class ComposeChannelPigeonCodec : StandardMessageCodec() {
         stream.write(132)
         writeValue(stream, value.toList())
       }
-      is ComposeResult -> {
+      is ComposeNumber -> {
         stream.write(133)
         writeValue(stream, value.toList())
       }
-      is ComposeLimits -> {
+      is ComposeContact -> {
         stream.write(134)
         writeValue(stream, value.toList())
       }
-      is ComposeScheduled -> {
+      is ComposeResult -> {
         stream.write(135)
         writeValue(stream, value.toList())
       }
-      is ComposePlayer -> {
+      is ComposeLimits -> {
         stream.write(136)
+        writeValue(stream, value.toList())
+      }
+      is ComposeScheduled -> {
+        stream.write(137)
+        writeValue(stream, value.toList())
+      }
+      is ComposePlayer -> {
+        stream.write(138)
         writeValue(stream, value.toList())
       }
       else -> super.writeValue(stream, value)
@@ -618,6 +726,10 @@ interface ComposeApi {
   suspend fun limits(subId: Long): ComposeLimits
   /** Android's picker or camera. Empty when the user backed out. */
   suspend fun pick(source: ComposeSource, subId: Long): ComposePick
+  /** Android's contact picker. Null when the user backed out. */
+  suspend fun pickContact(): ComposeContact?
+  /** The card of a picked contact, to send as a picture message. */
+  suspend fun contactCard(uri: String, subId: Long): ComposePick
   /** Files another app shared, once. */
   suspend fun takeShared(subId: Long): ComposePick
   /** A picture message. The same [clientId] never sends twice. */
@@ -696,6 +808,43 @@ interface ComposeApi {
             CoroutineScope(Dispatchers.Main).launch {
               val wrapped: List<Any?> = try {
                 listOf(api.pick(sourceArg, subIdArg))
+              } catch (exception: Throwable) {
+                ComposeChannelPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.messages.ComposeApi.pickContact$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                listOf(api.pickContact())
+              } catch (exception: Throwable) {
+                ComposeChannelPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.messages.ComposeApi.contactCard$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val uriArg = args[0] as String
+            val subIdArg = args[1] as Long
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                listOf(api.contactCard(uriArg, subIdArg))
               } catch (exception: Throwable) {
                 ComposeChannelPigeonUtils.wrapError(exception)
               }

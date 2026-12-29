@@ -1,7 +1,7 @@
 name: messages
 description: "Messages, a private SMS and MMS app for Android"
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.1.0+2
 
 environment:
   sdk: ^3.11.1
@@ -32,6 +32,7 @@ flutter:
   assets:
     - assets/settings.json
     - assets/legal/
+    - CHANGELOG.md
   fonts:
     # Inter variable (wght 400..700, OFL). One file; the weight entries only
     # stop the engine faux-bolding, localeFont() sets the wght axis.

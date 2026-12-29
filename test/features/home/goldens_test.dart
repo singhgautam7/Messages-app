@@ -75,6 +75,32 @@ void main() {
     await settle(t);
   });
   board('home_normal', prefs: {'ui.header': 'normal'});
+  board('home_bin', prefs: {'ui.header': 'normal'}, engine: () {
+    final e = sampleEngine();
+    when(() => e.chats.binPage(any(), any())).thenAnswer(
+      (_) async => BinPage(
+        rows: [
+          for (final (i, r) in [shop, amma, bank].indexed)
+            BinRow(
+              binId: r.chatId,
+              title: r.title,
+              kind: r.kind,
+              colorSeed: r.colorSeed,
+              isContact: r.isContact,
+              text: r.preview,
+              otp: false,
+              timeMs: r.timeMs,
+              daysLeft: 30 - i * 12,
+            ),
+        ],
+        total: 3,
+      ),
+    );
+    return e;
+  }, open: (t) async {
+    await pickTab(t, 'Recycle bin');
+    await settle(t);
+  });
   board('home_all', prefs: {'home.openChip': 'all', 'ui.header': 'normal'});
   board('chip_otp', prefs: {'home.openChip': 'otp', 'ui.header': 'normal'});
   board('chip_promo', prefs: {'home.openChip': 'promotional', 'ui.header': 'normal'});

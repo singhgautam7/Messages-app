@@ -1,6 +1,11 @@
 package com.grs.sms.notify
 
+import android.content.Context
+import com.grs.sms.Category
 import com.grs.sms.Graph
+import com.grs.sms.R
+import com.grs.sms.channel.Result
+import com.grs.sms.data.Db
 import com.grs.sms.library.LibraryFeature
 import com.grs.sms.money.MoneyLines
 import com.grs.sms.parcels.ParcelLines
@@ -65,8 +70,25 @@ suspend fun markDelivered(parcelId: Long) = ParcelLines.markDelivered(parcelId)
 suspend fun notArrivedYet(parcelId: Long) = ParcelLines.notYet(parcelId)
 suspend fun closeParcel(parcelId: Long) = ParcelLines.close(parcelId)
 
-/** Delete moves to the recycle bin, never for good. Index ids. Null would hide the button. */
-val binMessages: (suspend (List<Long>) -> Unit)? = { LibraryFeature.library.deleteMessages(it) }
+/** Delete from a notification: into the recycle bin under [batch], so it can be undone. Index ids. */
+val binMessages: suspend (ids: List<Long>, batch: Long) -> Result = { ids, batch -> LibraryFeature.library.deleteForUndo(ids, batch) }
+
+/** Undo of [binMessages]: the index ids of the restored messages, or null when it failed. */
+val unbinMessages: suspend (batch: Long) -> List<Long>? = { LibraryFeature.library.undoForNotification(it) }
+
+/** The notification of a message as the index has it. Null when it isn't there. */
+fun postOf(context: Context, db: Db, messageId: Long, text: String? = null): Post? {
+    val message = db.messages().byId(messageId) ?: return null
+    val chat = db.chats().byId(message.chatId) ?: return null
+    val title = chat.contactName ?: chat.address.ifBlank { context.getString(R.string.notify_unknown_sender) }
+    val body = text ?: db.messages().body(messageId).orEmpty().ifBlank { context.getString(R.string.notify_picture) }
+    val author = message.author
+    return Post(
+        Category.of(message.category), title, chat.address,
+        if (author == null) body else "$author: $body", message.dateMs,
+        Notifier.ref(message.kind, message.providerId), chat.id, message.isOtp, message.scam, subId = message.subId,
+    )
+}
 
 /** Null would hide Block. */
 val blockSender: (suspend (address: String) -> Unit)? = { LibraryFeature.library.blockAddress(it) }

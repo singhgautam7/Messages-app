@@ -11,13 +11,14 @@ import 'support.dart';
 
 /// Name, route, height of its board.
 final pages = <(String, String, double)>[
-  ('index', Routes.settings, 1284),
+  ('index', Routes.settings, 1620),
   ('appearance', Routes.settingsPage('Appearance'), 1374),
   ('theme', Routes.settingsPage(themePage), 1600),
   ('home', Routes.settingsPage('Home and chats'), 896),
-  ('chips', Routes.settingsPage(chipsPage), 780),
+  ('chips', Routes.settingsPage(chipsPage), 1180),
   ('swipe', Routes.settingsPage(swipePage), 780),
   ('notifications', Routes.settingsPage('Notifications'), 1130),
+  ('buttons', Routes.settingsPage(buttonsPage), 900),
   ('sorting', Routes.settingsPage('Sorting'), 780),
   ('otp', Routes.settingsPage('OTP'), 780),
   ('delivery', Routes.settingsPage('Delivery'), 780),

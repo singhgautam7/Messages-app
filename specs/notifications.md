@@ -1,6 +1,6 @@
 # Notifications
 
-From section 8 of the kickoff prompt, with the design where `decisions.md` says so (D1, D10, D18 to D20). Everything is native. Layouts: handoff section 10, boards N1 to N9. Rules and full screen: R1 to R12.
+From section 8 of the kickoff prompt, with the design where `decisions.md` says so (D1, D10, D18, D19, D71). Everything is native. Layouts: handoff section 10, boards N1 to N9. Rules and full screen: R1 to R12.
 
 ## Order
 1. Blocked sender: nothing is posted.
@@ -39,16 +39,30 @@ Reading a message anywhere, also in another chip, removes it from its notificati
 
 ## Layouts
 - `DecoratedCustomViewStyle`, a collapsed and an expanded view each for OTP, Transactions and Delivery. Text views and a few drawables only.
-- The expanded view always holds the complete original message. Measured: 355 characters fit at the largest font on Android 10 and 16. Where it could be cut, extra parts of the layout (tiles, second lines) give way to the text first, and a tap opens the message.
+- The expanded view always holds the complete original message. Measured: 355 characters fit at the largest font on Android 10 and 16. Where it could be cut, extra parts of the layout (second lines) give way to the text first, and a tap opens the message.
 - Codes of 7 or 8 digits use 22 dp cells. Codes with letters, or longer, use the fallback.
 - Personal: `MessagingStyle` with inline reply. A reply that can't be sent now (no SIM, "ask each time") opens the chat with the text as its draft.
-- Suspicious: "Looks like a scam", its link is plain text, buttons Delete and Block.
+- Suspicious: "Looks like a scam", its link is plain text, Block is among its buttons.
 
 ## Buttons
-As the handoff fixes them (D20). They run in a receiver, without Flutter.
-- Copy code, Copy tracking ID, Mark as delivered, Details and Delete ask for an unlock on a locked phone (`setAuthenticationRequired` from Android 12, an activity that asks before that).
+One order for every kind, set in Settings under "Notification buttons" (`notify.buttons`, D71). Each notification gets the first three in that order that fit its message. They run in a receiver, without Flutter.
+
+| Button | Fits |
+|---|---|
+| Copy | Codes and tracking IDs |
+| Reply | Personal chats |
+| Details | Bank messages |
+| Mark as delivered | Deliveries |
+| Mark as read | Every message |
+| Delete | Every message |
+| Block | Messages that look like a scam |
+
+- A button can be switched off. At least one stays on.
+- Delete moves the message to the recycle bin. Undo takes its place in the notification for 10 s. With the bin off the message is held 60 s for Undo, then it is gone.
+- Delete asks for an unlock only with the app lock on or the bin off. Android closes the shade for a button that asks, and Undo would go unseen.
+- The Copy, Mark as delivered, Details and Block buttons ask for an unlock on a locked phone (`setAuthenticationRequired` from Android 12, an activity that asks before that).
+- A collapsed OTP notification has a copy icon beside the digits (D72). It copies without an unlock.
 - A copied code is marked sensitive (`EXTRA_IS_SENSITIVE`).
-- Delete moves to the recycle bin, so it can be undone in the app.
 - Reply is allowed on a locked phone only if Android's own setting allows it.
 
 ## Locked phone

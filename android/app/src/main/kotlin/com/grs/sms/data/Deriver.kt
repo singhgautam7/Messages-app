@@ -76,7 +76,7 @@ class Deriver(private val db: Db, private val parts: () -> List<Derived>, privat
 
     companion object {
         /** Raise when a parser changes: every message is read again. */
-        const val VERSION = 1L
+        const val VERSION = 2L
 
         /** Categories worth reading: bookings and bills can sit under any of them. */
         val ALL = Category.entries.map { it.id }

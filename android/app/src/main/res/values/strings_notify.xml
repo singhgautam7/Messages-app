@@ -46,10 +46,19 @@
     <string name="mms_e46">This message couldn\'t be opened.</string>
     <string name="mms_e47">Free up space to download.</string>
     <string name="notify_delete">Delete</string>
+    <string name="notify_delete_all">Delete all</string>
+    <string name="notify_undo">Undo</string>
+    <plurals name="notify_deleted">
+        <item quantity="one">Message deleted</item>
+        <item quantity="other">%1$d messages deleted</item>
+    </plurals>
+    <string name="notify_deleted_kept">Moved to the recycle bin.</string>
+    <string name="notify_deleted_gone">Deleted for good unless you undo.</string>
     <string name="notify_block">Block</string>
     <string name="notify_details">Details</string>
-    <string name="notify_copy_tracking">Copy tracking ID</string>
-    <string name="notify_delivered">Mark as delivered</string>
+    <!-- Short: three buttons share one line. -->
+    <string name="notify_copy_tracking">Copy ID</string>
+    <string name="notify_delivered">Delivered</string>
     <string name="notify_your_note">Your note</string>
     <string name="notify_test_app">Messages, test</string>
     <string name="notify_from">From %1$s</string>

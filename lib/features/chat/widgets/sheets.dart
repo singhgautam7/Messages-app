@@ -8,6 +8,7 @@ import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/msg_bottom_sheet.dart';
 import '../../../shared/widgets/msg_list.dart';
 import '../../../shared/widgets/sim_badge.dart';
+import '../../home/chat_tile.dart' show largeText;
 import 'chat_tokens.dart';
 
 /// The card around a sheet's rows.
@@ -29,7 +30,15 @@ class SheetCard extends StatelessWidget {
 
 /// Board SimSheet. Picking a SIM closes it with that SIM's subId; the switch is saved at once.
 class SimSheet extends StatefulWidget {
-  const SimSheet({required this.sims, required this.selected, required this.lastReceivedSlot, required this.locked, required this.onLock, super.key});
+  const SimSheet({
+    required this.sims,
+    required this.selected,
+    required this.lastReceivedSlot,
+    required this.locked,
+    required this.onLock,
+    required this.onSetNumber,
+    super.key,
+  });
   final List<Sim> sims;
   final int? selected;
   final int? lastReceivedSlot;
@@ -38,18 +47,57 @@ class SimSheet extends StatefulWidget {
   /// Null unlocks.
   final Future<void> Function(int? subId) onLock;
 
+  /// Stores a typed number and gives the SIMs as they are after it.
+  final Future<List<Sim>> Function(int subId, String number) onSetNumber;
+
   @override
   State<SimSheet> createState() => _SimSheetState();
 }
 
 class _SimSheetState extends State<SimSheet> {
   late bool _always = widget.locked;
+  late List<Sim> _sims = widget.sims;
+
+  Future<void> _addNumber(Sim sim) async {
+    final number = await showMsgSheet<String>(context, builder: (_) => SimNumberSheet(slot: sim.slot, number: sim.typed == true ? sim.number! : ''));
+    if (number == null) return;
+    final sims = await widget.onSetNumber(sim.subId, number);
+    if (mounted) setState(() => _sims = sims);
+  }
+
+  static bool _none(Sim s) => s.number == null || s.number!.isEmpty;
+
+  /// The SIM's number, or that it has none, and under it whether the last message came to it.
+  Widget _simLines(Sim s, ThemeData theme, TextStyle muted, {Widget? button}) => AnimatedSwitcher(
+    duration: MsgMotion.of(context, MsgMotion.fast),
+    layoutBuilder: (current, previous) => Stack(alignment: Alignment.topLeft, children: [...previous, ?current]),
+    child: Column(
+      key: ValueKey((s.number, s.typed)),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(_none(s) ? 'Number not known' : s.number!, style: muted),
+        if (s.slot == widget.lastReceivedSlot)
+          Text('Last message came here', style: theme.textTheme.labelMedium!.copyWith(color: theme.colorScheme.primary)),
+        ?button,
+      ],
+    ),
+  );
+
+  /// The way to type a number, or to change what was typed.
+  Widget? _numberButton(Sim s) => !_none(s) && s.typed != true
+      ? null
+      : TextButton(
+          onPressed: () => _addNumber(s),
+          style: TextButton.styleFrom(minimumSize: const Size.square(MsgSpace.tapTarget), padding: EdgeInsets.zero),
+          child: Text(_none(s) ? 'Add number' : 'Change', semanticsLabel: _none(s) ? null : 'Change number'),
+        );
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final muted = theme.textTheme.bodyMedium!.copyWith(color: cs.onSurfaceVariant);
+    final large = largeText(context);
     return MsgBottomSheet(
       title: 'Send from',
       showClose: false,
@@ -59,7 +107,7 @@ class _SimSheetState extends State<SimSheet> {
         children: [
           SheetCard(
             children: [
-              for (final (i, s) in widget.sims.indexed) ...[
+              for (final (i, s) in _sims.indexed) ...[
                 if (i > 0) Divider(height: 1, color: cs.outlineVariant),
                 Semantics(
                   inMutuallyExclusiveGroup: true,
@@ -70,12 +118,17 @@ class _SimSheetState extends State<SimSheet> {
                       s.subId == widget.selected ? Icons.radio_button_checked_rounded : Icons.radio_button_unchecked_rounded,
                       color: s.subId == widget.selected ? cs.primary : cs.outline,
                     ),
-                    title: Text(s.label, style: theme.textTheme.titleMedium),
-                    subtitle: Text(
-                      [?s.number, if (s.slot == widget.lastReceivedSlot) 'The last message came here'].join('. '),
-                      style: muted,
+                    title: Row(
+                      spacing: MsgSpace.sm,
+                      children: [
+                        Flexible(child: Text(s.label, style: theme.textTheme.titleMedium)),
+                        // The name of a SIM nobody named says it already.
+                        if (s.label != 'SIM ${s.slot}') SimBadge(s.slot, large: true),
+                      ],
                     ),
-                    trailing: SimBadge(s.slot, large: true),
+                    // Beside the lines; under them when the text is too large for both.
+                    subtitle: _simLines(s, theme, muted, button: large ? _numberButton(s) : null),
+                    trailing: large ? null : _numberButton(s),
                     onTap: () async {
                       if (_always) await widget.onLock(s.subId);
                       if (context.mounted) Navigator.of(context).pop(s.subId);
@@ -108,6 +161,67 @@ class _SimSheetState extends State<SimSheet> {
               Expanded(child: Text('Texts are charged by the SIM you send from.', style: muted)),
             ],
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One phone field for a SIM that does not carry its own number. Pops what was typed.
+class SimNumberSheet extends StatefulWidget {
+  const SimNumberSheet({required this.slot, this.number = '', super.key});
+  final int slot;
+
+  /// Typed before. Then an empty field takes it back.
+  final String number;
+
+  @override
+  State<SimNumberSheet> createState() => _SimNumberSheetState();
+}
+
+class _SimNumberSheetState extends State<SimNumberSheet> {
+  static final _allowed = RegExp(r'^[0-9+ \-]+$');
+  static final _digit = RegExp('[0-9]');
+  late final _field = TextEditingController(text: widget.number);
+
+  @override
+  void dispose() {
+    _field.dispose();
+    super.dispose();
+  }
+
+  String? get _number {
+    final text = _field.text.trim();
+    if (text.isEmpty && widget.number.isNotEmpty) return text;
+    return _allowed.hasMatch(text) && _digit.allMatches(text).length >= 5 ? text : null;
+  }
+
+  void _save() {
+    if (_number case final number?) Navigator.of(context).pop(number);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return MsgBottomSheet(
+      title: 'Number on SIM ${widget.slot}',
+      showClose: false,
+      actions: ListenableBuilder(
+        listenable: _field,
+        builder: (_, _) => AppButton(label: 'Save', type: AppButtonType.primary, fullWidth: true, onPressed: _number == null ? null : _save),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: MsgSpace.md,
+        children: [
+          TextField(
+            controller: _field,
+            autofocus: true,
+            keyboardType: TextInputType.phone,
+            onSubmitted: (_) => _save(),
+            decoration: const InputDecoration(labelText: 'Phone number'),
+          ),
+          Text('It stays on this phone.', style: theme.textTheme.bodyMedium!.copyWith(color: theme.colorScheme.onSurfaceVariant)),
         ],
       ),
     );

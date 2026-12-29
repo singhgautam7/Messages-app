@@ -57,17 +57,15 @@ String dayText(int epochDay, {bool year = false}) {
 String dayTimeText(int epochDay, int timeMs, {bool year = false, bool h24 = false}) =>
     '${dayText(epochDay, year: year)}, ${formatClock(timeMs, h24: h24)}';
 
-String accountTitle(MoneyKind kind, String? ending) {
-  if (ending == null) return 'Account not stated';
-  final word = switch (kind) {
-    MoneyKind.creditCard => 'Credit card',
-    MoneyKind.debitCard => 'Debit card',
-    MoneyKind.card => 'Card',
-    MoneyKind.wallet => 'Wallet',
-    _ => 'Account',
-  };
-  return '$word XX$ending';
-}
+String kindWord(MoneyKind kind) => switch (kind) {
+  MoneyKind.creditCard => 'Credit card',
+  MoneyKind.debitCard => 'Debit card',
+  MoneyKind.card => 'Card',
+  MoneyKind.wallet => 'Wallet',
+  _ => 'Account',
+};
+
+String accountTitle(MoneyKind kind, String? ending) => ending == null ? 'Account not stated' : '${kindWord(kind)} XX$ending';
 
 String statusWord(MoneyStatus s, bool incoming) => switch (s) {
   MoneyStatus.paid => incoming ? 'Received' : 'Paid',

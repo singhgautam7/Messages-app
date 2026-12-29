@@ -127,6 +127,49 @@ class LedgerTest {
         assertEquals(DueState.PAID, Ledger.upcoming(rows, day("2026-12-11")).single().state)
     }
 
+    private fun icici(body: String, at: String) = txn(body, at, "VM-ICICIT-S")
+    private fun statement() = icici(
+        "Statement for ICICI Bank Credit Card XX4321: total due Rs 21,660.75, minimum due Rs 4,400.00, pay by 05-01-27", "2026-12-18T09:00:00",
+    )
+    private fun payment(amount: String, at: String, total: String = "") = icici("Payment of Rs $amount received on your ICICI Bank Credit Card XX4321.$total", at)
+    private fun refunded(total: String) = icici(
+        "NIMBUS GAMES refund of Rs 1,250.00 credited to ICICI Bank Credit Card XX4321. Revised total due Rs $total, minimum due Rs 4,120.00",
+        "2026-12-28T09:00:00",
+    )
+
+    private fun cardDue(vararg txns: StoredTxn, fixed: Boolean = false) =
+        Ledger.upcoming(rows(*txns), day("2026-12-29"), fixed = if (fixed) setOf(txns[0].id) else emptySet()).single()
+
+    @Test fun `a later total revises the statement, and only later payments count against it`() {
+        val revised = cardDue(statement(), payment("5,000.00", "2026-12-20T09:00:00"), refunded("15,410.75"))
+        assertEquals(listOf(1541075L, 412000L, 0L), listOf(revised.amount, revised.minDue, revised.paid))
+        assertEquals(DueState.OPEN, revised.state)
+        // The payment that states the revised total is in it too.
+        val own = cardDue(statement(), payment("5,000.00", "2026-12-20T09:00:00", " Revised total due Rs 16,660.75"))
+        assertEquals(1666075L to 0L, own.amount to own.paid)
+        val part = cardDue(statement(), refunded("15,410.75"), payment("10,000.00", "2026-12-28T10:00:00"))
+        assertEquals(listOf(1541075L, 1000000L), listOf(part.amount, part.paid))
+        assertEquals(DueState.OPEN, part.state)
+        assertEquals(DueState.PAID, cardDue(statement(), refunded("15,410.75"), payment("15,410.75", "2026-12-28T10:00:00")).state)
+        assertEquals(DueState.PAID, cardDue(statement(), refunded("0.00")).state)
+        val typed = cardDue(statement(), payment("5,000.00", "2026-12-20T09:00:00"), refunded("15,410.75"), fixed = true)
+        assertEquals(listOf(2166075L, 440000L, 500000L), listOf(typed.amount, typed.minDue, typed.paid))
+        assertTrue(Ledger.upcoming(rows(refunded("15,410.75")), day("2026-12-29")).isEmpty())
+    }
+
+    @Test fun `a row with no ending is not folded into a card`() {
+        val accounts = Ledger.banks(
+            rows(
+                icici("Rs 750.00 spent on ICICI Bank Credit Card XX4321 at CORNER STORE", "2026-12-20T09:00:00"),
+                icici("Rs 300.00 spent on ICICI Bank Debit Card XX9988 at CORNER STORE", "2026-12-21T09:00:00"),
+                icici("Rs 200.00 debited from your ICICI Bank account to Sunil", "2026-12-22T09:00:00"),
+            ),
+            day("2026-12-29"),
+        ).single().accounts
+        assertEquals(setOf("4321" to Instrument.CREDIT_CARD, "9988" to Instrument.DEBIT_CARD), accounts.filter { it.key.ending != null }.map { it.key.ending!! to it.instrument }.toSet())
+        assertEquals(20000L, accounts.single { it.key.ending == null }.totals.single().out)
+    }
+
     @Test fun `bookings with a date become trips`() {
         fun trip(body: String) = TripReader.read(input(body, "2026-04-25T19:00:00", "VM-SKYWNG-S", Category.OTHERS))
         val flight = trip("SkyWing booking confirmed! PNR QXZ7AB, BLR-DEL on 20-May-26, 06:15. Web check-in opens 48 hrs before.")!!

@@ -89,12 +89,14 @@ private class Reading(private val input: MoneyText) {
         val balance = figure(Role.BALANCE)?.takeIf { it !== owed }
         val limit = figure(Role.LIMIT)
         val asked = has(STATEMENT, DUE, TOTAL, MINIMUM, BILL)
-        val main = owed ?: (if (asked) figure(Role.TOTAL) else null) ?:
+        // Money that did move, told before what is now owed: the amount is that one and the total is only stated.
+        val moved = figure(Role.TOTAL)?.let { total -> figures.firstOrNull { it.role == Role.AMOUNT && it.from < total.from && done(it.from) } }
+        val main = moved ?: owed ?: (if (asked) figure(Role.TOTAL) else null) ?:
             figures.firstOrNull { it.role == Role.AMOUNT && around(it.from, OUT, IN, SEND, MOVE, BACK, REFUND, FAILED, DUE).isNotEmpty() } ?: figure(Role.AMOUNT) ?: figure(Role.TOTAL) ?: figure(Role.CHARGE) ?:
             // A mandate has only its ceiling: "up to Rs 1,500".
             (if (has(SETUP)) figure(Role.NONE) else null)
         val direction = direction(main)
-        var status = status(main, balance ?: limit, direction)
+        var status = status(main, balance ?: limit, direction, moved != null)
 
         val dueDay = if (status == UPCOMING || status == Status.STATEMENT || status == BILL_DUE) dueDay() else null
         if (input.category != Category.TRANSACTIONS) {
@@ -157,6 +159,7 @@ private class Reading(private val input: MoneyText) {
             balance = balance?.amount,
             limit = limit?.amount,
             minDue = figure(Role.MINIMUM)?.amount,
+            totalDue = (figure(Role.TOTAL) ?: owed)?.amount,
             saysFailed = has(FAILED),
             print = text.hashCode(),
             shape = text.filterNot { it.isDigit() }.hashCode(),
@@ -165,7 +168,14 @@ private class Reading(private val input: MoneyText) {
 
     // The event: who did what to whose account, and is it done
 
-    private fun status(main: Figure?, stated: Figure?, direction: Direction?): Status {
+    /**
+     * The figure at [at] was spent, received or given back already. A statement announced before it keeps its total.
+     * ponytail: English verb forms only, and the movement must be told before the total; else it reads as the statement.
+     */
+    private fun done(at: Int) = !coming(at) && around(at, NOT).isEmpty() && hits.none { STATEMENT in it.ideas && it.from < at } &&
+        around(at, OUT, IN, SEND, BACK, REFUND).any { BACK in it.ideas || REFUND in it.ideas || PARTICIPLE.containsMatchIn(text.substring(it.from, it.to)) }
+
+    private fun status(main: Figure?, stated: Figure?, direction: Direction?, moved: Boolean): Status {
         val card = has(CARD) && !(has(DEBIT_CARD) && !has(CREDIT_CARD))
         val at = main?.from ?: 0
         val verbs = around(at, OUT, IN, SEND)
@@ -183,14 +193,14 @@ private class Reading(private val input: MoneyText) {
             failed -> Status.FAILED
             main == null && stated != null && !has(TOTAL) -> Status.BALANCE
             has(BACK, REFUND) -> NOTICE
-            has(LOAN) || has(SETUP) && (has(MOVE, LIMIT) || !has(OUT, SEND)) && verbs.none { OUT in it.ideas && !coming(it.from) } && !(has(DUE) && has(BILL)) -> NOTICE
-            card && has(IN) && has(MOVE, SEND, BILL) && !has(OUT, WILL) && !has(DUE, TOTAL) -> CARD_BILL_RECEIVED
-            card && !coming(at) && !paysCard && (has(TOTAL, MINIMUM) || has(DUE, STATEMENT, BILL) && !has(OUT)) -> Status.STATEMENT
+            has(LOAN) || !moved && has(SETUP) && (has(MOVE, LIMIT) || !has(OUT, SEND)) && verbs.none { OUT in it.ideas && !coming(it.from) } && !(has(DUE) && has(BILL)) -> NOTICE
+            card && has(IN) && has(MOVE, SEND, BILL) && !has(OUT, WILL) && (moved || !has(DUE, TOTAL)) -> CARD_BILL_RECEIVED
+            card && !moved && !coming(at) && !paysCard && (has(TOTAL, MINIMUM) || has(DUE, STATEMENT, BILL) && !has(OUT)) -> Status.STATEMENT
             coming(at) && has(OUT, MOVE, SEND) || ahead -> UPCOMING
             coming(at) && has(IN) -> NOTICE
             paysCard -> CARD_BILL_DEBIT
             !has(DUE) && ownTransfer(at, direction) -> OWN_TRANSFER
-            verbs.any { OUT in it.ideas || IN in it.ideas || SEND in it.ideas } && around(at, DUE, TOTAL).isEmpty() -> POSTED
+            verbs.any { OUT in it.ideas || IN in it.ideas || SEND in it.ideas } && (moved || around(at, DUE, TOTAL).isEmpty()) -> POSTED
             has(DUE, TOTAL) || has(WILL) || has(BILL) && dates.any { (it.day(true) ?: received) > received } ->
                 if (has(BILL) && bank == null && endings.isEmpty()) BILL_DUE else UPCOMING
             else -> POSTED

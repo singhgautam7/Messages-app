@@ -6,10 +6,12 @@ import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.MediaStore
 import com.grs.sms.Graph
 import com.grs.sms.channel.compose.ComposeApi
+import com.grs.sms.channel.compose.ComposeContact
 import com.grs.sms.channel.compose.ComposeDictation
 import com.grs.sms.channel.compose.ComposeFile
 import com.grs.sms.channel.compose.ComposeLimits
@@ -21,6 +23,7 @@ import com.grs.sms.channel.compose.ComposeSource
 import com.grs.sms.data.Kind
 import com.grs.sms.mms.MmsLimits
 import com.grs.sms.mms.MmsSender
+import com.grs.sms.system.Consent
 import com.grs.sms.system.Prompts
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
@@ -46,14 +49,25 @@ class ComposeApiImpl(private val context: Context, private val media: Media, pri
         limitsOf(subId).let { ComposeLimits(it.maxBytes.toLong(), it.allowed) }
     }
 
-    private suspend fun allow(permission: String): Boolean = Graph.prompts?.ask(permission) == Prompts.Outcome.GRANTED
+    /**
+     * Only for what the user is doing right now. A contact they pick themselves may be read when Android allows it, and
+     * that does not take back a no to showing names ([Consent]); a yes in Android's dialog does.
+     */
+    private suspend fun allow(permission: String): Boolean {
+        if (context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED) return true
+        return Graph.prompts?.ask(permission) == Prompts.Outcome.GRANTED
+    }
 
-    private suspend fun prepare(uris: List<Uri>, subId: Long, source: ComposeSource? = null): ComposePick = withContext(io) {
+    /** Holding or tapping the microphone is itself a yes, where the SMS role granted it unasked. */
+    private suspend fun microphone() =
+        allow(Manifest.permission.RECORD_AUDIO).also { if (it) Consent.set(context, Manifest.permission.RECORD_AUDIO, declined = false) }
+
+    private suspend fun prepare(uris: List<Uri>, subId: Long, card: Boolean = false): ComposePick = withContext(io) {
         val limits = limitsOf(subId)
         val size = Graph.settings.string("mms.pictureSize")
         media.clean()
         val files = uris.take(10).mapNotNull {
-            if (source == ComposeSource.CONTACT) media.prepareCard(it, limits) else media.prepare(it, limits, size)
+            if (card) media.prepareCard(it, limits) else media.prepare(it, limits, size)
         }
         if (files.size < uris.size) ComposePick(files, "E-43", tooBig(limits)) else ComposePick(files)
     }
@@ -70,16 +84,29 @@ class ComposeApiImpl(private val context: Context, private val media: Media, pri
                 val done = prompts.result(capture) != null && out.length() > 0
                 if (done) prepare(listOf(uri), subId) else ComposePick(emptyList())
             } else {
-                if (source == ComposeSource.CONTACT && !allow(Manifest.permission.READ_CONTACTS)) return ComposePick(emptyList(), "E-56")
                 val data = prompts.result(media.picker(source.name.lowercase())) ?: return ComposePick(emptyList())
                 val clip = data.clipData
                 val uris = if (clip != null) (0 until clip.itemCount).map { clip.getItemAt(it).uri } else listOfNotNull(data.data)
-                prepare(uris, subId, source)
+                prepare(uris, subId)
             }
         } catch (e: ActivityNotFoundException) {
             ComposePick(emptyList(), "E-56")
         }
     }
+
+    override suspend fun pickContact(): ComposeContact? {
+        val prompts = Graph.prompts ?: return null
+        val failed = ComposeContact("", "", emptyList(), "E-56")
+        if (!allow(Manifest.permission.READ_CONTACTS)) return failed
+        val picked = try {
+            prompts.result(media.contactPicker())?.data ?: return null
+        } catch (e: ActivityNotFoundException) {
+            return failed
+        }
+        return withContext(io) { media.contact(picked, Graph.contacts.keyOf) } ?: failed
+    }
+
+    override suspend fun contactCard(uri: String, subId: Long): ComposePick = prepare(listOf(Uri.parse(uri)), subId, card = true)
 
     override suspend fun takeShared(subId: Long): ComposePick = run {
         val uris = Shared.uris
@@ -109,7 +136,7 @@ class ComposeApiImpl(private val context: Context, private val media: Media, pri
     }
 
     override suspend fun startRecording(subId: Long): Boolean {
-        if (!allow(Manifest.permission.RECORD_AUDIO)) return false
+        if (!microphone()) return false
         val max = limitsOf(subId).maxBytes - OVERHEAD
         return audio.start(withContext(io) { media.target("voice.amr") }, max)
     }
@@ -127,7 +154,7 @@ class ComposeApiImpl(private val context: Context, private val media: Media, pri
     override fun dictationKind(): ComposeDictation = audio.dictationKind()
 
     override suspend fun dictate(): String? = run {
-        if (allow(Manifest.permission.RECORD_AUDIO)) audio.dictate() else null
+        if (microphone()) audio.dictate() else null
     }
 
     override fun stopDictation() = audio.stopDictation()

@@ -1,6 +1,6 @@
 # Privacy policy
 
-Messages (listed on Google Play as Sorted SMS) is an SMS and MMS app that works entirely on your phone. Last changed: 24 December 2026.
+Messages (listed on Google Play as Sorted SMS) is an SMS and MMS app that works entirely on your phone. Last changed: 29 December 2026.
 
 ## In short
 
@@ -14,8 +14,9 @@ Your messages stay in Android's own message store. Beside them, in its private s
 
 - An index for the lists and search: a copy of message text, sender names and numbers, categories, and the amounts, transactions and delivery details worked out from the text
 - What you decided: stars, pins, rules, blocked contacts, corrections and settings
+- The SIM numbers you type in, and what you answered when asked about permissions
 - Drafts, messages scheduled for later and your recent searches (search history can be turned off)
-- The recycle bin. A message you delete is moved out of Android's message store into the app, with its pictures and files, until the time you set
+- The recycle bin. A message you delete is moved out of Android's message store into the app, with its pictures and files, until the time you set. With the recycle bin off, a message deleted from a notification is kept for one minute, so that Undo works.
 
 All of this is left out of Android's cloud backup and of copying from one phone to another.
 
@@ -24,15 +25,16 @@ All of this is left out of Android's cloud backup and of copying from one phone 
 | Permission | What it is for |
 |---|---|
 | Default SMS app, SMS, MMS and WAP push | To receive, show, send and delete your messages |
-| Cell broadcasts | Android needs it to treat an app as the SMS app |
 | Phone (optional) | To tell your SIMs apart |
-| Contacts (optional) | To show names and photos instead of numbers |
+| Contacts (optional) | To show names and photos instead of numbers, and to share a contact you pick |
 | Notifications | To tell you about new messages |
 | Alarms and reminders | To send scheduled messages and reminders on time |
 | Microphone (optional) | Only while you record audio or dictate |
 | Full screen alerts (optional) | Only for rules you set to full screen |
 | Screen lock, fingerprint or face | Only for app lock. Android checks it; the app never sees it |
 | Vibration, start after restart | To vibrate for a message and to set reminders again after a restart |
+
+Android itself gives the default SMS app access to contacts, phone and notifications, and Messages does not use the ones you did not allow.
 
 ## When data leaves the app
 

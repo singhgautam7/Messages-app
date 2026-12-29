@@ -10,7 +10,8 @@ import kotlinx.coroutines.CompletableDeferred
  * Main thread only. A new request ends the one before it.
  */
 class Prompts(val activity: Activity) {
-    enum class Outcome { GRANTED, DENIED, BLOCKED }
+    /** DISMISSED: the dialog went away without an answer. */
+    enum class Outcome { GRANTED, DENIED, DISMISSED, BLOCKED }
 
     private var intent: CompletableDeferred<Unit>? = null
     private var permission: CompletableDeferred<Unit>? = null
@@ -32,9 +33,12 @@ class Prompts(val activity: Activity) {
         done.await()
     }
 
-    /** BLOCKED: Android answered without showing its dialog, so only the settings page can change it. */
+    /**
+     * BLOCKED: Android answered without showing its dialog, so only the settings page can change it.
+     * A yes and an explicit no are kept in [Consent], whoever asked.
+     */
     suspend fun ask(name: String): Outcome {
-        if (granted(name)) return Outcome.GRANTED
+        if (granted(name)) return allowed(name)
         val prefs = activity.getSharedPreferences("engine_system", Activity.MODE_PRIVATE)
         val askedBefore = prefs.getBoolean(name, false)
         val rationale = activity.shouldShowRequestPermissionRationale(name)
@@ -43,12 +47,17 @@ class Prompts(val activity: Activity) {
         activity.requestPermissions(arrayOf(name), PERMISSION)
         done.await()
         prefs.edit().putBoolean(name, true).apply()
+        val after = activity.shouldShowRequestPermissionRationale(name)
         return when {
-            granted(name) -> Outcome.GRANTED
-            askedBefore && !rationale && !activity.shouldShowRequestPermissionRationale(name) -> Outcome.BLOCKED
-            else -> Outcome.DENIED
+            granted(name) -> allowed(name)
+            askedBefore && !rationale && !after -> Outcome.BLOCKED
+            // "Don't allow" turns the rationale on, and the second one turns it off. Back or a tap outside does neither.
+            rationale || after -> Outcome.DENIED.also { Consent.set(activity, name, declined = true) }
+            else -> Outcome.DISMISSED
         }
     }
+
+    private fun allowed(name: String) = Outcome.GRANTED.also { Consent.set(activity, name, declined = false) }
 
     private fun granted(name: String) = activity.checkSelfPermission(name) == PackageManager.PERMISSION_GRANTED
 

@@ -10,9 +10,15 @@ enum SettingType { toggle, slider, choice, time, text, order, screen, action }
 enum SettingStore { engine, ui }
 
 class SettingOption {
-  const SettingOption(this.value, this.label);
+  const SettingOption(this.value, this.label, [this.sub, this.all = false]);
   final Object value;
   final String label;
+
+  /// A second line, where the list shows one.
+  final String? sub;
+
+  /// Fits every message, so its second line stands out.
+  final bool all;
 }
 
 /// One row of assets/settings.json. Defaults and limits live there and nowhere else.
@@ -24,7 +30,7 @@ class SettingDef {
       type = SettingType.values.byName(j['type'] as String),
       defaultValue = j['default'],
       options = [
-        for (final o in (j['options'] as List?) ?? const []) SettingOption(o['v'] as Object, o['l'] as String),
+        for (final o in (j['options'] as List?) ?? const []) SettingOption(o['v'] as Object, o['l'] as String, o['s'] as String?, o['all'] == true),
       ],
       min = j['min'] as num?,
       max = j['max'] as num?,
@@ -89,14 +95,18 @@ class SettingDef {
         v.any((e) => !(e as String).startsWith('-'));
   }
 
-  /// [v] with the options that came after it was saved, each behind the one it follows by default.
+  /// [v] with the options that came after it was saved, each behind the one it follows by default
+  /// and hidden when it starts out hidden.
   Object? upgraded(Object? v) {
     if (type != SettingType.order || v is! List || v.any((e) => e is! String)) return v;
+    String bare(String e) => e.startsWith('-') ? e.substring(1) : e;
     final out = v.cast<String>().toList(), all = (defaultValue as List).cast<String>();
-    for (final (i, name) in all.indexed) {
-      if (out.contains(name) || out.contains('-$name')) continue;
-      final before = i == 0 ? -1 : out.indexWhere((e) => e == all[i - 1] || e == '-${all[i - 1]}');
-      out.insert(before + 1, name);
+    int at(String e) => out.indexWhere((o) => bare(o) == bare(e));
+    for (final (i, e) in all.indexed) {
+      if (at(e) >= 0) continue;
+      // Those the table ends with stay last, wherever the one before them was moved to.
+      final last = all.skip(i + 1).every((next) => at(next) < 0);
+      out.insert(last ? out.length : (i == 0 ? 0 : at(all[i - 1]) + 1), e);
     }
     return out;
   }

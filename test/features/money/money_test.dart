@@ -26,19 +26,48 @@ void main() {
   testWidgets('the switch brings the banks in place of the chats, and is remembered', (t) async {
     final money = await open(t, home: sampleHome(group: false));
     expect(find.text('Meera'), findsOneWidget);
-    expect(find.text('Northway Bank'), findsNothing);
-    await t.tap(find.text('Group by bank'));
+    expect(find.text('Northway Bank 4821'), findsNothing);
+    await t.tap(find.text('Group by account'));
     await settle(t);
     expect(find.text('Meera'), findsNothing);
-    expect(find.text('Northway Bank'), findsOneWidget);
+    expect(find.text('Northway Bank 4821'), findsOneWidget);
+    expect(find.text('Northway Bank 2291'), findsOneWidget);
+    expect(find.text('Credit card'), findsOneWidget);
     verify(() => money.setGroupByBank(true)).called(1);
+  });
+
+  testWidgets('a bank\'s own page is one tap past an account', (t) async {
+    await open(t);
+    await t.tap(find.text('Northway Bank 2291'));
+    await settle(t);
+    await t.tap(find.byIcon(Icons.more_vert_rounded).last);
+    await settle(t);
+    await t.tap(find.text('All Northway Bank accounts'));
+    await settle(t);
+    expect(find.text('Account XX4821'), findsOneWidget);
+  });
+
+  testWidgets('long names and large text fit a narrow phone', (t) async {
+    final long = MoneyBank(
+      name: 'Northway Cooperative Grameen Bank of the Western Valleys', kind: 1, totals: [inr(9999999, 9999999)],
+      accounts: [account('4821', MoneyKind.debitCard, inr(9999999, 9999999)), MoneyAccount(bank: 'x', kind: MoneyKind.unknown, totals: [], merged: [])],
+    );
+    final base = sampleHome();
+    base.banks = [long];
+    t.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    await open(t, home: base);
+    t.view.physicalSize = const Size(360, 2400);
+    t.view.devicePixelRatio = 1;
+    await settle(t);
+    expect(find.text('Debit card'), findsOneWidget);
+    expect(find.text('Account not stated'), findsOneWidget);
+    expect(t.takeException(), isNull);
   });
 
   testWidgets('no balance card unless "Show balances" is on', (t) async {
     await open(t);
-    await t.tap(find.text('Northway Bank'));
-    await settle(t);
-    await t.tap(find.text('Account XX4821'));
+    await t.tap(find.text('Northway Bank 4821'));
     await settle(t);
     expect(find.text('Balance'), findsNothing);
     expect(find.text('₹430 left this account without an SMS'), findsOneWidget);
@@ -47,9 +76,7 @@ void main() {
   testWidgets('"Fix wrong items" moves the ticked rows, with Undo', (t) async {
     final money = await open(t);
     when(() => money.moveRows(any(), any())).thenAnswer((_) async {});
-    await t.tap(find.text('Northway Bank'));
-    await settle(t);
-    await t.tap(find.text('Account XX4821'));
+    await t.tap(find.text('Northway Bank 4821'));
     await settle(t);
     await t.tap(find.byIcon(Icons.more_vert_rounded).last);
     await settle(t);
@@ -75,7 +102,7 @@ void main() {
 
   testWidgets('excluding offers Undo, and a foreign payment has no Add to Kuber', (t) async {
     final money = await open(t);
-    await t.tap(find.text('Northway Bank'));
+    await t.tap(find.text('Northway Bank 4821'));
     await settle(t);
     await t.tap(find.text('Blue Lotus Cafe'));
     await settle(t);

@@ -5,6 +5,11 @@ import 'package:flutter/material.dart';
 /// The welcome tour's loop. Times in this folder are percent of it, as in the board's keyframes.
 const tourLoop = Duration(seconds: 8);
 
+/// The part of the loop that plays. Every scene's first element comes in from 0% and everything is gone at
+/// 98%, so the ends are cut: a round starts with that element already there, as the one before fades out.
+const tourStart = .02;
+const tourEnd = .965;
+
 /// A time of the loop where every scene is at rest: the board's reduced motion frame.
 const tourRest = .9;
 

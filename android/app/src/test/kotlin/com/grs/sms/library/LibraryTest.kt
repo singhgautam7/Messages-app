@@ -13,6 +13,7 @@ import com.grs.sms.compose.ScheduledEntity
 import com.grs.sms.data.DerivedRow
 import com.grs.sms.money.MoneyStore
 import com.grs.sms.safety.CoreKeep
+import com.grs.sms.channel.Chip
 import com.grs.sms.channel.SearchQuery
 import com.grs.sms.data.Fixture
 import com.grs.sms.data.Place
@@ -120,6 +121,29 @@ class LibraryTest {
             DerivedRow(it, chat.address, chat.senderKey, fx.db.messages().body(it.id)!!, false, "IN")
         },
     )
+
+    @Test fun withTheBinOffAnUndoBatchIsKeptForAMinute() = runBlocking {
+        val (old, a, b) = add("+919800000001" to "older", "+919800000001" to "one", "+919800000002" to "two")
+        library.deleteMessages(listOf(old))
+        settings["cleanup.binDays"] = 0
+
+        fx.clock += 1000
+        val batch = fx.clock
+        assertTrue(library.deleteForUndo(listOf(a), batch).ok)
+        assertEquals(2, fx.db.library().count())
+        assertEquals(1, library.undoForNotification(batch)!!.size)
+        assertEquals(2, inStore())
+
+        val again = fx.clock + 1
+        library.deleteForUndo(listOf(b), again)
+        assertEquals("the undone one is still noted", batch + 60_000 + 1, library.next()!!.atMs)
+        library.run(again + 59_000)
+        assertEquals(1, fx.db.library().batch(again).size)
+        library.run(again + 60_000)
+        assertTrue(fx.db.library().batch(again).isEmpty())
+        assertEquals("the older row stays", 1, fx.db.library().count())
+        assertNull(library.next())
+    }
 
     @Test fun aDeletedChatTakesItsScheduledTextsAndUndoBringsThemBack() = runBlocking {
         val (a) = add("+919800000001" to "Reached")
@@ -436,9 +460,64 @@ class LibraryTest {
         sql.execSQL("UPDATE parcel SET status = ${ParcelStatus.DELIVERED.id}, status_ms = ${fx.clock} WHERE id = 7")
         add(8, 0, today - 1, null) // cancelled, still shown until the end of the day
         sql.execSQL("UPDATE parcel SET status = ${ParcelStatus.CANCELLED.id} WHERE id = 8")
-        val data = library.analytics(fx.clock - 7 * day, "day")
+        val data = library.analytics(fx.clock - 7 * day, "day", 0, 0, null, null)
         assertEquals(3L, data.parcels)
         assertEquals(2L, data.late)
+    }
+
+    private fun at(month: Int, day: Int, hour: Int) =
+        java.time.LocalDateTime.of(2027, month, day, hour, 30).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+
+    private fun change(id: Long, set: String) = fx.db.openHelper.writableDatabase.execSQL("UPDATE message SET $set WHERE id = $id")
+
+    private fun numbers(chip: Chip? = null, sim: Int? = null, previousFrom: Long = at(2, 1, 0)) =
+        Library(fx.context, fx.db, fx.index, fx.store, fx.contacts, { 0 }, { false }, now = { fx.clock }, slots = { mapOf(7 to 1, 9 to 2) })
+            .analytics(at(3, 1, 0), "day", previousFrom, at(2, 9, 0), chip, sim)
+
+    @Test fun analyticsCountsThePeriodByCategoryAndSim() = runBlocking {
+        val (old) = add("+919800000001" to "before", date = at(1, 20, 9))
+        val (last) = add("+919800000001" to "last month", date = at(2, 3, 9))
+        // 1 March 2027 is a Monday, 7 March a Sunday.
+        val (a) = add("+919800000001" to "monday", date = at(3, 1, 10))
+        val (b) = add("VM-SHOPZY-P" to "sunday", date = at(3, 7, 23))
+        val (c) = add("+919800000001" to "my reply", date = at(3, 7, 12))
+        listOf(old, last, a, c).forEach { change(it, "category = ${Category.PERSONAL.id}, sub_id = 7, is_otp = 0, scam = 0, read = 1") }
+        change(b, "category = ${Category.PROMOTIONAL.id}, sub_id = 9, read = 0, scam = 1, kind = 1, is_otp = 1")
+        change(c, "incoming = 0, state = 3")
+
+        val all = numbers()
+        assertEquals(listOf(2L, 1L, 1L, 1L, 1L, 1L), listOf(all.received, all.sent, all.unread, all.scams, all.media, all.codes))
+        assertEquals(1L, all.previous)
+        assertEquals(1L, all.hours[10])
+        assertEquals(1L, all.hours[23])
+        assertEquals(2L, all.hours.sum())
+        assertEquals(listOf(1L, 0L, 0L, 0L, 0L, 0L, 1L), all.weekdays)
+        assertEquals(2, all.days.size)
+
+        val personal = numbers(chip = Chip.PERSONAL)
+        assertEquals(listOf(1L, 1L, 0L), listOf(personal.received, personal.sent, personal.scams))
+        assertEquals(setOf(Chip.PERSONAL, Chip.PROMOTIONAL), personal.chips.map { it.chip }.toSet())
+        assertEquals(1, personal.top.size)
+
+        val second = numbers(sim = 2)
+        assertEquals(listOf(1L, 0L), listOf(second.received, second.sent))
+        assertEquals(0L, second.previous)
+        assertEquals(listOf(Chip.PROMOTIONAL), second.chips.map { it.chip })
+
+        assertNull(numbers(previousFrom = at(1, 1, 0)).previous)
+    }
+
+    @Test fun analyticsAnswersInTimeOnTwentyThousandMessages() = runBlocking {
+        val rows = (1..20_000).map { fx.row(it.toLong(), "+9198000${10_000 + it % 200}", "hello $it", at(1, 1, 0) + it * 300_000L) }
+        rows.chunked(2000).forEach { fx.index.add(it) }
+        // A year, so that every row is in the period.
+        fun year() = library.analytics(at(1, 1, 0), "month", at(1, 1, 0) - 1, at(1, 1, 0), null, null)
+        year()
+        val start = System.nanoTime()
+        val data = year()
+        val ms = (System.nanoTime() - start) / 1_000_000
+        println("analytics: $ms ms, ${data.received}")
+        assertTrue("$ms ms", ms < 500) // Loose for a busy machine; the print says what it takes.
     }
 
     @Test fun searchByBankTheWayTheMoneyScreensNameIt() = runBlocking {

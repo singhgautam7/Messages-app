@@ -108,86 +108,91 @@ press: PressKind.row,
   }
 }
 
+Future<Fetched<Found>> fetchStarred(WidgetRef ref, String? cursor, int limit) async {
+  final page = await ref.read(threadApiProvider).starred(cursor, limit);
+  return (page.rows, page.cursor);
+}
+
+/// The starred messages: the rows of this page and of Home's Starred.
+List<Widget> starredSlivers(BuildContext context, WidgetRef ref, Paged<Found> list) {
+  Future<void> unstar(Found f) async {
+    final api = ref.read(threadApiProvider);
+    final ids = [f.message.id];
+    final result = await api.setStarred(ids, false);
+    await list.reload();
+    if (!context.mounted) return;
+    report(context, ref, result, 'Unstarred', undo: () async {
+      await api.setStarred(ids, true);
+      await list.reload();
+    });
+  }
+
+  return [
+    pagedSliver<Found>(
+      list,
+      empty: const MsgEmptyState(
+        icon: Icons.star_rounded,
+        title: 'No starred messages',
+        description: 'Hold a message and choose Star to keep it here.',
+      ),
+      id: (f) => f.message.id,
+      row: (f, i, count) => CardSlice(
+        key: ValueKey(f.message.id),
+        first: i == 0,
+        last: i == count - 1,
+        child: FoundTile(
+          found: f,
+          onLongPress: () async {
+            final picked = await askSheet<String>(
+              context,
+              title: f.from.title,
+              choices: const [
+                (value: 'copy', label: 'Copy', type: AppButtonType.normal),
+                (value: 'unstar', label: 'Unstar', type: AppButtonType.normal),
+                (value: 'open', label: 'Open in chat', type: AppButtonType.primary),
+              ],
+            );
+            if (!context.mounted) return;
+            if (picked == 'copy') await ref.read(systemApiProvider).copy(f.message.text, false);
+            if (picked == 'unstar') await unstar(f);
+            if (picked == 'open' && context.mounted) {
+              await context.push<void>(Routes.chat(f.from.chatId, messageId: f.message.id));
+            }
+          },
+          trailing: AppIconButton(
+            icon: Icons.star_rounded,
+            kind: AppIconButtonKind.plain,
+            semanticLabel: 'Unstar',
+            tint: Theme.of(context).colorScheme.primary,
+            onPressed: () => unstar(f),
+          ),
+        ),
+      ),
+    ),
+  ];
+}
+
 /// Board Starred.
 class StarredPage extends ConsumerWidget {
   const StarredPage({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => PagedBuilder<Found>(
-    fetch: (ref, cursor, limit) async {
-      final page = await ref.read(threadApiProvider).starred(cursor, limit);
-      return (page.rows, page.cursor);
-    },
-    builder: (context, ref, list) {
-      Future<void> unstar(Found f) async {
-        final api = ref.read(threadApiProvider);
-        final ids = [f.message.id];
-        final result = await api.setStarred(ids, false);
-        await list.reload();
-        if (!context.mounted) return;
-        report(context, ref, result, 'Unstarred', undo: () async {
-          await api.setStarred(ids, true);
-          await list.reload();
-        });
-      }
-
-      return LibraryScaffold(
-        header: MsgAppBar(
-          showBack: true,
-          title: 'Starred',
-          actions: [
-            AppIconButton(
-              icon: Icons.search_rounded,
-              semanticLabel: 'Search',
-              onPressed: () => context.push(Routes.search, extra: 'starred'),
-            ),
-          ],
-        ),
-        slivers: [
-          pagedSliver<Found>(
-            list,
-            empty: const MsgEmptyState(
-              icon: Icons.star_rounded,
-              title: 'No starred messages',
-              description: 'Hold a message and choose Star to keep it here.',
-            ),
-            id: (f) => f.message.id,
-            row: (f, i, count) => CardSlice(
-              key: ValueKey(f.message.id),
-              first: i == 0,
-              last: i == count - 1,
-              child: FoundTile(
-                found: f,
-                onLongPress: () async {
-                  final picked = await askSheet<String>(
-                    context,
-                    title: f.from.title,
-                    choices: const [
-                      (value: 'copy', label: 'Copy', type: AppButtonType.normal),
-                      (value: 'unstar', label: 'Unstar', type: AppButtonType.normal),
-                      (value: 'open', label: 'Open in chat', type: AppButtonType.primary),
-                    ],
-                  );
-                  if (!context.mounted) return;
-                  if (picked == 'copy') await ref.read(systemApiProvider).copy(f.message.text, false);
-                  if (picked == 'unstar') await unstar(f);
-                  if (picked == 'open' && context.mounted) {
-                    await context.push<void>(Routes.chat(f.from.chatId, messageId: f.message.id));
-                  }
-                },
-                trailing: AppIconButton(
-                  icon: Icons.star_rounded,
-                  kind: AppIconButtonKind.plain,
-                  semanticLabel: 'Unstar',
-                  tint: Theme.of(context).colorScheme.primary,
-                  onPressed: () => unstar(f),
-                ),
-              ),
-            ),
+    fetch: fetchStarred,
+    builder: (context, ref, list) => LibraryScaffold(
+      header: MsgAppBar(
+        showBack: true,
+        title: 'Starred',
+        actions: [
+          AppIconButton(
+            icon: Icons.search_rounded,
+            semanticLabel: 'Search',
+            onPressed: () => context.push(Routes.search, extra: 'starred'),
           ),
         ],
-      );
-    },
+      ),
+      slivers: starredSlivers(context, ref, list),
+    ),
   );
 }
 
@@ -212,73 +217,78 @@ Future<Fetched<ChatRow>> _listed(WidgetRef ref, bool blocked, String? cursor, in
   return (page.rows, page.cursor);
 }
 
+Future<Fetched<ChatRow>> fetchArchived(WidgetRef ref, String? cursor, int limit) => _listed(ref, false, cursor, limit);
+
+/// The archived chats: the rows of this page and of Home's Archived.
+List<Widget> archivedSlivers(BuildContext context, WidgetRef ref, Paged<ChatRow> list) {
+  Future<void> menu(ChatRow row) async {
+    final picked = await askSheet<String>(
+      context,
+      title: row.title,
+      choices: const [
+        (value: 'delete', label: 'Delete', type: AppButtonType.danger),
+        (value: 'back', label: 'Unarchive', type: AppButtonType.primary),
+      ],
+    );
+    if (!context.mounted) return;
+    final api = ref.read(chatsApiProvider);
+    if (picked == 'delete') await deleteChats(context, ref, [row], Chip.all);
+    if (picked == 'back') {
+      final result = await api.setArchived([row.chatId], false);
+      await list.reload();
+      if (!context.mounted) return;
+      report(context, ref, result, '${row.title} unarchived', undo: () async {
+        await api.setArchived([row.chatId], true);
+        await list.reload();
+      });
+    }
+  }
+
+  return [
+    pagedSliver<ChatRow>(
+      list,
+      empty: const MsgEmptyState(
+        icon: Icons.archive_rounded,
+        title: 'Nothing archived',
+        description: 'Swipe a chat left to archive it.',
+      ),
+      id: (row) => row.chatId,
+      row: (row, _, _) => _chatRow(
+        ref,
+        row,
+        onTap: () => context.push(Routes.chat(row.chatId)),
+        onLongPress: () => menu(row),
+      ),
+    ),
+    _note(
+      context,
+      'A new message brings a chat back to Home. You can change that in Settings.',
+      list.rows.isNotEmpty && ref.watch(settingProvider('home.keepArchived')) != true,
+    ),
+  ];
+}
+
 /// Board Archived.
 class ArchivedPage extends ConsumerWidget {
   const ArchivedPage({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => PagedBuilder<ChatRow>(
-    fetch: (ref, cursor, limit) => _listed(ref, false, cursor, limit),
-    builder: (context, ref, list) {
-      Future<void> menu(ChatRow row) async {
-        final picked = await askSheet<String>(
-          context,
-          title: row.title,
-          choices: const [
-            (value: 'delete', label: 'Delete', type: AppButtonType.danger),
-            (value: 'back', label: 'Unarchive', type: AppButtonType.primary),
-          ],
-        );
-        if (!context.mounted) return;
-        final api = ref.read(chatsApiProvider);
-        if (picked == 'delete') await deleteChats(context, ref, [row], Chip.all);
-        if (picked == 'back') {
-          final result = await api.setArchived([row.chatId], false);
-          await list.reload();
-          if (!context.mounted) return;
-          report(context, ref, result, '${row.title} unarchived', undo: () async {
-            await api.setArchived([row.chatId], true);
-            await list.reload();
-          });
-        }
-      }
-
-      return LibraryScaffold(
-        header: MsgAppBar(
-          showBack: true,
-          title: 'Archived',
-          actions: [
-            AppIconButton(
-              icon: Icons.search_rounded,
-              semanticLabel: 'Search',
-              onPressed: () => context.push(Routes.search),
-            ),
-          ],
-        ),
-        slivers: [
-          pagedSliver<ChatRow>(
-            list,
-            empty: const MsgEmptyState(
-              icon: Icons.archive_rounded,
-              title: 'Nothing archived',
-              description: 'Swipe a chat left to archive it.',
-            ),
-            id: (row) => row.chatId,
-            row: (row, _, _) => _chatRow(
-              ref,
-              row,
-              onTap: () => context.push(Routes.chat(row.chatId)),
-              onLongPress: () => menu(row),
-            ),
-          ),
-          _note(
-            context,
-            'A new message brings a chat back to Home. You can change that in Settings.',
-            list.rows.isNotEmpty && ref.watch(settingProvider('home.keepArchived')) != true,
+    fetch: fetchArchived,
+    builder: (context, ref, list) => LibraryScaffold(
+      header: MsgAppBar(
+        showBack: true,
+        title: 'Archived',
+        actions: [
+          AppIconButton(
+            icon: Icons.search_rounded,
+            semanticLabel: 'Search',
+            onPressed: () => context.push(Routes.search),
           ),
         ],
-      );
-    },
+      ),
+      slivers: archivedSlivers(context, ref, list),
+    ),
   );
 }
 

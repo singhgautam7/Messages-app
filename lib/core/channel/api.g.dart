@@ -1408,6 +1408,7 @@ class ChipTotal {
   String toString() => 'ChipTotal';
 }
 
+/// The numbers of one period, for one category and SIM or for all.
 class Analytics {
   Analytics({
     required this.days,
@@ -1416,10 +1417,19 @@ class Analytics {
     required this.parcels,
     required this.late,
     required this.top,
+    required this.received,
+    this.previous,
+    required this.sent,
+    required this.unread,
+    required this.scams,
+    required this.media,
+    required this.hours,
+    required this.weekdays,
   });
 
   List<DayCount> days;
 
+  /// Never narrowed by the category filter, so that another one can be picked from it.
   List<ChipTotal> chips;
 
   int codes;
@@ -1432,6 +1442,27 @@ class Analytics {
 
   List<SenderEntry> top;
 
+  int received;
+
+  /// Received in the period before. Null when the messages don't go back that far.
+  int? previous;
+
+  int sent;
+
+  /// Received in the period and still unread.
+  int unread;
+
+  int scams;
+
+  /// Picture messages received.
+  int media;
+
+  /// Received in each hour of the day, 24 numbers from midnight.
+  List<int> hours;
+
+  /// Received on each day of the week, 7 numbers from Monday.
+  List<int> weekdays;
+
   List<Object?> _toList() {
     return <Object?>[
       days,
@@ -1440,6 +1471,14 @@ class Analytics {
       parcels,
       late,
       top,
+      received,
+      previous,
+      sent,
+      unread,
+      scams,
+      media,
+      hours,
+      weekdays,
     ];
   }
 
@@ -1455,6 +1494,14 @@ class Analytics {
       parcels: result[3]! as int,
       late: result[4]! as int,
       top: (result[5]! as List<Object?>).cast<SenderEntry>(),
+      received: result[6]! as int,
+      previous: result[7] as int?,
+      sent: result[8]! as int,
+      unread: result[9]! as int,
+      scams: result[10]! as int,
+      media: result[11]! as int,
+      hours: (result[12]! as List<Object?>).cast<int>(),
+      weekdays: (result[13]! as List<Object?>).cast<int>(),
     );
   }
 
@@ -1467,7 +1514,7 @@ class Analytics {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(days, other.days) && _deepEquals(chips, other.chips) && _deepEquals(codes, other.codes) && _deepEquals(parcels, other.parcels) && _deepEquals(late, other.late) && _deepEquals(top, other.top);
+    return _deepEquals(days, other.days) && _deepEquals(chips, other.chips) && _deepEquals(codes, other.codes) && _deepEquals(parcels, other.parcels) && _deepEquals(late, other.late) && _deepEquals(top, other.top) && _deepEquals(received, other.received) && _deepEquals(previous, other.previous) && _deepEquals(sent, other.sent) && _deepEquals(unread, other.unread) && _deepEquals(scams, other.scams) && _deepEquals(media, other.media) && _deepEquals(hours, other.hours) && _deepEquals(weekdays, other.weekdays);
   }
 
   @override
@@ -1874,6 +1921,7 @@ class Sim {
     required this.slot,
     required this.label,
     this.number,
+    this.typed,
   });
 
   int subId;
@@ -1884,12 +1932,16 @@ class Sim {
 
   String? number;
 
+  /// True when the user typed [number], so they can change it.
+  bool? typed;
+
   List<Object?> _toList() {
     return <Object?>[
       subId,
       slot,
       label,
       number,
+      typed,
     ];
   }
 
@@ -1903,6 +1955,7 @@ class Sim {
       slot: result[1]! as int,
       label: result[2]! as String,
       number: result[3] as String?,
+      typed: result[4] as bool?,
     );
   }
 
@@ -1915,7 +1968,7 @@ class Sim {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(subId, other.subId) && _deepEquals(slot, other.slot) && _deepEquals(label, other.label) && _deepEquals(number, other.number);
+    return _deepEquals(subId, other.subId) && _deepEquals(slot, other.slot) && _deepEquals(label, other.label) && _deepEquals(number, other.number) && _deepEquals(typed, other.typed);
   }
 
   @override
@@ -3311,15 +3364,16 @@ class ChatsApi {
     return (pigeonVar_replyValue! as List<Object?>).cast<ChatRow>();
   }
 
-  /// `bucket` is `day`, `week` or `month`.
-  Future<Analytics> analytics(int fromMs, String bucket) async {
+  /// `bucket` is `day`, `week` or `month`. The period before is [previousFromMs] to [previousToMs]. A null [chip] or
+  /// [simSlot] is all of them.
+  Future<Analytics> analytics(int fromMs, String bucket, int previousFromMs, int previousToMs, Chip? chip, int? simSlot) async {
     final pigeonVar_channelName = 'dev.flutter.pigeon.messages.ChatsApi.analytics$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[fromMs, bucket]);
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[fromMs, bucket, previousFromMs, previousToMs, chip, simSlot]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
         pigeonVar_replyList,
@@ -3882,6 +3936,24 @@ class SendApi {
     return (pigeonVar_replyValue! as List<Object?>).cast<Sim>();
   }
 
+  /// The number of a SIM that does not know its own, typed by the user. Empty takes it back.
+  Future<void> setSimNumber(int subId, String number) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.messages.SendApi.setSimNumber$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[subId, number]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+
   /// The chat whose page is open, 0 for none. A failed send there posts no notification.
   Future<void> onScreen(int chatId) async {
     final pigeonVar_channelName = 'dev.flutter.pigeon.messages.SendApi.onScreen$pigeonVar_messageChannelSuffix';
@@ -4009,6 +4081,25 @@ class SystemApi {
     )
     ;
     return pigeonVar_replyValue! as bool;
+  }
+
+  /// The user went on without allowing it. It then counts as not allowed, also when the SMS role grants it, until
+  /// [requestPermission] is called for it.
+  Future<void> declinePermission(Permission permission) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.messages.SystemApi.declinePermission$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[permission]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   Future<void> openPage(SystemPage page, String? channel) async {

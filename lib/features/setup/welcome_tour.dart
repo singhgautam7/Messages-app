@@ -10,8 +10,9 @@ import 'tour_scenes.dart';
 
 /// Boards `Welcome` to `Welcome7` and `WelcomeReplay`: seven pages, each with a picture that loops.
 ///
-/// One controller plays the page that is settled in view, at Expressive only. It stands still while the
-/// pages move, the app is away or something covers the tour. Subtle and Off show each picture at rest.
+/// One controller plays the current page, at Expressive only, from the moment it is the current one. It
+/// stands still while a swipe has not yet reached another page, the app is away or something covers the
+/// tour. Subtle and Off show each picture at rest.
 class WelcomeTour extends StatefulWidget {
   /// The first run: [onSkip] is Skip and Get started alike.
   const WelcomeTour({super.key, required VoidCallback this.onSkip});
@@ -26,13 +27,14 @@ class WelcomeTour extends StatefulWidget {
 }
 
 class _WelcomeTourState extends State<WelcomeTour> with SingleTickerProviderStateMixin {
-  late final AnimationController _loop = AnimationController(vsync: this, duration: tourLoop);
+  late final AnimationController _loop = AnimationController(vsync: this, duration: tourLoop, value: tourStart);
   late final AppLifecycleListener _app;
   final _pages = PageController();
 
-  /// The page the dots and buttons are for, and the one whose picture the controller plays.
+  /// The page the dots and buttons are for, and the one whose picture the controller plays. A page left
+  /// half way through a swipe keeps its picture ([left], [leftAt]) until the pages stand still.
   final _page = ValueNotifier(0);
-  final _playing = ValueNotifier(0);
+  final _playing = ValueNotifier<({int page, int? left, double leftAt})>((page: 0, left: null, leftAt: 0));
 
   bool _motion = false;
   bool _moving = false;
@@ -71,7 +73,7 @@ class _WelcomeTourState extends State<WelcomeTour> with SingleTickerProviderStat
 
   void _run() {
     final play = _motion && !_moving && !_away && !_covered && !_left;
-    if (play && !_loop.isAnimating) _loop.repeat();
+    if (play && !_loop.isAnimating) _loop.repeat(min: tourStart, max: tourEnd, period: tourLoop * (tourEnd - tourStart));
     if (!play && _loop.isAnimating) _loop.stop();
   }
 
@@ -82,14 +84,22 @@ class _WelcomeTourState extends State<WelcomeTour> with SingleTickerProviderStat
       _run();
     } else if (n is ScrollEndNotification) {
       _moving = false;
-      final at = _pages.page!.round();
-      if (at != _playing.value) {
-        _loop.value = 0;
-        _playing.value = at;
-      }
+      _show(_pages.page!.round());
+      _playing.value = (page: _playing.value.page, left: null, leftAt: 0);
       _run();
     }
     return false;
+  }
+
+  /// [page] is the current one: its picture starts, also while the pages still move.
+  void _show(int page) {
+    final old = _playing.value.page;
+    if (page == old) return;
+    final at = _loop.value;
+    _loop
+      ..stop()
+      ..value = tourStart;
+    _playing.value = (page: page, left: old, leftAt: at);
   }
 
   void _go(int page) {
@@ -152,7 +162,12 @@ class _WelcomeTourState extends State<WelcomeTour> with SingleTickerProviderStat
                     child: PageView.builder(
                       controller: _pages,
                       itemCount: tourPages.length,
-                      onPageChanged: (p) => _page.value = p,
+                      onPageChanged: (p) {
+                        _page.value = p;
+                        _moving = false;
+                        _show(p);
+                        _run();
+                      },
                       itemBuilder: (context, i) => _TourPage(index: i, header: header, scene: scene, playing: _playing, loop: _loop, motion: _motion),
                     ),
                   ),
@@ -215,7 +230,7 @@ class _TourPage extends StatelessWidget {
   const _TourPage({required this.index, required this.header, required this.scene, required this.playing, required this.loop, required this.motion});
   final int index;
   final double header, scene;
-  final ValueNotifier<int> playing;
+  final ValueNotifier<({int page, int? left, double leftAt})> playing;
   final Animation<double> loop;
   final bool motion;
 
@@ -246,7 +261,11 @@ class _TourPage extends StatelessWidget {
                             valueListenable: playing,
                             builder: (context, at, _) => TourScene(
                               page: index,
-                              t: !motion ? const AlwaysStoppedAnimation(tourRest) : (at == index ? loop : const AlwaysStoppedAnimation(0)),
+                              t: !motion
+                                  ? const AlwaysStoppedAnimation(tourRest)
+                                  : at.page == index
+                                  ? loop
+                                  : AlwaysStoppedAnimation(at.left == index ? at.leftAt : tourStart),
                             ),
                           ),
                         ),

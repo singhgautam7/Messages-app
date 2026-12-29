@@ -15,6 +15,126 @@ import '../../shared/widgets/person_avatar.dart';
 import 'actions.dart';
 import 'page.dart';
 
+Future<Fetched<BinRow>> fetchBin(WidgetRef ref, String? cursor, int limit) async {
+  final page = await ref.read(chatsApiProvider).binPage(cursor, limit);
+  return (page.rows, page.cursor);
+}
+
+String _messages(int n) => n == 1 ? '1 message' : '$n messages';
+
+/// Restores [ids], or deletes them for good after asking. [done] runs before the list is read again.
+Future<void> _act(
+  BuildContext context,
+  WidgetRef ref,
+  Paged<BinRow> list,
+  List<int> ids, {
+  required bool restore,
+  VoidCallback? done,
+}) async {
+  final api = ref.read(chatsApiProvider);
+  if (!restore &&
+      !await confirmSheet(
+        context,
+        title: 'Delete ${_messages(ids.length)} forever?',
+        body: 'This cannot be undone.',
+        action: 'Delete forever',
+      )) {
+    return;
+  }
+  final result = await (restore ? api.restore(ids) : api.binDelete(ids));
+  done?.call();
+  await list.reload();
+  if (context.mounted) {
+    report(context, ref, result, '${_messages(ids.length)} ${restore ? 'restored' : 'deleted'}');
+  }
+}
+
+/// What a tap or hold on a row does on Home, where nothing is selected.
+Future<void> binAsk(BuildContext context, WidgetRef ref, Paged<BinRow> list, BinRow row) async {
+  final restore = await askSheet<bool>(
+    context,
+    title: row.title,
+    choices: const [
+      (value: false, label: 'Delete forever', type: AppButtonType.danger),
+      (value: true, label: 'Restore', type: AppButtonType.primary),
+    ],
+  );
+  if (restore != null && context.mounted) await _act(context, ref, list, [row.binId], restore: restore);
+}
+
+/// The deleted messages: the rows of this page and of Home's Recycle bin.
+List<Widget> binSlivers(
+  BuildContext context,
+  WidgetRef ref,
+  Paged<BinRow> list, {
+  Set<int> selected = const {},
+  void Function(BinRow)? onTap,
+  required void Function(BinRow) onLongPress,
+}) {
+  final theme = Theme.of(context);
+  final cs = theme.colorScheme;
+  return [
+    pagedSliver<BinRow>(
+      list,
+      empty: const MsgEmptyState(
+        icon: Icons.delete_rounded,
+        title: 'Recycle bin is empty',
+        description: 'Deleted messages wait here before they are gone for good.',
+      ),
+      id: (r) => r.binId,
+      row: (r, i, count) {
+        final on = selected.contains(r.binId);
+        final left = r.daysLeft;
+        return CardSlice(
+          key: ValueKey(r.binId),
+          first: i == 0,
+          last: i == count - 1,
+          child: Semantics(
+            selected: on,
+            child: MsgListRow(
+              // The avatar turns into the tick.
+              leading: AnimatedSwitcher(
+                duration: MsgMotion.levelOf(context) == MotionLevel.off ? Duration.zero : MsgMotion.fast,
+                child: on
+                    ? CircleAvatar(
+                        key: const ValueKey('on'),
+                        radius: 20,
+                        backgroundColor: cs.primary,
+                        child: Icon(Icons.check_rounded, color: cs.onPrimary, size: 20),
+                      )
+                    : PersonAvatar.sender(title: r.title, kind: r.kind, colorSeed: r.colorSeed, isContact: r.isContact, size: 40),
+              ),
+              title: r.title,
+              subtitle: r.text,
+              subtitleLines: 2,
+              selected: on,
+              minHeight: 64,
+              trailing: left == null
+                  ? null
+                  : Text(
+                      left == 1 ? '1 day left' : '$left days left',
+                      style: theme.textTheme.bodySmall!.copyWith(color: cs.onSurfaceVariant),
+                    ),
+              onTap: onTap == null ? null : () => onTap(r),
+              onLongPress: () => onLongPress(r),
+            ),
+          ),
+        );
+      },
+    ),
+    SliverToBoxAdapter(
+      child: MsgReveal(
+        child: list.rows.isEmpty
+            ? null
+            : const Padding(
+                padding: EdgeInsets.fromLTRB(MsgSpace.screenMargin, MsgSpace.lg, MsgSpace.screenMargin, 0),
+                child: MsgInfoLine(text: 'Hold a message to restore it.'),
+              ),
+      ),
+    ),
+  ];
+}
+
 /// Board RecycleBin. Hold a message to select; then restore or delete for good.
 class BinPageView extends ConsumerStatefulWidget {
   const BinPageView({super.key});
@@ -30,24 +150,13 @@ class _BinPageState extends ConsumerState<BinPageView> {
 
   @override
   Widget build(BuildContext context) => PagedBuilder<BinRow>(
-    fetch: (ref, cursor, limit) async {
-      final page = await ref.read(chatsApiProvider).binPage(cursor, limit);
-      return (page.rows, page.cursor);
-    },
+    fetch: fetchBin,
     builder: (context, ref, list) {
-      final theme = Theme.of(context);
-      final cs = theme.colorScheme;
+      final cs = Theme.of(context).colorScheme;
       final selecting = _selected.isNotEmpty;
 
-      Future<void> act(Future<Result> Function(List<int>) call, String Function(int) words) async {
-        final ids = _selected.toList();
-        final result = await call(ids);
-        setState(_selected.clear);
-        await list.reload();
-        if (context.mounted) report(context, ref, result, words(ids.length));
-      }
-
-      String messages(int n) => n == 1 ? '1 message' : '$n messages';
+      Future<void> act({required bool restore}) =>
+          _act(context, ref, list, _selected.toList(), restore: restore, done: () => setState(_selected.clear));
 
       Future<void> empty() async {
         final api = ref.read(chatsApiProvider);
@@ -56,8 +165,8 @@ class _BinPageState extends ConsumerState<BinPageView> {
             !await confirmSheet(
               context,
               title: 'Empty recycle bin?',
-              body: '${messages(total)} will be deleted for good. This cannot be undone.',
-              action: 'Delete ${messages(total)}',
+              body: '${_messages(total)} will be deleted for good. This cannot be undone.',
+              action: 'Delete ${_messages(total)}',
             )) {
           return;
         }
@@ -112,89 +221,27 @@ class _BinPageState extends ConsumerState<BinPageView> {
                       ),
                   ],
                 ),
-          slivers: [
-            pagedSliver<BinRow>(
-              list,
-              empty: const MsgEmptyState(
-                icon: Icons.delete_rounded,
-                title: 'Recycle bin is empty',
-                description: 'Deleted messages wait here before they are gone for good.',
-              ),
-              id: (r) => r.binId,
-              row: (r, i, count) {
-                final on = _selected.contains(r.binId);
-                final left = r.daysLeft;
-                return CardSlice(
-                  key: ValueKey(r.binId),
-                  first: i == 0,
-                  last: i == count - 1,
-                  child: Semantics(
-                    selected: on,
-                    child: MsgListRow(
-                      // The avatar turns into the tick.
-                      leading: AnimatedSwitcher(
-                        duration: MsgMotion.levelOf(context) == MotionLevel.off ? Duration.zero : MsgMotion.fast,
-                        child: on
-                            ? CircleAvatar(
-                                key: const ValueKey('on'),
-                                radius: 20,
-                                backgroundColor: cs.primary,
-                                child: Icon(Icons.check_rounded, color: cs.onPrimary, size: 20),
-                              )
-                            : PersonAvatar.sender(title: r.title, kind: r.kind, colorSeed: r.colorSeed, isContact: r.isContact, size: 40),
-                      ),
-                      title: r.title,
-                      subtitle: r.text,
-                      subtitleLines: 2,
-                      selected: on,
-                      minHeight: 64,
-                      trailing: left == null
-                          ? null
-                          : Text(
-                              left == 1 ? '1 day left' : '$left days left',
-                              style: theme.textTheme.bodySmall!.copyWith(color: cs.onSurfaceVariant),
-                            ),
-                      onTap: selecting ? () => _toggle(r.binId) : null,
-                      onLongPress: () => _toggle(r.binId),
-                    ),
-                  ),
-                );
-              },
-            ),
-            SliverToBoxAdapter(
-              child: MsgReveal(
-                child: list.rows.isEmpty
-                    ? null
-                    : const Padding(
-                        padding: EdgeInsets.fromLTRB(MsgSpace.screenMargin, MsgSpace.lg, MsgSpace.screenMargin, 0),
-                        child: MsgInfoLine(text: 'Hold a message to restore it.'),
-                      ),
-              ),
-            ),
-          ],
+          slivers: binSlivers(
+            context,
+            ref,
+            list,
+            selected: _selected,
+            onTap: selecting ? (r) => _toggle(r.binId) : null,
+            onLongPress: (r) => _toggle(r.binId),
+          ),
           bottom: [
             if (selecting) ...[
               AppButton(
                 label: 'Delete forever',
                 type: AppButtonType.danger,
                 fullWidth: true,
-                onPressed: () async {
-                  if (!await confirmSheet(
-                    context,
-                    title: 'Delete ${messages(_selected.length)} forever?',
-                    body: 'This cannot be undone.',
-                    action: 'Delete forever',
-                  )) {
-                    return;
-                  }
-                  await act(ref.read(chatsApiProvider).binDelete, (n) => '${messages(n)} deleted');
-                },
+                onPressed: () => act(restore: false),
               ),
               AppButton(
                 label: 'Restore',
                 type: AppButtonType.primary,
                 fullWidth: true,
-                onPressed: () => act(ref.read(chatsApiProvider).restore, (n) => '${messages(n)} restored'),
+                onPressed: () => act(restore: true),
               ),
             ] else if (list.rows.isNotEmpty)
               AppButton(label: 'Empty recycle bin', icon: Icons.delete_outlined, type: AppButtonType.danger, fullWidth: true, onPressed: empty),

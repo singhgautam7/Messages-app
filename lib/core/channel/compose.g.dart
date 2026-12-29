@@ -101,8 +101,7 @@ enum ComposeSource {
   photos,
   camera,
   video,
-  file,
-  contact;
+  file;
 }
 
 enum ComposeDictation {
@@ -222,6 +221,114 @@ class ComposePick {
 
   @override
   String toString() => 'ComposePick';
+}
+
+class ComposeNumber {
+  ComposeNumber({
+    required this.number,
+    required this.label,
+  });
+
+  String number;
+
+  /// "Mobile", "Work" or the user's own word for it.
+  String label;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      number,
+      label,
+    ];
+  }
+
+  Object encode() {
+    return _toList();  }
+
+  static ComposeNumber decode(Object result) {
+    result as List<Object?>;
+    return ComposeNumber(
+      number: result[0]! as String,
+      label: result[1]! as String,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! ComposeNumber || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(number, other.number) && _deepEquals(label, other.label);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() => 'ComposeNumber';
+}
+
+/// A contact picked to be shared. [errorId] set: no contact, and why.
+class ComposeContact {
+  ComposeContact({
+    required this.uri,
+    required this.name,
+    required this.numbers,
+    this.errorId,
+  });
+
+  String uri;
+
+  String name;
+
+  List<ComposeNumber> numbers;
+
+  String? errorId;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      uri,
+      name,
+      numbers,
+      errorId,
+    ];
+  }
+
+  Object encode() {
+    return _toList();  }
+
+  static ComposeContact decode(Object result) {
+    result as List<Object?>;
+    return ComposeContact(
+      uri: result[0]! as String,
+      name: result[1]! as String,
+      numbers: (result[2]! as List<Object?>).cast<ComposeNumber>(),
+      errorId: result[3] as String?,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! ComposeContact || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(uri, other.uri) && _deepEquals(name, other.name) && _deepEquals(numbers, other.numbers) && _deepEquals(errorId, other.errorId);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() => 'ComposeContact';
 }
 
 class ComposeResult {
@@ -495,17 +602,23 @@ class _PigeonCodec extends StandardMessageCodec {
     }    else if (value is ComposePick) {
       buffer.putUint8(132);
       writeValue(buffer, value.encode());
-    }    else if (value is ComposeResult) {
+    }    else if (value is ComposeNumber) {
       buffer.putUint8(133);
       writeValue(buffer, value.encode());
-    }    else if (value is ComposeLimits) {
+    }    else if (value is ComposeContact) {
       buffer.putUint8(134);
       writeValue(buffer, value.encode());
-    }    else if (value is ComposeScheduled) {
+    }    else if (value is ComposeResult) {
       buffer.putUint8(135);
       writeValue(buffer, value.encode());
-    }    else if (value is ComposePlayer) {
+    }    else if (value is ComposeLimits) {
       buffer.putUint8(136);
+      writeValue(buffer, value.encode());
+    }    else if (value is ComposeScheduled) {
+      buffer.putUint8(137);
+      writeValue(buffer, value.encode());
+    }    else if (value is ComposePlayer) {
+      buffer.putUint8(138);
       writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
@@ -526,12 +639,16 @@ class _PigeonCodec extends StandardMessageCodec {
       case 132:
         return ComposePick.decode(readValue(buffer)!);
       case 133:
-        return ComposeResult.decode(readValue(buffer)!);
+        return ComposeNumber.decode(readValue(buffer)!);
       case 134:
-        return ComposeLimits.decode(readValue(buffer)!);
+        return ComposeContact.decode(readValue(buffer)!);
       case 135:
-        return ComposeScheduled.decode(readValue(buffer)!);
+        return ComposeResult.decode(readValue(buffer)!);
       case 136:
+        return ComposeLimits.decode(readValue(buffer)!);
+      case 137:
+        return ComposeScheduled.decode(readValue(buffer)!);
+      case 138:
         return ComposePlayer.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
@@ -583,6 +700,44 @@ class ComposeApi {
       binaryMessenger: pigeonVar_binaryMessenger,
     );
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[source, subId]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as ComposePick;
+  }
+
+  /// Android's contact picker. Null when the user backed out.
+  Future<ComposeContact?> pickContact() async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.messages.ComposeApi.pickContact$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+    return pigeonVar_replyValue as ComposeContact?;
+  }
+
+  /// The card of a picked contact, to send as a picture message.
+  Future<ComposePick> contactCard(String uri, int subId) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.messages.ComposeApi.contactCard$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[uri, subId]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
         pigeonVar_replyList,

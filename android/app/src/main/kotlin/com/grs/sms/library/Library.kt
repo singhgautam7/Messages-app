@@ -2,7 +2,6 @@ package com.grs.sms.library
 
 import android.Manifest
 import android.content.Context
-import android.content.pm.PackageManager
 import android.provider.ContactsContract.CommonDataKinds.Phone
 import androidx.room.withTransaction
 import com.grs.sms.Category
@@ -22,6 +21,7 @@ import com.grs.sms.channel.SenderKind
 import com.grs.sms.channel.colorSeed
 import com.grs.sms.channel.failed
 import com.grs.sms.compose.ScheduledState
+import com.grs.sms.data.ANY_SUB
 import com.grs.sms.data.ChatEntity
 import com.grs.sms.data.Contacts
 import com.grs.sms.data.Db
@@ -38,16 +38,17 @@ import com.grs.sms.sorting.Senders
 import com.grs.sms.store.SmsStore
 import com.grs.sms.store.StoreError
 import com.grs.sms.store.Stored
+import com.grs.sms.system.Consent
 import com.grs.sms.system.Due
 import com.grs.sms.system.Moment
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Delete and the recycle bin, block, move, the lists, search and clean-up.
@@ -74,6 +75,8 @@ class Library(
     private val dao = db.library()
     private val binStore = BinStore(context)
     private val restoring = Mutex()
+    /** Batches [deleteForUndo] kept with the bin off, as keys. On disk, so they are forgotten after a restart too. */
+    private val notes by lazy { context.getSharedPreferences("library_undo", Context.MODE_PRIVATE) }
 
     /** What the last actions changed, for Undo. Kept as long as the process, far longer than a snackbar. */
     private val undo = ConcurrentHashMap<Long, suspend () -> Unit>()
@@ -93,12 +96,18 @@ class Library(
 
     suspend fun deleteChats(chatIds: List<Long>, category: Int) = deleteMessages(chatIds.chunked(500).flatMap { messages.idsOf(it, category) })
 
-    suspend fun deleteMessages(ids: List<Long>): Result {
-        val keep = setting(BIN_DAYS) != 0
+    suspend fun deleteMessages(ids: List<Long>): Result = delete(ids, setting(BIN_DAYS) != 0, now())
+
+    /** Always into the bin, under [batch], a time in ms. With the bin off it is forgotten [UNDO_MS] after that. */
+    suspend fun deleteForUndo(ids: List<Long>, batch: Long): Result {
+        if (setting(BIN_DAYS) == 0) notes.edit().putBoolean("$batch", true).commit()
+        return delete(ids, true, batch)
+    }
+
+    /** [batch] is never reused, also after a restart. */
+    private suspend fun delete(ids: List<Long>, keep: Boolean, batch: Long): Result {
         if (!store.hasRole()) return failed(StoreError.NO_ROLE)
         val rows = ids.chunked(500).flatMap(messages::byIds)
-        // Never reused, also after a restart.
-        val batch = now()
         var error: StoreError? = null
         for (chunk in rows.chunked(200)) {
             for ((kind, list) in chunk.groupBy { it.kind }) {
@@ -167,8 +176,14 @@ class Library(
     /** Back into Android's store, then the index, and only then out of the bin. */
     suspend fun restore(binIds: List<Long>): Result = restoring.withLock { restoreOnce(binIds) }
 
+    /** As [undoDelete]. The index ids of the restored messages, or null when it failed. */
+    suspend fun undoForNotification(batch: Long): List<Long>? = restoring.withLock {
+        val restored = ArrayList<Long>()
+        restored.takeIf { restoreOnce(dao.batch(batch), restored).ok }
+    }
+
     /** Under [restoring], so two calls for the same items write one copy. */
-    private suspend fun restoreOnce(binIds: List<Long>): Result {
+    private suspend fun restoreOnce(binIds: List<Long>, restored: MutableList<Long> = ArrayList()): Result {
         if (!store.hasRole()) return failed(StoreError.NO_ROLE)
         var error: StoreError? = null
         for (item in binIds.chunked(500).flatMap(dao::byIds)) {
@@ -176,7 +191,9 @@ class Library(
                 val id = binStore.write(item.kind, org.json.JSONObject(item.row), dir(item.id))
                 // A read that fails here is put right by the next sync.
                 store.rows(item.kind, listOf(id)).orNull()?.let { rows ->
-                    val chatIds = index.add(rows).mapNotNull { messages.byId(it)?.chatId }
+                    val added = index.add(rows)
+                    restored += added
+                    val chatIds = added.mapNotNull { messages.byId(it)?.chatId }
                     db.scheduled().unpark(chatIds, now())
                 }
                 forget(listOf(item.id))
@@ -403,6 +420,7 @@ class Library(
         setting(OLD_PROMO).takeIf { it > 0 }?.let { days -> messages.oldest(Category.PROMOTIONAL.id)?.let { times += it + days * DAY } }
         setting(OLD_BLOCKED).takeIf { it > 0 }?.let { days -> messages.oldestBlocked()?.let { times += it + days * DAY } }
         setting(BIN_DAYS).takeIf { it > 0 }?.let { days -> dao.oldest()?.let { times += it + days * DAY } }
+        notes.all.keys.minOfOrNull { it.toLong() }?.let { times += it + UNDO_MS }
         return times.minOrNull()?.let { Moment(it + 1) }
     }
 
@@ -415,6 +433,11 @@ class Library(
         setting(BIN_DAYS).takeIf { it > 0 }?.let { days ->
             val gone = dao.expired(nowMs - days * DAY)
             if (gone.isNotEmpty()) binDelete(gone)
+        }
+        for (key in notes.all.keys.filter { it.toLong() + UNDO_MS <= nowMs }) {
+            // The bin may be on again by now, and then they stay in it.
+            if (setting(BIN_DAYS) == 0) binDelete(dao.batch(key.toLong()))
+            notes.edit().remove(key).commit()
         }
     }
 
@@ -490,7 +513,7 @@ class Library(
 
     /** By name, one row for a number. */
     fun phoneBook(): List<ContactHit> {
-        if (context.checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) return emptyList()
+        if (!Consent.allowed(context, Manifest.permission.READ_CONTACTS)) return emptyList()
         return runCatching {
             context.contentResolver.query(
                 Phone.CONTENT_URI, arrayOf(Phone.NUMBER, Phone.DISPLAY_NAME, Phone.PHOTO_THUMBNAIL_URI, Phone.STARRED), null, null, null,
@@ -534,25 +557,47 @@ class Library(
 
     // ── analytics ──
 
-    fun analytics(fromMs: Long, bucket: String): Analytics {
+    fun analytics(fromMs: Long, bucket: String, previousFromMs: Long, previousToMs: Long, chip: Chip?, simSlot: Int?): Analytics {
         val format = when (bucket) {
             "month" -> "%Y-%m"
             "week" -> "%Y-%W"
             else -> "%Y-%m-%d"
         }
-        val days = messages.perBucket(fromMs, format).map { DayCount(it.startMs, it.count.toLong()) }
-        val categories = messages.perCategory(fromMs)
-        val chipCounts = categories.sortedByDescending { it.total }
-            .mapNotNull { row -> Chip.ofRaw(row.category)?.let { ChipTotal(it, row.total.toLong()) } }
-        val top = messages.topChats(fromMs, 5).mapNotNull { t -> chats.byId(t.chatId)?.let { entry(it.senderKey, it, count = t.count) } }
-        val (received, late) = parcelsSince(fromMs)
+        val all = Category.entries.map { it.id }
+        // A chip's raw value is its category's id, All is none of them.
+        val cats = if (chip == null || chip == Chip.ALL) all else listOf(chip.raw)
+        // A message keeps its subscription, the filter names a slot. A slot with no SIM matches nothing.
+        val sub = simSlot?.let { slot -> slots().entries.firstOrNull { it.value == slot }?.key ?: -2 } ?: ANY_SUB
+        val totals = messages.totals(fromMs, cats, sub)
+        val hours = LongArray(24)
+        val weekdays = LongArray(7)
+        for (h in messages.perHour(fromMs, cats, sub)) {
+            hours[h.hour] += h.count.toLong()
+            weekdays[(h.day + 6) % 7] += h.count.toLong() // Monday first.
+        }
+        val (parcels, late) = parcelsSince(fromMs)
         return Analytics(
-            days, chipCounts,
-            // Query column names: `unread` carries the codes here.
-            codes = categories.sumOf { it.unread }.toLong(),
-            parcels = received,
+            days = messages.perBucket(fromMs, format, cats, sub).map { DayCount(it.startMs, it.count.toLong()) },
+            // Every category, so that another can be picked.
+            chips = messages.perCategory(fromMs, all, sub).sortedByDescending { it.total }
+                .mapNotNull { row -> Chip.ofRaw(row.category)?.let { ChipTotal(it, row.total.toLong()) } },
+            codes = totals.codes.toLong(),
+            parcels = parcels,
             late = late,
-            top = top,
+            top = messages.topChats(fromMs, cats, sub, 5)
+                .mapNotNull { t -> chats.byId(t.chatId)?.let { entry(it.senderKey, it, count = t.count) } },
+            received = totals.received.toLong(),
+            previous = if (messages.reaches(previousFromMs, all)) {
+                messages.receivedBetween(previousFromMs, previousToMs, cats, sub).toLong()
+            } else {
+                null
+            },
+            sent = totals.sent.toLong(),
+            unread = totals.unread.toLong(),
+            scams = totals.scams.toLong(),
+            media = totals.media.toLong(),
+            hours = hours.toList(),
+            weekdays = weekdays.toList(),
         )
     }
 
@@ -585,6 +630,7 @@ class Library(
     companion object {
         const val DAY = 24 * 60 * 60 * 1000L
         const val BATCH = 500
+        const val UNDO_MS = 60_000L
         const val BIN_DAYS = "cleanup.binDays"
         const val OLD_PROMO = "cleanup.oldPromo"
         const val OLD_BLOCKED = "cleanup.oldBlocked"

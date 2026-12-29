@@ -7,7 +7,9 @@ import '../../app/routes.dart';
 import '../../core/data/apis.dart';
 import '../../core/motion/motion.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/breakpoints.dart';
 import '../../core/utils/locale_font.dart';
+import '../../shared/widgets/msg_app_bar.dart';
 import '../../shared/widgets/msg_list.dart';
 import '../home/profile_sheet.dart' show AppMark;
 import '../settings/setting_rows.dart';
@@ -17,6 +19,7 @@ import 'safety_providers.dart';
 const whatsNewPath = '/about/new';
 const privacyPath = '/about/privacy';
 const termsPath = '/about/terms';
+const changelogAsset = 'CHANGELOG.md';
 
 /// The launcher icon.
 class AppIcon extends StatelessWidget {
@@ -60,7 +63,7 @@ class AboutPage extends ConsumerWidget {
         ),
         MsgGroup(
           children: [
-            link(Icons.campaign_outlined, 'What is new', 'Changes in this version', () => context.push(whatsNewPath)),
+            link(Icons.campaign_outlined, "What's new", 'Changes in this version', () => context.push(whatsNewPath)),
             link(Icons.shield_outlined, 'Privacy policy', 'What stays on this phone', () => context.push(privacyPath)),
             link(Icons.gavel_rounded, 'Terms of use', 'The rules for using the app', () => context.push(termsPath)),
             link(Icons.code_rounded, 'Licences', 'Open source parts we use', () => context.push(Routes.licences)),
@@ -79,87 +82,371 @@ class AboutPage extends ConsumerWidget {
   }
 }
 
-const whatsNew = [
-  'Sorts chats, bank alerts, codes, deliveries and offers on the phone.',
-  'Delivery cards and transactions from your bank texts.',
-  'Rules for notifications, and scheduled messages.',
-  'Backup and restore, also from SMS Backup & Restore files.',
-  'App lock.',
-];
+final _docProvider = FutureProvider.family<List<MdItem>, (String, String)>(
+  (ref, page) async => parseMarkdown(await rootBundle.loadString(page.$1), title: page.$2),
+);
 
-class WhatsNewPage extends StatelessWidget {
-  const WhatsNewPage({super.key});
-
-  @override
-  Widget build(BuildContext context) => SafetyFrame(
-    title: 'What is new',
-    children: [
-      Text('Version 1.0', style: Theme.of(context).textTheme.titleMedium),
-      for (final line in whatsNew) Text('•  $line', style: Theme.of(context).textTheme.bodyLarge),
-    ],
-  );
-}
-
-final _textProvider = FutureProvider.family<String, String>((ref, asset) => rootBundle.loadString(asset));
-
-/// A bundled text: privacy policy, terms, licences. Read from the app, as it has no internet.
+/// A bundled text: what is new, privacy policy, terms, licences. Read from the app, as it has no internet.
 class TextPage extends ConsumerWidget {
   const TextPage({super.key, required this.title, required this.asset});
   final String title;
   final String asset;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => SafetyFrame(
-    title: title,
-    children: [
-      if (ref.watch(_textProvider(asset)).valueOrNull case final text?) StaggeredEntrance(index: 0, child: MarkdownText(text)),
-    ],
+  Widget build(BuildContext context, WidgetRef ref) {
+    final doc = ref.watch(_docProvider((asset, title))).valueOrNull ?? const [];
+    final version = ref.watch(appInfoProvider).valueOrNull?.version;
+    return Scaffold(
+      body: MsgHeaderPage(
+        header: MsgAppBar(showBack: true, title: title),
+        body: CustomScrollView(
+          slivers: [
+            MsgHeaderPage.sliverGap(),
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(
+                MsgSpace.screenMargin,
+                MsgSpace.xs,
+                MsgSpace.screenMargin,
+                MsgSpace.xxl + systemNavBarInset(context),
+              ),
+              sliver: MarkdownText(doc, current: version),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The little Markdown our texts use, parsed once: two heading levels, paragraphs, bullets,
+/// tables and code blocks.
+sealed class MdItem {
+  const MdItem();
+}
+
+/// `# `.
+class MdTitle extends MdItem {
+  const MdTitle(this.text);
+  final String text;
+}
+
+/// A paragraph or a bullet. [date] is the quiet line under a title.
+class MdText extends MdItem {
+  const MdText(this.text, {this.bullet = false, this.date = false});
+  final String text;
+  final bool bullet;
+  final bool date;
+}
+
+/// A table row, or a code block, only ever inside a card.
+class MdRow extends MdItem {
+  const MdRow(this.cells);
+  final List<String> cells;
+}
+
+class MdCode extends MdItem {
+  const MdCode(this.text);
+  final String text;
+}
+
+/// `## ` and what is under it. A table above the first one has no [title].
+class MdCard extends MdItem {
+  MdCard(this.title);
+  final String? title;
+  final blocks = <MdItem>[];
+
+  /// A card that is one long text, such as a licence: it opens on a tap.
+  bool get folds => title != null && blocks.length == 1 && blocks.single is MdCode;
+}
+
+final _tableRule = RegExp(r'^\|[\s:|-]+$');
+final _listStart = RegExp(r'^(\*|-|\d+\.|\([a-z0-9]+\))\s');
+
+/// The licence texts are wrapped for 80 columns: joins those lines again, so they wrap once,
+/// at the phone's width. A short line or a list marker keeps its break.
+String reflow(List<String> lines) {
+  final out = StringBuffer();
+  var before = 0;
+  for (final raw in lines) {
+    final line = raw.trim();
+    if (line.isEmpty) {
+      if (before > 0) out.write('\n\n');
+      before = 0;
+      continue;
+    }
+    if (before > 0) out.write(before < 60 || _listStart.hasMatch(line) ? '\n' : ' ');
+    out.write(line);
+    before = line.length;
+  }
+  return out.toString().trim();
+}
+
+/// A first heading that only says [title] again is left out.
+List<MdItem> parseMarkdown(String text, {String title = ''}) {
+  final out = <MdItem>[];
+  MdCard? card;
+  List<String>? code;
+  void add(MdItem item) => card == null ? out.add(item) : card.blocks.add(item);
+  for (final line in text.split('\n')) {
+    if (line.startsWith('```')) {
+      if (code == null) {
+        code = [];
+      } else {
+        add(MdCode(reflow(code)));
+        code = null;
+      }
+    } else if (code != null) {
+      code.add(line);
+    } else if (line.startsWith('## ')) {
+      out.add(card = MdCard(line.substring(3)));
+    } else if (line.startsWith('# ')) {
+      card = null;
+      if (line.substring(2).toLowerCase() != title.toLowerCase()) out.add(MdTitle(line.substring(2)));
+    } else if (_tableRule.hasMatch(line)) {
+      // The row above was the header.
+      (card?.blocks ?? (out.last as MdCard).blocks).removeLast();
+    } else if (line.startsWith('|')) {
+      final row = MdRow([for (final c in line.split('|')) if (c.trim().isNotEmpty) c.trim()]);
+      if (card != null) {
+        card.blocks.add(row);
+      } else {
+        if (out.lastOrNull is! MdCard) out.add(MdCard(null));
+        (out.last as MdCard).blocks.add(row);
+      }
+    } else if (line.startsWith('- ')) {
+      add(MdText(line.substring(2), bullet: true));
+    } else if (line.trim().isNotEmpty) {
+      add(MdText(line, date: card == null && out.lastOrNull is MdTitle));
+    }
+  }
+  return out;
+}
+
+/// The parsed text as a lazy list: headings on the page, each section in a card.
+class MarkdownText extends StatelessWidget {
+  const MarkdownText(this.items, {super.key, this.current});
+  final List<MdItem> items;
+
+  /// The title that gets the "This version" pill.
+  final String? current;
+
+  double _gap(int i) {
+    if (i == 0) return 0;
+    return switch ((items[i - 1], items[i])) {
+      (_, MdTitle()) => MsgSpace.xxxl,
+      (MdTitle(), MdText()) => 2,
+      (final MdCard a, final MdCard b) when a.folds && b.folds => MsgSpace.sm,
+      (MdText(bullet: true), MdText(bullet: true)) => MsgSpace.sm,
+      (MdText(), MdText()) => MsgSpace.md,
+      _ => MsgSpace.screenMargin,
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) => SliverList.builder(
+    itemCount: items.length,
+    itemBuilder: (context, i) {
+      final theme = Theme.of(context);
+      final item = items[i];
+      final child = switch (item) {
+        MdTitle(:final text) => Wrap(
+          spacing: MsgSpace.md,
+          runSpacing: MsgSpace.xs,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Semantics(header: true, child: Text(text, style: theme.textTheme.headlineSmall)),
+            if (text == current) const MsgPill(label: 'This version', tone: MsgTone.primary),
+          ],
+        ),
+        MdText(date: true, :final text) => Text(
+          text,
+          style: theme.textTheme.bodyMedium!.copyWith(color: theme.colorScheme.onSurfaceVariant),
+        ),
+        final MdText t => _MdLine(t, style: theme.textTheme.bodyLarge!),
+        final MdCard c => c.folds ? _MdFold(c) : _MdSection(c),
+        // Never outside a card.
+        MdRow() || MdCode() => const SizedBox.shrink(),
+      };
+      final padded = Padding(padding: EdgeInsets.only(top: _gap(i)), child: child);
+      return i < 6 ? StaggeredEntrance(index: i, child: padded) : padded;
+    },
   );
 }
 
-/// The little Markdown our three texts use: headings, lists, tables and code blocks.
-class MarkdownText extends StatelessWidget {
-  const MarkdownText(this.text, {super.key});
-  final String text;
+/// Body text in the quiet colour, with `**bold**` and `code` in it.
+class _MdLine extends StatelessWidget {
+  const _MdLine(this.item, {required this.style});
+  final MdText item;
+  final TextStyle style;
+
+  static final _mark = RegExp(r'\*\*(.+?)\*\*|`(.+?)`');
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final body = style.copyWith(color: cs.onSurfaceVariant, height: 1.5);
+    final bold = TextStyle(color: cs.onSurface, fontWeight: FontWeight.w600, fontVariations: const [FontVariation('wght', 600)]);
+    final spans = <InlineSpan>[];
+    var at = 0;
+    for (final m in _mark.allMatches(item.text)) {
+      spans.add(TextSpan(text: item.text.substring(at, m.start)));
+      spans.add(TextSpan(text: m[1] ?? m[2], style: m[1] != null ? bold : monoFont(color: cs.onSurface)));
+      at = m.end;
+    }
+    spans.add(TextSpan(text: item.text.substring(at)));
+    final text = Text.rich(TextSpan(children: spans), style: body);
+    if (!item.bullet) return text;
+    // The dot sits in the middle of the first line, at any text size.
+    final line = MediaQuery.textScalerOf(context).scale(body.fontSize!) * body.height!;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          margin: EdgeInsets.only(top: (line - 6) / 2, left: 2, right: MsgSpace.md),
+          width: 6,
+          height: 6,
+          decoration: BoxDecoration(color: cs.primary, shape: BoxShape.circle),
+        ),
+        Expanded(child: text),
+      ],
+    );
+  }
+}
+
+/// A heading like the app's section headers, which may run to more lines, and its card.
+class _MdSection extends StatelessWidget {
+  const _MdSection(this.card);
+  final MdCard card;
 
   @override
   Widget build(BuildContext context) {
     final tt = Theme.of(context).textTheme;
-    final out = <Widget>[];
-    var code = false;
-    final block = StringBuffer();
+    final cs = Theme.of(context).colorScheme;
+    final rows = <Widget>[];
+    var texts = <MdItem>[];
     void flush() {
-      if (block.isEmpty) return;
-      out.add(Text(block.toString().trimRight(), style: tt.bodySmall));
-      block.clear();
+      if (texts.isEmpty) return;
+      final blocks = texts;
+      texts = [];
+      rows.add(
+        Padding(
+          padding: const EdgeInsets.all(MsgSpace.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: MsgSpace.md,
+            children: [
+              for (final b in blocks)
+                switch (b) {
+                  final MdText t => _MdLine(t, style: tt.bodyMedium!),
+                  MdCode(:final text) => Text(text, style: tt.bodySmall),
+                  _ => const SizedBox.shrink(),
+                },
+            ],
+          ),
+        ),
+      );
     }
 
-    for (final line in text.split('\n')) {
-      if (line.startsWith('```')) {
-        code = !code;
+    for (final block in card.blocks) {
+      if (block case MdRow(:final cells)) {
         flush();
-      } else if (code) {
-        // A long licence is many texts, not one.
-        if (line.trim().isEmpty) {
-          flush();
-        } else {
-          block.writeln(line);
-        }
-      } else if (line.startsWith('## ')) {
-        out.add(Semantics(header: true, child: Text(line.substring(3), style: tt.titleMedium)));
-      } else if (line.startsWith('# ') || line.trim().isEmpty || line.startsWith('|--') || line.startsWith('|---')) {
-        continue;
+        rows.add(
+          MergeSemantics(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: MsgSpace.lg, vertical: MsgSpace.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 2,
+                children: [
+                  Text(cells.first, style: tt.titleSmall),
+                  if (cells.length > 1) Text(cells[1], style: tt.bodyMedium!.copyWith(color: cs.onSurfaceVariant)),
+                  for (final more in cells.skip(2)) Text(more, style: tt.labelMedium!.copyWith(color: cs.primary)),
+                ],
+              ),
+            ),
+          ),
+        );
       } else {
-        var plain = line.replaceAll('`', '');
-        if (plain.startsWith('|')) plain = plain.split('|').map((c) => c.trim()).where((c) => c.isNotEmpty).join(' · ');
-        if (plain.startsWith('- ')) plain = '•  ${plain.substring(2)}';
-        out.add(Text(plain, style: tt.bodyMedium));
+        texts.add(block);
       }
     }
     flush();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [for (final w in out) Padding(padding: const EdgeInsets.only(bottom: MsgSpace.sm), child: w)],
+      children: [
+        if (card.title case final title?)
+          Padding(
+            padding: const EdgeInsets.only(bottom: MsgSpace.sectionHeaderGap),
+            child: Semantics(
+              container: true,
+              header: true,
+              child: Text(title.toUpperCase(), semanticsLabel: title, style: sectionHeaderStyle(context)),
+            ),
+          ),
+        MsgGroup(children: rows),
+      ],
+    );
+  }
+}
+
+/// A licence: its name on the card, the text under it once tapped.
+class _MdFold extends StatefulWidget {
+  const _MdFold(this.card);
+  final MdCard card;
+
+  @override
+  State<_MdFold> createState() => _MdFoldState();
+}
+
+class _MdFoldState extends State<_MdFold> with AutomaticKeepAliveClientMixin {
+  var _open = false;
+
+  /// The long text is only laid out from the first time it is asked for.
+  var _built = false;
+
+  @override
+  bool get wantKeepAlive => _built;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    final cs = Theme.of(context).colorScheme;
+    // "Apache License 2.0: what it covers".
+    final [name, ...rest] = widget.card.title!.split(': ');
+    return MsgGroup(
+      children: [
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              expanded: _open,
+              child: MsgListRow(
+                title: name,
+                titleLines: 4,
+                subtitle: rest.isEmpty ? null : rest.join(': '),
+                subtitleLines: 12,
+                trailing: ChevronTurn(expanded: _open, openDegrees: 180, color: cs.onSurfaceVariant),
+                onTap: () {
+                  setState(() {
+                    _open = !_open;
+                    _built = true;
+                  });
+                  updateKeepAlive();
+                },
+              ),
+            ),
+            ExpandCollapse(
+              expanded: _open,
+              child: !_built
+                  ? const SizedBox.shrink()
+                  : Padding(
+                      padding: const EdgeInsets.fromLTRB(MsgSpace.lg, MsgSpace.xs, MsgSpace.lg, MsgSpace.lg),
+                      child: Text((widget.card.blocks.single as MdCode).text, style: Theme.of(context).textTheme.bodySmall),
+                    ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

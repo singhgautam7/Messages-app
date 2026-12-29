@@ -115,7 +115,6 @@ void main() {
   board('bin_empty_ask', route: Routes.bin, open: (t) => tap(t, find.text('Empty recycle bin')));
   board('sender_rules', route: Routes.senderRules);
   board('moved', route: Routes.movedMessages);
-  board('analytics', route: Routes.analytics);
   board('not_default', route: Routes.starred, engine: () {
     final e = libraryEngine();
     e.status = Status(

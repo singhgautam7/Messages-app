@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart' hide Chip;
 
@@ -14,6 +15,9 @@ bool largeText(BuildContext context) => MediaQuery.textScalerOf(context).scale(1
 
 const _padH = MsgSpace.screenMargin;
 const _avatarGap = 14.0;
+
+/// How far the unread badge stands out past the avatar's corner.
+const _badgeOut = 6.0;
 
 /// One chat (board RowStates). Draws what it is given; taps and state are the list's.
 class ChatTile extends StatelessWidget {
@@ -96,7 +100,6 @@ class ChatTile extends StatelessWidget {
     );
     final preview = _preview(context, strong, quiet, large ? 1 : previewLines, warn);
     final sims = [for (final s in row.simSlots) SimBadge(s)];
-    final badge = _unread ? _Badge(row.unread) : null;
     final scheduled = row.scheduledMs == null
         ? null
         : Row(
@@ -149,19 +152,30 @@ class ChatTile extends StatelessWidget {
       ),
       child: KeyedSubtree(key: ValueKey(selected), child: face),
     );
+    // The unread count sits on the avatar's top left corner; the check of a selected row takes its place.
+    final marked = Stack(
+      clipBehavior: Clip.none,
+      children: [
+        avatar,
+        Positioned(
+          left: -_badgeOut,
+          top: -math.min(_badgeOut, padV),
+          child: MsgReveal(
+            axis: Axis.horizontal,
+            alignment: Alignment.center,
+            child: _unread && !selected
+                ? _Badge(row.unread, ring: cs.surface, size: compact ? 20 : 24, key: ValueKey(row.unread))
+                : null,
+          ),
+        ),
+      ],
+    );
 
     Widget previewRow({bool withCopy = false}) => Row(
       children: [
         ...preview,
         if (withCopy && code != null) ...[const SizedBox(width: MsgSpace.sm), CopyCode(code: code, onCopy: onCopy!)],
         for (final s in sims) ...[const SizedBox(width: MsgSpace.sm), s],
-        MsgReveal(
-          axis: Axis.horizontal,
-          alignment: Alignment.centerRight,
-          child: badge == null
-              ? null
-              : Padding(key: ValueKey(row.unread), padding: const EdgeInsets.only(left: MsgSpace.sm), child: badge),
-        ),
       ],
     );
 
@@ -172,7 +186,7 @@ class ChatTile extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            avatar,
+            marked,
             const SizedBox(width: _avatarGap),
             Expanded(
               child: Column(
@@ -187,7 +201,6 @@ class ChatTile extends StatelessWidget {
                     children: [
                       time,
                       ...sims,
-                      ?badge,
                       MsgReveal(
                         axis: Axis.horizontal,
                         alignment: Alignment.centerLeft,
@@ -231,7 +244,7 @@ class ChatTile extends StatelessWidget {
       final base = Padding(
         padding: EdgeInsets.symmetric(horizontal: inset, vertical: padV),
         child: Row(
-          children: [avatar, const SizedBox(width: _avatarGap), Expanded(child: column)],
+          children: [marked, const SizedBox(width: _avatarGap), Expanded(child: column)],
         ),
       );
       final top = padV + scaler.scale(16) * 24 / 16 + 2 + lineH / 2 - MsgSpace.tapTarget / 2;
@@ -381,8 +394,14 @@ class _DraftTag extends StatelessWidget {
 }
 
 class _Badge extends StatelessWidget {
-  const _Badge(this.n);
+  const _Badge(this.n, {required this.ring, required this.size, super.key});
   final int n;
+
+  /// Ring and all; less on the smaller avatar of a compact row.
+  final double size;
+
+  /// The row's own colour, so that the badge stands apart from the avatar.
+  final Color ring;
 
   @override
   Widget build(BuildContext context) {
@@ -391,20 +410,29 @@ class _Badge extends StatelessWidget {
       label: '$n unread',
       excludeSemantics: true,
       child: Container(
-        constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
-        padding: const EdgeInsets.symmetric(horizontal: 6),
-        decoration: BoxDecoration(color: cs.primary, borderRadius: MsgShape.fullR),
+        constraints: BoxConstraints(minWidth: size, minHeight: size),
+        // Inside the 2 dp ring.
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        decoration: BoxDecoration(
+          color: cs.primary,
+          borderRadius: MsgShape.fullR,
+          border: Border.all(color: ring, width: 2),
+        ),
         child: Center(
           widthFactor: 1,
           heightFactor: 1,
-          child: Text(
-            '$n',
-            style: Theme.of(context).textTheme.labelSmall!.copyWith(
-              fontSize: 12,
-              height: 20 / 12,
-              color: cs.onPrimary,
-              fontWeight: FontWeight.w600,
-              fontVariations: const [FontVariation('wght', 600)],
+          // It sits on a picture of a fixed size, so it grows only so far.
+          child: MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.3,
+            child: Text(
+              n > 99 ? '99+' : '$n',
+              style: Theme.of(context).textTheme.labelSmall!.copyWith(
+                fontSize: 12,
+                height: 16 / 12,
+                color: cs.onPrimary,
+                fontWeight: FontWeight.w600,
+                fontVariations: const [FontVariation('wght', 600)],
+              ),
             ),
           ),
         ),

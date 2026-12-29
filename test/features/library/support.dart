@@ -110,20 +110,43 @@ FakeEngine libraryEngine() {
     found(swift, 7, 'Your parcel reaches the hub tonight', at(14, 10), chip: Chip.delivery),
     found(shop, 8, 'Your order has been packed', at(11, 0), chip: Chip.delivery),
   ]));
-  when(() => e.chats.analytics(any(), any())).thenAnswer((_) async => Analytics(
-    days: [for (var d = 1; d <= 8; d++) DayCount(startMs: at(0, 0, d), count: [9, 14, 11, 22, 8, 17, 12, 14][d - 1])],
-    chips: [
-      ChipTotal(chip: Chip.promotional, count: 41),
-      ChipTotal(chip: Chip.personal, count: 28),
-      ChipTotal(chip: Chip.transactions, count: 19),
-      ChipTotal(chip: Chip.otp, count: 7),
-      ChipTotal(chip: Chip.delivery, count: 6),
-    ],
-    codes: 7,
-    parcels: 6,
-    late: 1,
-    top: [entry(shop, count: 11), entry(meera, count: 9), entry(bank, count: 8)],
-  ));
+  when(() => e.chats.analytics(any(), any(), any(), any(), any(), any())).thenAnswer((_) async => analytics());
   return e;
 }
 
+
+const _hours = [1, 0, 0, 0, 0, 1, 2, 4, 6, 9, 14, 8, 7, 6, 5, 4, 6, 7, 9, 8, 5, 3, 1, 1];
+
+/// Invented numbers for January 2027 up to the 8th: 107 messages received.
+Analytics analytics({
+  int received = 107,
+  int? previous = 95,
+  int sent = 23,
+  int unread = 12,
+  int scams = 2,
+  int media = 3,
+}) => Analytics(
+  days: [
+    if (received > 0)
+      for (var d = 1; d <= 8; d++) DayCount(startMs: at(0, 0, d), count: [9, 14, 11, 22, 8, 17, 12, 14][d - 1]),
+  ],
+  chips: [
+    ChipTotal(chip: Chip.promotional, count: 41),
+    ChipTotal(chip: Chip.personal, count: 28),
+    ChipTotal(chip: Chip.transactions, count: 19),
+    ChipTotal(chip: Chip.otp, count: 13),
+    ChipTotal(chip: Chip.delivery, count: 6),
+  ],
+  codes: received == 0 ? 0 : 13,
+  parcels: 6,
+  late: 1,
+  top: received == 0 ? [] : [entry(shop, count: 31), entry(meera, count: 19), entry(bank, count: 14)],
+  received: received,
+  previous: previous,
+  sent: sent,
+  unread: unread,
+  scams: scams,
+  media: media,
+  hours: received == 0 ? List.filled(24, 0) : _hours,
+  weekdays: received == 0 ? List.filled(7, 0) : const [22, 14, 11, 12, 21, 15, 12],
+);

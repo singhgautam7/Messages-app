@@ -19,6 +19,17 @@ class BucketCount(val startMs: Long, val count: Int)
 
 class ChatTotal(val chatId: Long, val count: Int)
 
+class PeriodTotals(val received: Int, val sent: Int, val unread: Int, val scams: Int, val media: Int, val codes: Int)
+
+class HourCount(val day: Int, val hour: Int, val count: Int)
+
+class CategoryTotal(val category: Int, val total: Int)
+
+/** Analytics over every SIM. */
+const val ANY_SUB = Int.MIN_VALUE
+
+private const val SUB = "(:sub = -2147483648 OR sub_id = :sub)"
+
 class Body(val id: Long, val body: String) {
     override fun toString() = "Body"
 }
@@ -155,17 +166,46 @@ interface MessageDao {
     @Query("SELECT MIN(m.date_ms) FROM chat c CROSS JOIN message m ON m.chat_id = c.id WHERE c.place = 2 AND m.starred = 0 AND m.state != 1")
     fun oldestBlocked(): Long?
 
+    // Analytics. `cats` is every category or one, so that the date is found through the (category, date_ms) index.
+    // `sub` is a subscription id, or [ANY_SUB].
     @Query(
-        "SELECT MIN(date_ms) AS startMs, COUNT(*) AS count FROM message WHERE incoming = 1 AND date_ms >= :from " +
-            "GROUP BY strftime(:format, date_ms / 1000, 'unixepoch', 'localtime') ORDER BY startMs",
+        "SELECT IFNULL(SUM(incoming), 0) AS received, IFNULL(SUM(incoming = 0 AND state != 6), 0) AS sent, " +
+            "IFNULL(SUM(incoming AND read = 0), 0) AS unread, IFNULL(SUM(incoming AND scam), 0) AS scams, " +
+            "IFNULL(SUM(incoming AND kind = 1), 0) AS media, IFNULL(SUM(incoming AND is_otp), 0) AS codes FROM message " +
+            "WHERE category IN (:cats) AND date_ms >= :from AND " + SUB,
     )
-    fun perBucket(from: Long, format: String): List<BucketCount>
+    fun totals(from: Long, cats: List<Int>, sub: Int): PeriodTotals
 
-    @Query("SELECT category, COUNT(*) AS total, SUM(is_otp) AS unread FROM message WHERE incoming = 1 AND date_ms >= :from GROUP BY category")
-    fun perCategory(from: Long): List<CategoryCount>
+    @Query("SELECT COUNT(*) FROM message WHERE category IN (:cats) AND date_ms >= :from AND date_ms < :to AND incoming = 1 AND " + SUB)
+    fun receivedBetween(from: Long, to: Long, cats: List<Int>, sub: Int): Int
 
-    @Query("SELECT chat_id AS chatId, COUNT(*) AS count FROM message WHERE incoming = 1 AND date_ms >= :from GROUP BY chat_id ORDER BY count DESC, chat_id LIMIT :limit")
-    fun topChats(from: Long, limit: Int): List<ChatTotal>
+    /** Whether there is a message as old as [at]. */
+    @Query("SELECT EXISTS(SELECT 1 FROM message WHERE category IN (:cats) AND date_ms <= :at)")
+    fun reaches(at: Long, cats: List<Int>): Boolean
+
+    @Query(
+        "SELECT MIN(date_ms) AS startMs, COUNT(*) AS count FROM message " +
+            "WHERE category IN (:cats) AND date_ms >= :from AND incoming = 1 AND " + SUB +
+            " GROUP BY strftime(:format, date_ms / 1000, 'unixepoch', 'localtime') ORDER BY startMs",
+    )
+    fun perBucket(from: Long, format: String, cats: List<Int>, sub: Int): List<BucketCount>
+
+    /** Local weekday (0 is Sunday) and hour. */
+    @Query(
+        "SELECT CAST(strftime('%w', date_ms / 1000, 'unixepoch', 'localtime') AS INTEGER) AS day, " +
+            "CAST(strftime('%H', date_ms / 1000, 'unixepoch', 'localtime') AS INTEGER) AS hour, COUNT(*) AS count FROM message " +
+            "WHERE category IN (:cats) AND date_ms >= :from AND incoming = 1 AND " + SUB + " GROUP BY day, hour",
+    )
+    fun perHour(from: Long, cats: List<Int>, sub: Int): List<HourCount>
+
+    @Query("SELECT category, COUNT(*) AS total FROM message WHERE category IN (:cats) AND date_ms >= :from AND incoming = 1 AND " + SUB + " GROUP BY category")
+    fun perCategory(from: Long, cats: List<Int>, sub: Int): List<CategoryTotal>
+
+    @Query(
+        "SELECT chat_id AS chatId, COUNT(*) AS count FROM message WHERE category IN (:cats) AND date_ms >= :from AND incoming = 1 AND " +
+            SUB + " GROUP BY chat_id ORDER BY count DESC, chat_id LIMIT :limit",
+    )
+    fun topChats(from: Long, cats: List<Int>, sub: Int, limit: Int): List<ChatTotal>
 
     // ── deriving ──
 

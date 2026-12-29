@@ -38,6 +38,25 @@ Android-only SMS and MMS app that sorts messages on the phone. Flutter UI, Kotli
 - Pump widget tests with a status bar and a gesture bar. Look at every changed golden.
 - Bug fix means root cause. Non-trivial logic gets a test that fails without it.
 
+## Every update
+- `CHANGELOG.md` is updated in the same change as the feature or fix it describes, never later. It is bundled and shown as What's new, and a test fails when its newest version is not the one in `pubspec.yaml`.
+- Raise `version` in `pubspec.yaml` once per update: the last number for fixes only, the middle one when there is something new, and the build number after `+` every time.
+- Its format, newest first:
+  ```markdown
+  # 1.1.0
+  29 December 2026
+
+  ## New features
+  - What the user can do now, in one plain line.
+
+  ## Improvements
+  ## Bug fixes
+  ```
+  A heading with nothing under it is left out. Written for users: no file names, no internal words.
+- `PRIVACY_POLICY.md` and `assets/legal/privacy.md` stay identical, and change when what the app keeps or asks for changes.
+- A Room schema change needs a real `Migration`. The database holds what the user decided, so it is never dropped.
+- What a parser reads differently needs a higher `Deriver.VERSION`, or old messages keep the old result.
+
 ## Kotlin
 Pure logic (`sorting`, `money`, `delivery`, `rules`, `sim`) is the plain JVM module `android/engine`, where an Android import cannot compile.
 Everything else is in `android/app/src/main/kotlin/com/grs/sms`:

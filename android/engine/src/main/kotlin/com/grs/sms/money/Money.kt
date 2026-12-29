@@ -68,6 +68,8 @@ class MoneyFacts(
     val balance: Long?,
     val limit: Long?,
     val minDue: Long?,
+    /** What a card says is owed in all, on a statement or beside a payment, spend or refund. */
+    val totalDue: Long?,
     /** The text speaks of a failed payment (a reversal of it moves nothing). */
     val saysFailed: Boolean,
     /** Hashes of the text, with and without its digits, to tell duplicate alerts apart. */

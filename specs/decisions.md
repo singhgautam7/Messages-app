@@ -4,6 +4,18 @@ Newest first. This file wins over every other spec. "User" means decided in chat
 
 | # | Decision | By | Notes |
 |---|---|---|---|
+| D72 | A collapsed OTP notification has a copy icon beside the digits, unless Copy is off. It asks for no unlock: whoever can tap it sees the code already | **Owner, 29 Dec 2026** | Codes of up to 8 digits. Android draws it when the notification stands alone or pops up, not inside a bundle |
+| D71 | Notification buttons follow one order for all kinds, set in Settings, and each notification takes the first three that fit. Delete is on every kind: it moves the message to the recycle bin, with Undo in the same place for 10 s. With the bin off the message is held 60 s for Undo, then gone. Delete asks for an unlock only with the app lock on or the bin off | **Owner, 29 Dec 2026** | Replaces D20 |
+| D70 | Every update writes `CHANGELOG.md`, which the app shows as What's new: version as heading 1, then New features, Improvements, Bug fixes with bullets | **Owner, 29 Dec 2026** | A test compares its version with `pubspec.yaml` |
+| D69 | A SIM without a number takes the one the user types in the "Send from" sheet. `READ_PHONE_NUMBERS` is not asked for | Claude, **owner to confirm** | It might find more numbers by itself, at the price of one more permission |
+| D68 | "Contact" in the attach sheet picks a contact, then offers Add as text (name and the ticked numbers) or the card as MMS | Claude, after the owner asked for a suggestion | One entry instead of two that look alike |
+| D67 | Analytics also has filters by category and SIM, sent, average, unread, the busiest hours and days, and a comparison with the same days before | **Owner, 29 Dec 2026** (chosen by Claude) | Messages only, still no money (D2) |
+| D66 | Pages opened from the profile sheet lie over it, so Back returns to it. Its rows are those of Settings | **Owner, 29 Dec 2026** | |
+| D65 | Unread count on the top left of the sender's picture, SIM 1 and SIM 2 spelled out | **Owner, 29 Dec 2026** | Replaces the row of the boards |
+| D64 | Back on Home goes to All first, then leaves the app | **Owner, 29 Dec 2026** | As in Kuber |
+| D63 | Transactions lists one row for each account or card ("bank, last digits"), not one for each bank | **Owner, 29 Dec 2026** | |
+| D62 | Setup asks for contacts, phone and notifications before the SMS role, and a no is kept: what the user did not allow is not used, although Android grants it with the role | **Owner, 29 Dec 2026** | Replaces D27. `system/Consent.kt` |
+| D61 | Recycle bin is the last category on Home. Archived, Drafts, Scheduled and Starred can be switched on. No swipe actions in any of them | **Owner, 29 Dec 2026** | |
 | D60 | Picking a category glides its row to it (230 ms, 150 ms at Subtle, at once at Off). "0 unread out of 5 total" is not shown: with every chat read the line keeps only Unread only | **Owner, 24 Dec 2026** | At normal text sizes the line keeps its height, so the list does not move between categories |
 | D59 | Floating header opens Kuber's sheet: a switch, and a card each for Always, When scrolling up and When scrolling stops with a small page that scrolls by itself under the real header. It stays open while choosing | **Owner, 24 Dec 2026** | Still pictures when the phone's Remove animations is on |
 | D58 | A swipe on a chat acts past 40% of its width, or past 25% with a quick flick. Flicking back cancels it | **Owner, 24 Dec 2026** (it went off too easily) | Any quick flick counted before, however short |
@@ -44,7 +56,7 @@ Newest first. This file wins over every other spec. "User" means decided in chat
 | D23 | SIM setting "Ask each time" asks before the first send of a new chat. After that the pill always shows a real SIM | Plan | |
 | D22 | Search shows senders and messages only, no totals | Plan | Handoff §2.17 over study `03` §16.3 |
 | D21 | Theme page has all of Kuber's families plus Airmail, the default. Wallpaper colours are off by default | User | The board leaves out three of Kuber's |
-| D20 | Notification buttons are fixed per kind, as handoff §10 | Plan | The study's setting is gone |
+| D20 | Notification buttons are fixed per kind, as handoff §10 | Plan | Replaced by D71 |
 | D19 | Lock screen default is "Sender only" | Plan | From the board. The study said sender and text |
 | D18 | Full screen alerts ship, off until the user allows them, with a pop-up fallback | User | Over the advice in study `04b` |
 | D17 | Header default is Tall | Plan | Handoff §2.3 |

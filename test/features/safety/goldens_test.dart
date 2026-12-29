@@ -6,6 +6,8 @@ import 'package:messages/core/channel/safety.g.dart';
 import 'package:messages/features/safety/about_page.dart';
 import 'package:messages/features/safety/rate_sheet.dart';
 import 'package:messages/features/settings/settings_model.dart';
+import 'package:messages/shared/widgets/msg_list.dart';
+import 'package:mocktail/mocktail.dart';
 
 import '../home/support.dart';
 import 'support.dart';
@@ -20,6 +22,8 @@ void board(
 }) {
   for (final mode in ['light', 'dark']) {
     testWidgets('$name $mode', (t) async {
+      // A text loaded by the last test would never arrive in this one.
+      rootBundle.clear();
       final safety = FakeSafety();
       final engine = sampleEngine();
       set?.call(safety, engine);
@@ -49,8 +53,36 @@ void main() {
     await settle(t);
   });
   board('about', Routes.about);
-  board('whats_new', whatsNewPath);
-  board('licences', Routes.licences);
+  board('whats_new', whatsNewPath, height: 1420, set: (s, e) => when(s.api.appInfo).thenAnswer(
+    (_) async => SafetyAppInfo(version: '1.1.0', model: 'Google Pixel 8', android: '16'),
+  ));
+  board('privacy_policy', privacyPath, height: 1900);
+  board('terms', termsPath);
+  board('licences', Routes.licences, height: 2000);
+  board('licence_open', Routes.licences, open: (t) async {
+    final card = find.widgetWithText(MsgListRow, 'fl_chart');
+    await t.scrollUntilVisible(card, 300, scrollable: find.byType(Scrollable).last);
+    await Scrollable.ensureVisible(t.element(card), alignment: 0.3);
+    await settle(t);
+    await t.tap(card);
+    await settle(t);
+  });
+  for (final (name, path) in [('whats new', whatsNewPath), ('privacy', privacyPath), ('licences', Routes.licences)]) {
+    testWidgets('$name at text scale 2', (t) async {
+      t.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(t.platformDispatcher.clearAllTestValues);
+      rootBundle.clear();
+      await pumpApp(t, sampleEngine(), overrides: FakeSafety().overrides);
+      await goTo(t, path);
+      await settle(t);
+      for (var i = 0; i < 20; i++) {
+        await t.drag(find.byType(Scrollable).last, const Offset(0, -500), warnIfMissed: false);
+        await t.pump();
+      }
+      await settle(t);
+      expect(t.takeException(), isNull);
+    });
+  }
   board('report', Routes.reportFrom(1), height: 834, open: (t) async {
     await t.tap(find.text('Other'));
     await settle(t);

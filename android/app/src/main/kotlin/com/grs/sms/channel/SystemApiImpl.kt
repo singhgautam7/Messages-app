@@ -15,6 +15,8 @@ import android.os.Build
 import android.os.PersistableBundle
 import android.os.SystemClock
 import android.provider.Settings
+import com.grs.sms.Graph
+import com.grs.sms.system.Consent
 import com.grs.sms.system.Prompts
 import com.grs.sms.system.Role
 import com.grs.sms.system.Sims
@@ -32,7 +34,12 @@ class SystemApiImpl(
     private val prompts: () -> Prompts?,
     private val importProgress: () -> Pair<Long, Long> = { 0L to 0L },
     private val onListShown: () -> Unit = {},
+    /** Contacts or phone became allowed. */
+    private val onAllowed: () -> Unit = { Graph.engine.allowed() },
 ) : SystemApi {
+    private var contactsWere: Boolean? = null
+    private var phoneWas: Boolean? = null
+
     /** What the app was opened with, not yet taken. */
     var launch: Deferred<Launch?>? = null
 
@@ -42,15 +49,24 @@ class SystemApiImpl(
     override suspend fun status(): Status {
         val notifications = context.getSystemService(NotificationManager::class.java)
         val (done, total) = importProgress()
+        val contacts = Consent.allowed(context, Manifest.permission.READ_CONTACTS)
+        val phone = Consent.allowed(context, Manifest.permission.READ_PHONE_STATE)
+        // Here, so that it runs however it was allowed: our button, another of our dialogs, or Android's settings.
+        if (contactsWere == false && contacts || phoneWas == false && phone) onAllowed()
+        // Off in Android too, and we are the SMS app: from here Android's own switch decides, so turning it on there works.
+        if (role.held() && !notifications.areNotificationsEnabled()) Consent.set(context, Manifest.permission.POST_NOTIFICATIONS, declined = false)
+        contactsWere = contacts
+        phoneWas = phone
         return Status(
             isDefault = role.held(),
             wasDefault = role.wasHeld,
             sms = granted(Manifest.permission.READ_SMS) && granted(Manifest.permission.SEND_SMS) &&
                 granted(Manifest.permission.RECEIVE_SMS),
-            contacts = granted(Manifest.permission.READ_CONTACTS),
-            phone = granted(Manifest.permission.READ_PHONE_STATE),
-            microphone = granted(Manifest.permission.RECORD_AUDIO),
-            notifications = notifications.areNotificationsEnabled(),
+            contacts = contacts,
+            phone = phone,
+            microphone = Consent.allowed(context, Manifest.permission.RECORD_AUDIO),
+            notifications = notifications.areNotificationsEnabled() &&
+                !Consent.declined(context, Manifest.permission.POST_NOTIFICATIONS),
             exactAlarms = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
                 context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms(),
             fullScreen = Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE ||
@@ -78,21 +94,31 @@ class SystemApiImpl(
         return role.held()
     }
 
+    private fun nameOf(permission: Permission) = when (permission) {
+        Permission.CONTACTS -> Manifest.permission.READ_CONTACTS
+        Permission.PHONE -> Manifest.permission.READ_PHONE_STATE
+        Permission.MICROPHONE -> Manifest.permission.RECORD_AUDIO
+        Permission.NOTIFICATIONS -> Manifest.permission.POST_NOTIFICATIONS
+    }
+
+    override fun declinePermission(permission: Permission) {
+        // Before Android 13 there is nothing to say no to.
+        if (permission == Permission.NOTIFICATIONS && Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        Consent.set(context, nameOf(permission), declined = true)
+    }
+
     override suspend fun requestPermission(permission: Permission): Boolean {
-        val name = when (permission) {
-            Permission.CONTACTS -> Manifest.permission.READ_CONTACTS
-            Permission.PHONE -> Manifest.permission.READ_PHONE_STATE
-            Permission.MICROPHONE -> Manifest.permission.RECORD_AUDIO
-            Permission.NOTIFICATIONS -> Manifest.permission.POST_NOTIFICATIONS
-        }
+        val name = nameOf(permission)
         // Before Android 13 notifications are only a switch in settings.
         if (permission == Permission.NOTIFICATIONS && Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             val on = context.getSystemService(NotificationManager::class.java).areNotificationsEnabled()
             if (!on) openPage(SystemPage.NOTIFICATIONS, null)
             return on
         }
-        val outcome = prompts()?.ask(name) ?: return granted(name)
+        // Prompts keeps the yes or the no.
+        val outcome = prompts()?.ask(name) ?: return Consent.allowed(context, name)
         if (outcome == Prompts.Outcome.BLOCKED) {
+            Consent.sentToSettings(context, name)
             openPage(if (permission == Permission.NOTIFICATIONS) SystemPage.NOTIFICATIONS else SystemPage.APP, null)
         }
         return outcome == Prompts.Outcome.GRANTED

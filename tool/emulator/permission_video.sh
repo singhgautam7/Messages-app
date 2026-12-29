@@ -104,18 +104,19 @@ record() {
   sleep 1; open_app; sleep 4; see "Every SMS, in its place"; sleep 3; cut_
   rec "Setup begins. Nothing is asked for yet"
   t "Skip" "" 2; see "Done, continue"; cut_
-  # 2 default SMS app, then Android's own dialog
-  rec "First, Messages asks to be the SMS app"
-  t "Done, continue" "" 4; see "Make Messages your SMS app"; cut_
+  # 2 permissions, each in Android's own dialog: the button in the app, then the one in the dialog
+  rec "Three permissions, each allowed in Android's own dialog"
+  t "Done, continue" "" 3; see "Three permissions"
+  for _ in 1 2 3; do t "Allow" "" 2; t "Allow" "" 2; done; see "Allowed"; cut_
+  # 3 default SMS app, then Android's own dialog
+  rec "Messages asks to be the SMS app"
+  t "Continue" "" 4; see "Make Messages your SMS app"; cut_
   rec "Android's default SMS app dialog, accepted"
   t "Set as default" "" 3; see "default SMS app?"
   a shell input tap 540 1387; sleep 2    # the second "Messages" row is this app
   a shell input tap 833 1554; sleep 1; cut_
-  # 3 permissions, only now
-  rec "Only now: permissions. Android already allowed them with the SMS role"
-  sleep 3; see "Three permissions"; see "Allowed"; cut_
   rec "Terms and privacy policy, then in" 0.7
-  t "Continue" "" 1; t "I agree to the Terms" "" 0; t "I have read the Privacy" "" 0; t "I understand that bank" "" 1
+  sleep 2; t "I agree to the Terms" "" 0; t "I have read the Privacy" "" 0; t "I understand that bank" "" 1
   t "Agree and continue" "" 1; cut_
   # 4 existing messages
   rec "The messages already on the phone, sorted into categories"
